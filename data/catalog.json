@@ -1,0 +1,83 @@
+[
+  {
+    "author": "Jenofonte",
+    "work": "Helénicas",
+    "greek": "Ἑλληνικά",
+    "edition": "E. C. Marchant, Oxford, 1900",
+    "urn": "urn:cts:greekLit:tlg0032.tlg001.perseus-grc2",
+    "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0032/tlg001/tlg0032.tlg001.perseus-grc2.xml",
+    "local": null
+  },
+  {
+    "author": "Jenofonte",
+    "work": "Económico",
+    "greek": "Οἰκονομικός",
+    "edition": "E. C. Marchant, Oxford, 1921",
+    "urn": "urn:cts:greekLit:tlg0032.tlg003.perseus-grc2",
+    "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0032/tlg003/tlg0032.tlg003.perseus-grc2.xml",
+    "local": null
+  },
+  {
+    "author": "Lisias",
+    "work": "Sobre el asesinato de Eratóstenes",
+    "greek": "ὑπὲρ τοῦ Ἐρατοσθένους φόνου ἀπολογία",
+    "edition": "W. R. M. Lamb, Cambridge/Londres, 1930",
+    "urn": "urn:cts:greekLit:tlg0540.tlg001.perseus-grc2",
+    "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0540/tlg001/tlg0540.tlg001.perseus-grc2.xml",
+    "local": "library/lysias-1.xml"
+  },
+  {
+    "author": "Lisias",
+    "work": "Contra Eratóstenes",
+    "greek": "κατὰ Ἐρατοσθένους",
+    "edition": "W. R. M. Lamb, Cambridge/Londres, 1930",
+    "urn": "urn:cts:greekLit:tlg0540.tlg012.perseus-grc2",
+    "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0540/tlg012/tlg0540.tlg012.perseus-grc2.xml",
+    "local": null
+  },
+  {
+    "author": "Platón",
+    "work": "Apología de Sócrates",
+    "greek": "Ἀπολογία Σωκράτους",
+    "edition": "J. Burnet, Oxford, 1905",
+    "urn": "urn:cts:greekLit:tlg0059.tlg002.perseus-grc2",
+    "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0059/tlg002/tlg0059.tlg002.perseus-grc2.xml",
+    "local": null
+  },
+  {
+    "author": "Platón",
+    "work": "Critón",
+    "greek": "Κρίτων",
+    "edition": "J. Burnet, Oxford, 1905",
+    "urn": "urn:cts:greekLit:tlg0059.tlg003.perseus-grc2",
+    "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0059/tlg003/tlg0059.tlg003.perseus-grc2.xml",
+    "local": "library/plato-crito.xml"
+  },
+  {
+    "author": "Heródoto",
+    "work": "Historias",
+    "greek": "Ἱστορίαι",
+    "edition": "A. D. Godley, 1920–1925",
+    "urn": "urn:cts:greekLit:tlg0016.tlg001.perseus-grc2",
+    "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0016/tlg001/tlg0016.tlg001.perseus-grc2.xml",
+    "local": null
+  },
+  {
+    "author": "Plutarco",
+    "work": "Teseo",
+    "greek": "Θησεύς",
+    "edition": "B. Perrin, 1914",
+    "urn": "urn:cts:greekLit:tlg0007.tlg001.perseus-grc2",
+    "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0007/tlg001/tlg0007.tlg001.perseus-grc2.xml",
+    "local": null
+  },
+  {
+    "author": "Estrabón",
+    "work": "Geografía",
+    "greek": "Γεωγραφικά",
+    "edition": "A. Meineke, Leipzig, 1877",
+    "urn": "urn:cts:greekLit:tlg0099.tlg001.perseus-grc2",
+    "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0099/tlg001/tlg0099.tlg001.perseus-grc2.xml",
+    "local": null
+  }
+]

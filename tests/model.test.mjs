@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import * as m from '../src/model.mjs';
+const t=()=>m.makeText({title:'Ficha',text:'ὁ λόγος ἐστὶ καλός.',tags:[]});
+test('búsqueda sin diacríticos, texto original intacto',()=>{let a=t();assert.equal(m.queryTexts([a],{query:'λογος'}).length,1);assert.equal(a.text,'ὁ λόγος ἐστὶ καλός.');});
+test('palabras, índices, duplicados exactos y evidencia',()=>{let s=m.emptyState(),a=t();m.addText(s,a);assert.equal(m.words(a.text).length,4);assert.throws(()=>m.addText(s,t()));assert.throws(()=>m.makeText({...a,tags:[{concept:'Genitivo absoluto',evidence:'inexistente'}]}));});
+test('copia de examen independiente, borradores e historial',()=>{let s=m.emptyState(),a=t();m.addText(s,a);s.exam.a=m.passage(a);s.exam.a.marks=[1];let v=m.saveVersion(s);m.markUsed(s);m.updateText(s,{...a,text:'ὁ λόγος.'});assert.equal(s.exam.a.text,a.text);m.replacePassageText(s.exam.a,'ὁ θεός.');assert.equal(s.exam.a.marks.length,0);m.restoreVersion(s,v.id);assert.equal(s.exam.a.text,a.text);assert.equal(s.uses[0].exam.a.text,a.text);assert.equal(s.versions.length,2);m.validateState(s);});
+test('PAU original inmutable',()=>{let s=m.emptyState(),a=m.makeText({title:'PAU',text:'ὁ λόγος.',origin:'pau',pau:{region:'Comunitat Valenciana',year:2026,session:'Ordinaria',source:'documento de prueba'}});m.addText(s,a);assert.throws(()=>m.updateText(s,{...a,text:'ὁ θεός.'}));});
+test('listas exigibles explícitas, acumulatividad por última unidad',async()=>{const v=JSON.parse(await readFile(new URL('../data/lexicon.json',import.meta.url)));assert.ok(v.general.length>100);assert.ok(v.required.length>100);assert.equal(v.provenance.revision,'2026-12-11');assert.equal(m.requiredAt([{unit:'UDs 1–4'}],'UD3').length,0);assert.equal(m.requiredAt([{unit:'UDs 1–4'}],'UD4').length,1);assert.equal(m.requiredAt([{unit:'UDs 1–4'}],'').length,0);});
+test('puntos editables y registro de uso bloqueado si no suma 10',()=>{let s=m.emptyState();s.exam.a=m.passage(t());assert.equal(m.total(s.exam),10);s.exam.questions[0].points=5;assert.throws(()=>m.markUsed(s));});
