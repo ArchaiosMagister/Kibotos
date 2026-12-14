@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {corpusTokens,createCorpusUnit,sha256Text} from '../src/corpus-units.mjs';
-import {alignTokens,alignTreebank,compareAligned} from '../src/annotation-alignment.mjs';
+import {alignTokens,alignTreebank,compareAligned,resolveCanonicalSpan} from '../src/annotation-alignment.mjs';
 const a=s=>corpusTokens(s),b=(...s)=>s.map(form=>({form}));
 test('forced monotone alignments preserve accent and repetitions',()=>{
  assert.deepEqual(alignTokens(a('ὁ λόγος'),b('ὁ','λόγος')).pairs.map(x=>x.kind),['normalized','normalized']);
@@ -24,4 +24,22 @@ test('canonical identities, source offsets and non-projection of editorial layer
  assert.equal(x.summary.dependencyEndpoints.anchored,1);assert.equal(x.summary.dependencyEndpoints.root,1);
  for(const m of x.matches)assert.equal(main.text.slice(m.start,m.end),m.word);
  assert.deepEqual(compareAligned(x.matches,x.matches),{overlap:2,lemmaEqual:2,postagEqual:2,relationEqual:2,headComparable:2,headEqual:2});
+});
+
+test('explicit abbreviated spans, disjoint blocks and exact single-reference constraints',async()=>{
+ const ordered=['1.2.1','1.2.2','1.2.3','1.2.4','1.3.1'];
+ assert.deepEqual(resolveCanonicalSpan('1.2.2-3',ordered),['1.2.2','1.2.3']);
+ assert.deepEqual(resolveCanonicalSpan('1.2.2–1.2.4',ordered),['1.2.2','1.2.3','1.2.4']);
+ assert.equal(resolveCanonicalSpan('1.2.3-2',ordered),null);assert.equal(resolveCanonicalSpan('',ordered),null);
+ const w={urn:'urn:cts:greekLit:fixture.work.edition',sha256:'2'.repeat(64)};
+ const units=await Promise.all([createCorpusUnit(w,'1.2.2','main','ὁ λόγος.'),createCorpusUnit(w,'1.2.3','main','ὁ θεός.')]);
+ const tok=(id,ref,form)=>({id,ref,form,lemma:form,postag:'n',relation:'SBJ',head:'0',headId:null,analysis:'original-treebank',lexical:true,artificial:false});
+ const parsed={tokens:[tok('1','1.2.2-3','ὁ'),tok('2','1.2.2-3','λόγος'),tok('3','1.2.3','ὁ'),tok('4','1.2.2-3','θεός')],sentences:2,analysisCounts:{},nodeCounts:{},missingHeads:0};
+ const x=alignTreebank(units,parsed);
+ assert.equal(x.summary.matched,4);assert.equal(x.summary.outside,0);assert.equal(x.summary.referenceCoverage.rangeBlocks,1);assert.equal(x.rows[0].ref,'1.2.2–1.2.3');
+ assert.equal(x.matches.find(m=>m.source.id==='3').ref,'1.2.3');
+ assert.equal(new Set(x.matches.map(m=>m.unitKey+':'+m.start)).size,4);
+ const ed=await createCorpusUnit(w,'1.2.25','editorial:deleted:0','λόγος.');
+ const y=alignTreebank([units[0],ed,units[1]],parsed);
+ assert.equal(y.summary.outside,3);assert.equal(y.summary.referenceCoverage.rangeBlocks,0);
 });
