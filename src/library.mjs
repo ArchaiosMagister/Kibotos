@@ -46,6 +46,7 @@ export function parseTEI(xml,work){
  if(!license)throw Error('Esta edición requiere comprobar manualmente su licencia.');
  const editions=all(body,'div').filter(n=>n.getAttribute('type')==='edition'&&n.getAttributeNS(XML,'lang')==='grc');
  const root=editions.find(n=>n.getAttribute('n')===work.urn)||editions[0]||body;
+ if(work.genre==='poetry'){const parts=[];for(const line of all(root,'l')){const n=line.getAttribute('n');const text=extract(line).replace(/\s+/gu,' ').trim();if(!n||!words(text).length)continue;let book='';if(work.citation==='book-line')for(let k=line.parentElement;k&&k!==root;k=k.parentElement)if(k.getAttribute('subtype')==='book'){book=k.getAttribute('n');break;}if(work.citation==='book-line'&&!book)throw Error('Verso sin referencia de libro.');const ref=book?book+'.'+n:n;parts.push({ref,label:ref,text});}if(!parts.length)throw Error('Edición poética sin versos citables.');return {parts,license:license.getAttribute('target'),source:work};}
  const divs=all(root,'div').filter(n=>n.hasAttribute('n')&&!all(n,'div').some(d=>d.hasAttribute('n')));
  const elements=divs.length?divs:all(root,'p');
  const parts=[];const counts=new Map();
@@ -84,5 +85,5 @@ export async function loadWork(work){
 export function libraryPassage(work,parts,license){
  if(!parts.length)throw Error('Selecciona uno o varios pasajes consecutivos.');
  const reference=parts[0].ref+(parts.length>1?'–'+parts.at(-1).ref:'');
- return makeText({title:work.author+' · '+work.work+' '+reference,text:parts.map(p=>p.text).join('\n'),author:work.author,work:work.work,reference,origin:'library',source:{urn:work.urn,url:work.url,edition:work.edition,license,attribution:'Perseus Digital Library, Tufts University. Extracción del texto; espacios normalizados.'}});
+ return makeText({title:work.author+' · '+work.work+' '+reference,text:parts.map(p=>p.text).join('\n'),author:work.author,work:work.work,reference,origin:'library',genre:work.genre||'prose',source:{urn:work.urn,url:work.url,edition:work.edition,license,attribution:'Perseus Digital Library, Tufts University. Extracción del texto; espacios normalizados.'}});
 }

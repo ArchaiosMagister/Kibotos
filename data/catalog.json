@@ -169,5 +169,44 @@
     "urn": "urn:cts:greekLit:tlg0007.tlg002.perseus-grc2",
     "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0007/tlg002/tlg0007.tlg002.perseus-grc2.xml",
     "local": null
+  },
+  {
+    "author": "Homero",
+    "work": "Odisea",
+    "greek": "Ὀδύσσεια",
+    "edition": "A. T. Murray, 1919",
+    "urn": "urn:cts:greekLit:tlg0012.tlg002.perseus-grc2",
+    "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0012/tlg002/tlg0012.tlg002.perseus-grc2.xml",
+    "local": null,
+    "genre": "poetry",
+    "citation": "book-line",
+    "license": "CC BY-SA 4.0",
+    "extractionStatus": "header-checked"
+  },
+  {
+    "author": "Sófocles",
+    "work": "Antígona",
+    "greek": "Ἀντιγόνη",
+    "edition": "F. Storr, 1912",
+    "urn": "urn:cts:greekLit:tlg0011.tlg002.perseus-grc2",
+    "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0011/tlg002/tlg0011.tlg002.perseus-grc2.xml",
+    "local": null,
+    "genre": "poetry",
+    "citation": "line",
+    "license": "CC BY-SA 4.0",
+    "extractionStatus": "header-checked"
+  },
+  {
+    "author": "Aristófanes",
+    "work": "Lisístrata",
+    "greek": "Λυσιστράτη",
+    "edition": "F. W. Hall y W. M. Geldart, 1907",
+    "urn": "urn:cts:greekLit:tlg0019.tlg007.perseus-grc2",
+    "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0019/tlg007/tlg0019.tlg007.perseus-grc2.xml",
+    "local": null,
+    "genre": "poetry",
+    "citation": "line",
+    "license": "CC BY-SA 4.0",
+    "extractionStatus": "header-checked"
   }
 ]
