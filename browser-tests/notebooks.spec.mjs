@@ -64,7 +64,7 @@ test('cumulative selection keeps unreviewed cards out and invalidates exact scop
  await expect(d.getByText('Candidato aoristo',{exact:true})).toBeVisible();await expect(d.getByText('Candidato presente',{exact:true})).toHaveCount(0);
  page.once('dialog',x=>x.accept());await d.getByRole('button',{name:'Revisar e incorporar'}).click();
  await expect(page.locator('.notebook-sheet').getByRole('heading',{name:'2. Candidato aoristo'})).toBeVisible();
- await page.getByLabel('Curso académico',{exact:true}).fill('2027-2028');await page.getByLabel('Curso académico',{exact:true}).press('Tab');
+ await page.getByLabel('Curso académico',{exact:true}).fill('2027-2028');page.once('dialog',x=>x.accept());await page.getByLabel('Curso académico',{exact:true}).press('Tab');
  await expect(page.getByText('Sin revisar: 0 · Revisión desactualizada: 2 · Fuera de orden: 0',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Selección acumulativa',exact:true})).toBeDisabled();
  await page.getByRole('button',{name:'Guardar cuaderno',exact:true}).click();await expect(page.locator('#notebook-save-state')).toHaveText('Guardado');

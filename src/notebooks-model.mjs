@@ -36,7 +36,8 @@ export function inspectProgramStage(n,t,stage,text=t.text){
  const exact=text===t.text, tags=exact?t.tags:[];
  const known=tags.filter(x=>grammarTagState(x)!=='pending'),uncertain=tags.filter(x=>grammarTagState(x)==='pending');
  const distinct=xs=>[...new Set(xs)];
- return {exact,blocked:distinct(known.filter(x=>!permitted.has(x.concept)).map(x=>x.concept)),pending:distinct(uncertain.map(x=>x.concept)),focus:stage===BACKGROUND||known.some(x=>x.concept===stage&&grammarTagRanges(text,x)!==null)};
+ const focusEvidence=known.filter(x=>x.concept===stage&&grammarTagRanges(text,x)!==null).map(x=>({text:x.evidence,status:grammarTagState(x)}));
+ return {exact,blocked:distinct(known.filter(x=>!permitted.has(x.concept)).map(x=>x.concept)),pending:distinct(uncertain.map(x=>x.concept)),focus:stage===BACKGROUND||focusEvidence.length>0,focusEvidence};
 }
 export function reviewNotebookEntry(n,e,stage,confirmed,now=new Date().toISOString()){
  ensure(confirmed===true&&validYear(n.planning?.academicYear)&&date(now),'Se requiere revisión docente expresa y curso académico.');
@@ -63,7 +64,7 @@ export function notebookProgramProgress(n){
  return {stages,unreviewed,stale,outOfOrder};
 }
 function notebookAlreadyContains(n,t){
- return [...n.entries,...n.discarded.map(d=>d.entry)].some(e=>e.passage.source.id===t.id||exactKey(e.passage.text)===exactKey(t.text));
+ return [...n.entries,...n.discarded.map(d=>d.entry)].some(e=>e.passage.source.id===t.id||exactKey(e.passage.source.text)===exactKey(t.text)||exactKey(e.passage.text)===exactKey(t.text));
 }
 export function notebookProgramCandidates(n,texts,stage){
  ensure(validYear(n.planning?.academicYear),'Selecciona el curso académico.');

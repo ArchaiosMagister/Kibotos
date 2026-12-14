@@ -424,15 +424,16 @@ async function notebookBankPicker(){
 }
 async function notebookProgramPicker(){
  if(notebookSaving)throw Error('Termina el guardado actual.');
- await refreshNotebookUsed();
- const n=notebookDraft,progress=N.notebookProgramProgress(n);
+ const n=notebookDraft;await refreshNotebookUsed();
+ if(page!=='notebooks'||notebookDraft!==n||notebookSaving)return;
+ const progress=N.notebookProgramProgress(n);
  if(progress.unreviewed||progress.stale||progress.outOfOrder)throw Error('Revisa y ordena primero las tarjetas existentes.');
  const stages=progress.stages;if(!n.planning?.academicYear||!stages.length)throw Error('Configura el curso académico y la programación.');
  let stage=stages.find(s=>s.target>s.count)?.key||stages[0].key,hideUsed=true;
  const d=el('dialog',{class:'panel',style:'width:min(850px,95vw);max-height:90vh;overflow:auto'}),list=div('list'),q=el('input',{type:'search',placeholder:'Autor, obra, título, griego',oninput:draw});
  function draw(){
   const candidates=N.notebookProgramCandidates(n,M.queryTexts(state.texts,{query:q.value}),stage).filter(x=>!hideUsed||!academicUseCount(x.t));
-  list.replaceChildren(p(candidates.length+' candidatos · primeras 80 fichas','muted'),...candidates.slice(0,80).map(({t,findings})=>div('item',row(el('strong',{},t.title),academicUseCount(t)?chip('Utilizado'):null),p([t.author,t.work,t.reference].filter(Boolean).join(' · '),'muted'),p(t.text,'greek'),findings.pending.length?p('Etiquetas pendientes: '+findings.pending.join(' · '),'notice'):null,btn('Revisar e incorporar',()=>{
+  list.replaceChildren(p(candidates.length+' candidatos · primeras 80 fichas','muted'),...candidates.slice(0,80).map(({t,findings})=>div('item',row(el('strong',{},t.title),academicUseCount(t)?chip('Utilizado'):null),p([t.author,t.work,t.reference].filter(Boolean).join(' · '),'muted'),p(t.text,'greek'),findings.focusEvidence.length?row(...findings.focusEvidence.map(x=>chip(x.text+' · '+stateLabel(x.status)))):null,findings.pending.length?p('Etiquetas pendientes: '+findings.pending.join(' · '),'notice'):null,btn('Revisar e incorporar',()=>{
    if(notebookSaving||notebookDraft!==n)throw Error('El borrador ha cambiado; abre de nuevo la selección.');
    const current=state.texts.find(x=>x.id===t.id);if(!current||JSON.stringify(current)!==JSON.stringify(t))throw Error('La ficha ha cambiado; vuelve a buscarla.');
    if(academicUseCount(current)&&!confirm('Este texto ya se ha utilizado. ¿Reutilizarlo?'))return;
@@ -445,8 +446,8 @@ async function notebookProgramPicker(){
 }
 function renderNotebookEditor(){
  const n=notebookDraft;
- const meta=panel(row(field('Título',liveInput(n.title,v=>notebookChange(x=>x.title=v))),field('Asignatura',select([['greek1','Griego I'],['greek2','Griego II']],n.course,v=>notebookChange(x=>x.course=v))),field('Lengua',select([['es','Castellano'],['va','Valenciano']],n.lang,v=>notebookChange(x=>x.lang=v)))),field('Subtítulo / curso',liveInput(n.subtitle,v=>notebookChange(x=>x.subtitle=v))),field('Introducción',liveArea(n.introduction,v=>notebookChange(x=>x.introduction=v),{rows:2})));
- const cards=panel(row(h(2,'Tarjetas'),btn('Banco propio',notebookBankPicker,'primary'),btn('Buscar gramática',()=>showGrammarSearch({translationOnly:true}))),...n.entries.map((e,i)=>div('item'+(e.id===notebookEntryId?' selected':''),row(btn((i+1)+'. '+e.title,()=>{notebookEntryId=e.id;render();}),btn('↑',()=>notebookChange(x=>N.reorderEntry(x,e.id,-1),true),'',{'aria-label':'Subir '+e.title,disabled:i===0}),btn('↓',()=>notebookChange(x=>N.reorderEntry(x,e.id,1),true),'',{'aria-label':'Bajar '+e.title,disabled:i===n.entries.length-1}),btn('Descartar',()=>{notebookChange(x=>N.discardEntry(x,e.id),true);},'danger')),p(e.passage.text,'greek'))),n.discarded.length?el('details',{},el('summary',{},'Descartes recuperables ('+n.discarded.length+')'),...n.discarded.map(d=>row(d.entry.title,btn('Recuperar '+d.entry.title,()=>notebookChange(x=>{notebookEntryId=N.recoverEntry(x,d.entry.id).id;},true))))):null);
+ const meta=panel(row(field('Título',liveInput(n.title,v=>notebookChange(x=>x.title=v))),field('Asignatura',select([['greek1','Griego I'],['greek2','Griego II']],n.course,v=>{if(v===n.course)return;if(n.program.length&&!confirm('¿Cambiar de asignatura? Se conserva la programación editable de este cuaderno, pero las revisiones dejarán de ser válidas.')){render();return;}notebookChange(x=>x.course=v,true);})),field('Lengua',select([['es','Castellano'],['va','Valenciano']],n.lang,v=>notebookChange(x=>x.lang=v)))),field('Subtítulo / curso',liveInput(n.subtitle,v=>notebookChange(x=>x.subtitle=v))),field('Introducción',liveArea(n.introduction,v=>notebookChange(x=>x.introduction=v),{rows:2})));
+ const cards=panel(row(h(2,'Tarjetas'),btn('Banco propio',notebookBankPicker,'primary'),btn('Buscar gramática',()=>showGrammarSearch({translationOnly:true}))),...n.entries.map((e,i)=>div('item'+(e.id===notebookEntryId?' selected':''),row(btn((i+1)+'. '+e.title,()=>{notebookEntryId=e.id;render();}),btn('↑',()=>notebookChange(x=>N.reorderEntry(x,e.id,-1),true),'',{'aria-label':'Subir '+e.title,disabled:i===0}),btn('↓',()=>notebookChange(x=>N.reorderEntry(x,e.id,1),true),'',{'aria-label':'Bajar '+e.title,disabled:i===n.entries.length-1}),btn('Descartar',()=>{notebookChange(x=>N.discardEntry(x,e.id),true);},'danger')),n.program.length?chip(({valid:'Revisada · '+(e.programReview?.stage==='background'?'Fondo':e.programReview?.stage),stale:'Revisión desactualizada',unreviewed:'Sin revisar'})[N.notebookReviewState(n,e)]):null,p(e.passage.text,'greek'))),n.discarded.length?el('details',{},el('summary',{},'Descartes recuperables ('+n.discarded.length+')'),...n.discarded.map(d=>row(d.entry.title,btn('Recuperar '+d.entry.title,()=>notebookChange(x=>{notebookEntryId=N.recoverEntry(x,d.entry.id).id;},true))))):null);
  const e=n.entries.find(x=>x.id===notebookEntryId)||n.entries[0];
  const editor=panel(h(2,'Editar tarjeta'));
  if(!e)editor.append(p('Añade textos del banco o del buscador gramatical.','muted'));
@@ -471,7 +472,7 @@ function renderNotebookEditor(){
  let reviewStage=stages.some(s=>s.key===e?.programReview?.stage)?e.programReview.stage:stages[0]?.key||'';
  const reviewState=e?N.notebookReviewState(n,e):'unreviewed';
  const program=panel(h(2,'Programación gramatical'),p('Fondo desde el inicio; objetivos progresivos en orden; excluidos y sin asignar no permitidos en la selección asistida.','muted'),
- field('Curso académico',input(n.planning?.academicYear||'',v=>notebookChange(y=>N.setNotebookPlanningYear(y,v),true),{placeholder:'2026-2027'})),
+ field('Curso académico',input(n.planning?.academicYear||'',v=>{if(v===n.planning?.academicYear)return;if(n.planning?.academicYear&&n.program.length&&!confirm('¿Cambiar el curso de este cuaderno? No se cargará una programación de otro curso. Las revisiones anteriores dejarán de ser válidas.')){render();return;}notebookChange(y=>N.setNotebookPlanningYear(y,v),true);},{placeholder:'2026-2027'})),
  ...n.program.map((x,i)=>row(chip(x.concept),select([['background','Fondo'],['progressive','Progresivo'],['excluded','Excluido']],x.role,v=>notebookChange(y=>y.program[i].role=v,true)),btn('↑',()=>notebookChange(y=>{if(i>0)[y.program[i-1],y.program[i]]=[y.program[i],y.program[i-1]];},true),'',{disabled:i===0}),btn('Quitar',()=>notebookChange(y=>y.program.splice(i,1),true),'danger'))),
  row(field('Concepto',select(M.TAGS.map(c=>[c,c]),concept,v=>concept=v)),field('Papel',select([['background','Fondo'],['progressive','Progresivo'],['excluded','Excluido']],role,v=>role=v)),btn('Añadir concepto',()=>{if(n.program.some(x=>x.concept===concept))throw Error('Concepto ya incluido.');notebookChange(y=>y.program.push({concept,role}),true);})),
  stages.length?h(3,'Etapas y objetivos de tarjetas'):null,

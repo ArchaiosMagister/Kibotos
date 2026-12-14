@@ -49,6 +49,7 @@ test('cumulative program: explicit stages, safe preselection, quotas, recoverabl
  N.discardEntry(n,e.id);assert.equal(N.notebookProgramCandidates(n,[early],'Presente').length,0);
  N.recoverEntry(n,e.id);N.reorderEntry(n,l.id,-1);assert.equal(N.notebookProgramProgress(n).outOfOrder,1);
  N.reorderEntry(n,l.id,1);N.replaceEntryText(e,'λύουσι.');assert.equal(N.notebookReviewState(n,e),'stale');
+ assert.equal(N.notebookProgramCandidates(n,[{...early,id:'other-witness'}],'Presente').length,0);
  assert.throws(()=>N.addReviewedNotebookEntry(n,both,'Aoristo',true));N.reviewNotebookEntry(n,e,'Presente',true);
  N.setNotebookPlanningYear(n,'2027-2028');assert.equal(N.notebookProgramProgress(n).stale,2);
  N.validateNotebook(n);assert.throws(()=>N.setNotebookPlanningYear(n,'2026-2028'));
