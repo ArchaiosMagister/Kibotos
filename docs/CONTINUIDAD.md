@@ -119,3 +119,9 @@ Las propuestas académicas de K01 son deliberadamente manuales y no deben confun
 ## K03.3a · Anotaciones externas independientes de Lexicon
 
 - Implementada importación local de los XML fijados del inventario, con verificación de blob y SHA-256, alineación por referencia y almacenamiento por unidad. Solo capa de contraste automática; preserva etiqueta, lema y dependencia originales con sus identidades y anclas, atribución/licencia y fuente. No se ejecuta lematizador, no se modifica vocabulario, no se alimenta el banco de preguntas ni se hacen ratificaciones. Consulta por parágrafo de Biblioteca, copias independientes. Reimportación idempotente y conflictos sin sobrescritura. Añadidas pruebas unitarias y de navegador con XML sintético; CI pendiente. Los XML de producción no se han importado al almacén de usuario ni distribuido.
+
+## K02.8b · Inventario histórico valenciano
+
+- Localizado índice oficial UJI 2011–2026 (32 convocatorias enlazadas); tercera convocatoria DANA de 2025 separada; dos plazas 2010 candidatas de índice secundario. 35 plazas, no 35 exámenes. Identificados 8 enlaces directos de Grec II para 2021–2025, sin acceso a los PDF en la consulta web. La página julio 2022 tiene título contradictorio: queda sin ratificar. Los dos PDF 2026 ya aportados y procesados privadamente se identifican por hash. Véase [PAU-ARCHIVO-HISTORICO.md](PAU-ARCHIVO-HISTORICO.md).
+- Inventario consultable offline (enlaces externos requieren red), independiente del archivo documental y banco. No se declaran importaciones ni se copian preguntas o PDF al repositorio público. La adquisición y cotejo de históricos siguen pendientes.
+- K03.2b confirmado: CI 49379052034, 27 unitarias y 14 recorridos de navegador superados. K03.3a CI en curso al registrar esta nota. Lexicon sigue aplazado, sin tocar su repositorio.
