@@ -422,6 +422,27 @@ async function notebookBankPicker(){
   const draft=M.clone(notebookDraft);for(const t of texts){const e=N.addNotebookEntry(draft,t);notebookEntryId=e.id;}notebookDraft=draft;notebookDirty=true;d.close();render();
  },'primary'));d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);draw();d.showModal();
 }
+async function notebookProgramPicker(){
+ if(notebookSaving)throw Error('Termina el guardado actual.');
+ await refreshNotebookUsed();
+ const n=notebookDraft,progress=N.notebookProgramProgress(n);
+ if(progress.unreviewed||progress.stale||progress.outOfOrder)throw Error('Revisa y ordena primero las tarjetas existentes.');
+ const stages=progress.stages;if(!n.planning?.academicYear||!stages.length)throw Error('Configura el curso académico y la programación.');
+ let stage=stages.find(s=>s.target>s.count)?.key||stages[0].key,hideUsed=true;
+ const d=el('dialog',{class:'panel',style:'width:min(850px,95vw);max-height:90vh;overflow:auto'}),list=div('list'),q=el('input',{type:'search',placeholder:'Autor, obra, título, griego',oninput:draw});
+ function draw(){
+  const candidates=N.notebookProgramCandidates(n,M.queryTexts(state.texts,{query:q.value}),stage).filter(x=>!hideUsed||!academicUseCount(x.t));
+  list.replaceChildren(p(candidates.length+' candidatos · primeras 80 fichas','muted'),...candidates.slice(0,80).map(({t,findings})=>div('item',row(el('strong',{},t.title),academicUseCount(t)?chip('Utilizado'):null),p([t.author,t.work,t.reference].filter(Boolean).join(' · '),'muted'),p(t.text,'greek'),findings.pending.length?p('Etiquetas pendientes: '+findings.pending.join(' · '),'notice'):null,btn('Revisar e incorporar',()=>{
+   if(notebookSaving||notebookDraft!==n)throw Error('El borrador ha cambiado; abre de nuevo la selección.');
+   const current=state.texts.find(x=>x.id===t.id);if(!current||JSON.stringify(current)!==JSON.stringify(t))throw Error('La ficha ha cambiado; vuelve a buscarla.');
+   if(academicUseCount(current)&&!confirm('Este texto ya se ha utilizado. ¿Reutilizarlo?'))return;
+   if(!confirm('¿Confirmas que has revisado TODO el texto, que contiene el objetivo seleccionado (si procede) y que no anticipa ningún contenido ni contiene conceptos excluidos o sin asignar? Las etiquetas no certifican la ausencia.'))return;
+   notebookChange(y=>{notebookEntryId=N.addReviewedNotebookEntry(y,current,stage,true).id;},true);d.close();
+  },'primary'))));
+ }
+ d.append(row(h(2,'Selección acumulativa'),btn('Cerrar',()=>d.close())),p('Preselección por evidencias registradas. Requiere revisión íntegra antes de incorporar cada ficha.','muted'),field('Etapa',select(stages.map(s=>[s.key,s.label+' ('+s.count+'/'+s.target+')']),stage,v=>{stage=v;draw();})),field('Buscar',q),el('label',{class:'row'},el('input',{type:'checkbox',style:'width:auto',checked:true,onchange:e=>{hideUsed=e.target.checked;draw();}}),'Excluir utilizados'),list);
+ d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);draw();d.showModal();
+}
 function renderNotebookEditor(){
  const n=notebookDraft;
  const meta=panel(row(field('Título',liveInput(n.title,v=>notebookChange(x=>x.title=v))),field('Asignatura',select([['greek1','Griego I'],['greek2','Griego II']],n.course,v=>notebookChange(x=>x.course=v))),field('Lengua',select([['es','Castellano'],['va','Valenciano']],n.lang,v=>notebookChange(x=>x.lang=v)))),field('Subtítulo / curso',liveInput(n.subtitle,v=>notebookChange(x=>x.subtitle=v))),field('Introducción',liveArea(n.introduction,v=>notebookChange(x=>x.introduction=v),{rows:2})));
@@ -445,9 +466,25 @@ function renderNotebookEditor(){
    field('Notas docentes (no se exportan)',liveArea(e.notes,v=>edit(a=>a.notes=v),{rows:2})),findings.excluded.length?p('Revisar conceptos excluidos registrados: '+findings.excluded.join(' · '),'notice'):null,!findings.exact?p('La copia ha cambiado; no se trasladan automáticamente evidencias del original.','notice'):null);
  }
  let concept=M.TAGS[0],role='progressive';
- const program=panel(h(2,'Programación gramatical'),p('Perfil editable; todavía no genera ni selecciona automáticamente. Los conceptos excluidos registrados se avisan, no se presume ausencia de otros.','muted'),
- ...n.program.map((x,i)=>row(chip(x.concept),select([['background','Fondo'],['progressive','Progresivo'],['excluded','Excluido']],x.role,v=>notebookChange(y=>y.program[i].role=v)),btn('↑',()=>notebookChange(y=>{if(i>0)[y.program[i-1],y.program[i]]=[y.program[i],y.program[i-1]];},true),'',{disabled:i===0}),btn('Quitar',()=>notebookChange(y=>y.program.splice(i,1),true),'danger'))),
- row(field('Concepto',select(M.TAGS.map(c=>[c,c]),concept,v=>concept=v)),field('Papel',select([['background','Fondo'],['progressive','Progresivo'],['excluded','Excluido']],role,v=>role=v)),btn('Añadir concepto',()=>{if(n.program.some(x=>x.concept===concept))throw Error('Concepto ya incluido.');notebookChange(y=>y.program.push({concept,role}),true);})));
+ const progress=N.notebookProgramProgress(n);
+ const stages=progress.stages;
+ let reviewStage=stages.some(s=>s.key===e?.programReview?.stage)?e.programReview.stage:stages[0]?.key||'';
+ const reviewState=e?N.notebookReviewState(n,e):'unreviewed';
+ const program=panel(h(2,'Programación gramatical'),p('Fondo desde el inicio; objetivos progresivos en orden; excluidos y sin asignar no permitidos en la selección asistida.','muted'),
+ field('Curso académico',input(n.planning?.academicYear||'',v=>notebookChange(y=>N.setNotebookPlanningYear(y,v),true),{placeholder:'2026-2027'})),
+ ...n.program.map((x,i)=>row(chip(x.concept),select([['background','Fondo'],['progressive','Progresivo'],['excluded','Excluido']],x.role,v=>notebookChange(y=>y.program[i].role=v,true)),btn('↑',()=>notebookChange(y=>{if(i>0)[y.program[i-1],y.program[i]]=[y.program[i],y.program[i-1]];},true),'',{disabled:i===0}),btn('Quitar',()=>notebookChange(y=>y.program.splice(i,1),true),'danger'))),
+ row(field('Concepto',select(M.TAGS.map(c=>[c,c]),concept,v=>concept=v)),field('Papel',select([['background','Fondo'],['progressive','Progresivo'],['excluded','Excluido']],role,v=>role=v)),btn('Añadir concepto',()=>{if(n.program.some(x=>x.concept===concept))throw Error('Concepto ya incluido.');notebookChange(y=>y.program.push({concept,role}),true);})),
+ stages.length?h(3,'Etapas y objetivos de tarjetas'):null,
+ ...stages.map(s=>row(chip(s.label),el('span',{},s.count+' revisadas'),field('Objetivo '+s.label,input(String(s.target),v=>notebookChange(y=>N.setNotebookStageTarget(y,s.key,Number(v)),true),{type:'number',min:0,max:1000,step:1})))),
+ stages.length?p('Sin revisar: '+progress.unreviewed+' · Revisión desactualizada: '+progress.stale+' · Fuera de orden: '+progress.outOfOrder,'muted'):null,
+ e&&stages.length?div('stack',p('Tarjeta: '+e.title+' · '+({valid:'Revisada para '+e.programReview?.stage,stale:'Revisión desactualizada',unreviewed:'Sin revisar'})[reviewState]),field('Etapa de la tarjeta',select(stages.map(s=>[s.key,s.label]),reviewStage,v=>reviewStage=v)),btn('Confirmar revisión de tarjeta',()=>{
+  if(!n.planning?.academicYear)throw Error('Indica el curso académico.');
+  const found=N.inspectProgramStage(n,e.passage.source,reviewStage,e.passage.text);
+  if(found.blocked.length)throw Error('Conceptos fuera de etapa: '+found.blocked.join(' · '));
+  if(!confirm('¿Has revisado íntegramente la copia editorial y confirmado que no contiene contenidos fuera de la etapa y, si procede, contiene el objetivo?'+(found.pending.length?' Etiquetas pendientes: '+found.pending.join(' · '):'')))return;
+  notebookChange(y=>N.reviewNotebookEntry(y,y.entries.find(a=>a.id===e.id),reviewStage,true),true);
+ }),e.programReview?btn('Retirar revisión',()=>notebookChange(y=>{delete y.entries.find(a=>a.id===e.id).programReview;},true)):null):null,
+ btn('Selección acumulativa',notebookProgramPicker,'primary',{disabled:!n.planning?.academicYear||!stages.length||!!(progress.unreviewed||progress.stale||progress.outOfOrder)}));
  notebookPreview=div('stack',notebookSheet(n));
  return div('stack',meta,div('split',div('stack',cards,editor,program),notebookPreview));
 }

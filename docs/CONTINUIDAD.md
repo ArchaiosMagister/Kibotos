@@ -170,3 +170,9 @@ Las propuestas académicas de K01 son deliberadamente manuales y no deben confun
 - K04.2a: CI 49384733674, 33/33 unitarias y 20/20 recorridos; recuperación ZIP, integridad previa y repetición superadas. Auditoría de biblioteca/anotaciones 49384715942 superada.
 - K04.3c/d: CI 49385543816 y 49385803016 con 22/22 recorridos Chromium/WebKit. K04.3e: 36/36 unitarias y comprobación sintáctica superadas (49386017194); navegador pendiente de resultado al cerrar esta tanda. El fallo de sintaxis inicial y la referencia errónea del diario están corregidos en K04.3c/e.
 - Auditoría con ZIP de tamaño real 49385802657: biblioteca superada; restauración de anotaciones pendiente de resultado al cerrar esta tanda. No se certifica el rendimiento en iPad físico. Siguiente: cerrar esta auditoría y prueba ampliada del diario/Word, consolidar programación acumulativa de Cuadernos y ampliar evidencias sintácticas complejas con contraste. Continúa aplazada la integración Lexicon; PR en borrador, sin publicar.
+
+
+## K04.4a · Programación acumulativa asistida
+
+- Cierre comprobado de K04.3e: ejecución 49386017194, trabajos unit y browser satisfactorios. Auditoría 49385802657: biblioteca y anotaciones satisfactorias; el ZIP completo de análisis se restaura en una base aislada y ambas matrices coinciden. No equivale a una prueba en iPad físico.
+- Programación por cuaderno y curso explícito, cuotas orientativas por etapa, preselección estricta por evidencia positiva y veto de conceptos registrados excluidos, futuros o sin asignar. Selección sólo tras revisión docente de todo el texto, conservada por ámbito y copia exacta; nunca inferir ausencias. Orden acumulativo e invalidación al cambiar ámbito o texto. Se mantienen incorporación manual, diario y descartes. Pruebas unitarias y Chromium/WebKit añadidas; CI pendiente. Lexicon sigue aplazado. Véase CUADERNOS.md. No se publica.

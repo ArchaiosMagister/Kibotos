@@ -41,3 +41,31 @@ test('notebook journal, conflict protection, recovery and independent editorial 
  await page.getByRole('button',{name:'Ver cuaderno exacto',exact:true}).click();
  await expect(page.getByRole('dialog').getByRole('heading',{name:'1. Fixture',exact:true})).toBeVisible();
 });
+
+test('cumulative selection keeps unreviewed cards out and invalidates exact scope after year change',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
+ const id=await page.evaluate(async()=>{
+  const N=await import('/src/notebooks-model.mjs'),M=await import('/src/model.mjs'),{openNotebooks}=await import('/src/notebooks-store.mjs');
+  const bank=JSON.parse(localStorage.getItem(M.KEY));
+  for(const [title,text,concept] of [['Candidato presente','λύει.','Presente'],['Candidato aoristo','ἔλυσε.','Aoristo']]){
+   const word=text.slice(0,-1);M.addText(bank,M.makeText({title,text,tags:[{concept,evidence:word,start:0,end:word.length,reviewStatus:'teacher-ratified'}]}));
+  }
+  localStorage.setItem(M.KEY,JSON.stringify(bank));
+  const n=N.newNotebook('Prueba acumulativa');N.setNotebookPlanningYear(n,'2026-2027');n.program=[{concept:'Presente',role:'progressive',target:1},{concept:'Aoristo',role:'progressive',target:1}];
+  const s=await openNotebooks();try{await s.save(n);return n.id;}finally{s.close();}
+ });
+ await page.reload();await page.getByRole('button',{name:'Cuadernos',exact:true}).click();
+ await page.getByLabel('Mis cuadernos').selectOption(id);
+ await page.getByRole('button',{name:'Selección acumulativa',exact:true}).click();
+ const d=page.getByRole('dialog');await expect(d.getByText('Candidato presente',{exact:true})).toBeVisible();await expect(d.getByText('Candidato aoristo',{exact:true})).toHaveCount(0);
+ page.once('dialog',x=>x.accept());await d.getByRole('button',{name:'Revisar e incorporar'}).click();await expect(d).toHaveCount(0);
+ await expect(page.locator('.notebook-sheet').getByRole('heading',{name:'1. Candidato presente'})).toBeVisible();
+ await page.getByRole('button',{name:'Selección acumulativa',exact:true}).click();
+ await expect(d.getByText('Candidato aoristo',{exact:true})).toBeVisible();await expect(d.getByText('Candidato presente',{exact:true})).toHaveCount(0);
+ page.once('dialog',x=>x.accept());await d.getByRole('button',{name:'Revisar e incorporar'}).click();
+ await expect(page.locator('.notebook-sheet').getByRole('heading',{name:'2. Candidato aoristo'})).toBeVisible();
+ await page.getByLabel('Curso académico',{exact:true}).fill('2027-2028');await page.getByLabel('Curso académico',{exact:true}).press('Tab');
+ await expect(page.getByText('Sin revisar: 0 · Revisión desactualizada: 2 · Fuera de orden: 0',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Selección acumulativa',exact:true})).toBeDisabled();
+ await page.getByRole('button',{name:'Guardar cuaderno',exact:true}).click();await expect(page.locator('#notebook-save-state')).toHaveText('Guardado');
+});

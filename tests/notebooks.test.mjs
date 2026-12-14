@@ -30,3 +30,26 @@ test('registered notebook uses count once per exact revision, by source id or li
  assert.deepEqual(N.notebookUseIds(ix,{id:'different',text:t.text}),['u1','u2']);
  assert.equal(N.notebookUseIds(ix,{id:'other',text:'ἡ γῆ.'}).length,0);
 });
+
+test('cumulative program: explicit stages, safe preselection, quotas, recoverable discards and scope review',()=>{
+ const n=N.newNotebook('Acumulativo'),tag=(concept,evidence,start=0)=>({concept,evidence,start,end:start+evidence.length,reviewStatus:'teacher-ratified'});
+ N.setNotebookPlanningYear(n,'2026-2027');
+ n.program=[{concept:'Artículo',role:'background'},{concept:'Presente',role:'progressive'},{concept:'Aoristo',role:'progressive'},{concept:'Dual',role:'excluded'}];
+ N.setNotebookStageTarget(n,'Presente',2);
+ const early=makeText({title:'Presente',text:'λύει.',tags:[tag('Presente','λύει')]}),late=makeText({title:'Aoristo',text:'ἔλυσε.',tags:[tag('Aoristo','ἔλυσε')]}),
+ both=makeText({title:'Anticipación',text:'λύει. ἔλυσε.',tags:[tag('Presente','λύει'),tag('Aoristo','ἔλυσε',6)]}),
+ bad=makeText({title:'Excluido',text:'λύει δύο.',tags:[tag('Presente','λύει'),tag('Dual','δύο',5)]}),
+ other=makeText({title:'Sin asignar',text:'λύει ταχέως.',tags:[tag('Presente','λύει'),tag('Comparativo','ταχέως',5)]}),
+ pending=makeText({title:'Pendiente',text:'λύει.',tags:[{...tag('Presente','λύει'),reviewStatus:'pending'}]});
+ assert.deepEqual(N.notebookProgramCandidates(n,[early,late,both,bad,other,pending],'Presente').map(x=>x.t.id),[early.id]);
+ assert.throws(()=>N.addReviewedNotebookEntry(n,early,'Presente',false));
+ const l=N.addReviewedNotebookEntry(n,late,'Aoristo',true),e=N.addReviewedNotebookEntry(n,early,'Presente',true);
+ assert.deepEqual(n.entries.map(x=>x.id),[e.id,l.id]);assert.equal(N.notebookProgramProgress(n).stages.find(x=>x.key==='Presente').count,1);
+ N.setNotebookStageTarget(n,'Presente',3);assert.equal(N.notebookReviewState(n,e),'valid');
+ N.discardEntry(n,e.id);assert.equal(N.notebookProgramCandidates(n,[early],'Presente').length,0);
+ N.recoverEntry(n,e.id);N.reorderEntry(n,l.id,-1);assert.equal(N.notebookProgramProgress(n).outOfOrder,1);
+ N.reorderEntry(n,l.id,1);N.replaceEntryText(e,'λύουσι.');assert.equal(N.notebookReviewState(n,e),'stale');
+ assert.throws(()=>N.addReviewedNotebookEntry(n,both,'Aoristo',true));N.reviewNotebookEntry(n,e,'Presente',true);
+ N.setNotebookPlanningYear(n,'2027-2028');assert.equal(N.notebookProgramProgress(n).stale,2);
+ N.validateNotebook(n);assert.throws(()=>N.setNotebookPlanningYear(n,'2026-2028'));
+});
