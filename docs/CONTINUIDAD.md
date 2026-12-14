@@ -130,3 +130,7 @@ Las propuestas académicas de K01 son deliberadamente manuales y no deben confun
 
 - K02.8b validado: CI 49379893911 unitarias y navegador superados. K03.3a: 28 unitarias, 16 recorridos. Lexicon sigue aplazado.
 - Referencia de Scrinium fijada (9a1e69f, README): búsqueda por familias, términos sin orden ni tildes, etiquetas confirmadas y propuestas opcionales. Se añaden cuatro categorías generales para proyectar rasgos explícitos de AGDT/GLAUx sin inventar subtipos (127 conceptos provisionales). Fuente de tagset fijada. El buscador separa etiquetas registradas, auditadas, ratificadas, pendientes y propuestas externas; evidencias literales y dependencias con dos extremos alineados; corpus y banco separados. Lectura por cursor de IndexedDB. No hay motor nuevo. Pruebas y documentación del núcleo; UI pendiente de la siguiente incorporación. No se ha ratificado ni importado anotación de producción.
+
+## K04.1b · Interfaz compartida del buscador
+
+- Buscador accesible desde Banco, Biblioteca y Δοκιμαστής; familias, búsqueda libre de conceptos, selección múltiple todos/alguno, ámbitos separados, propuestas opt-in, filtros PAU/autor/obra/dificultad y exclusión de usados. Vista íntegra y evidencias resaltadas por posiciones, paginación. Guardar/copy A/B de corpus verifica el original y no añade etiquetas. Confirmación explícita de una evidencia en banco con procedencia/rangos; editor distingue legado y pendientes. No se toca Lexicon. Añadido recorrido de navegador con banco y XML sintético. CI pendiente.
