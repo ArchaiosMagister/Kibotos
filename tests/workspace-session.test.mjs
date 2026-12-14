@@ -24,3 +24,13 @@ test('unsupported locking fails closed, without deleting local data',async()=>{
  assert.equal(await s.acquire(),false);assert.deepEqual(s.read(),original);assert.equal(s.status().editable,false);
  assert.throws(()=>s.write(original));assert.equal(storage.getItem(KEY),JSON.stringify(original));
 });
+
+test('quota failure preserves the previous raw data and attempted snapshot',async()=>{
+ const base=memory(),locks=lockManager(),s=createWorkspaceSession(base,locks),original=emptyState();
+ await s.acquire();s.read();s.write(original);
+ const write=base.setItem;base.setItem=()=>{throw Error('Cuota agotada');};
+ const next={...original,exam:{...original.exam,title:'Cambio docente'}};
+ assert.throws(()=>s.write(next),/Cuota agotada/);
+ assert.equal(base.getItem(KEY),JSON.stringify(original));assert.equal(s.rejected(),JSON.stringify(next));assert(s.status().editable);
+ base.setItem=write;s.write(next);assert.equal(base.getItem(KEY),JSON.stringify(next));await s.close();
+});

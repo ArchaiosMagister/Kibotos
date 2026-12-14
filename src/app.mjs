@@ -676,7 +676,7 @@ function showAcademicRestore(incoming,current){
   if(localStorage.getItem(M.KEY)!==current.raw)throw Error('El banco ha cambiado. Cierra y vuelve a preparar la copia previa.');
   if(!downloaded||!review.checked)throw Error('Conserva y confirma la copia previa antes de restaurar.');
   working=true;academicOperation=true;apply.disabled=true;cancel.disabled=true;saveBefore.disabled=true;review.disabled=true;
-  let merged=false;
+  let merged=false,workspaceApplied=false;
   try{
    progress.textContent='Comprobando y fusionando diarios de cuaderno…';
    const report=await withNotebooks(db=>db.importAll(incoming.notebooks));merged=true;
@@ -686,11 +686,12 @@ function showAcademicRestore(incoming,current){
    // back by deleting notebook revisions or overwrite newer local data.
    workspace.assertWritable();
    if(localStorage.getItem(M.KEY)!==current.raw)throw Error('El banco ha cambiado durante la restauración.');
-   store(M.clone(incoming.workspace));
+   store(M.clone(incoming.workspace));workspaceApplied=true;
    notebookDraft=null;notebookRevision=null;notebookEntryId='';notebookDirty=false;notebookEpoch++;
-   selected='';d.close();render();say('Copia académica restaurada · '+report.notebooks+' diarios comprobados.');
-   await refreshNotebookUsed();
-  }catch(e){progress.textContent=(merged?'Los diarios ya se han fusionado sin borrar revisiones; el banco no se ha sustituido. Puedes repetir la restauración. ':'No se ha aplicado el lote de cuadernos ni se ha sustituido el banco. ')+(e.message||String(e));progress.className='status-error';}
+   selected='';
+   try{await refreshNotebookUsed();}catch(e){console.warn('Índice de usos pendiente de recarga',e);}
+   d.close();render();say('Copia académica restaurada · '+report.notebooks+' diarios comprobados.');
+  }catch(e){const message=(workspaceApplied?'La copia se ha restaurado, pero ha fallado la actualización de la interfaz. Recarga Kibotos. ':merged?'Los diarios ya se han fusionado sin borrar revisiones; el banco no se ha sustituido. Puedes repetir la restauración. ':'No se ha aplicado el lote de cuadernos ni se ha sustituido el banco. ')+(e.message||String(e));if(workspaceApplied)say(message,true);else{progress.textContent=message;progress.className='status-error';}}
   finally{working=false;academicOperation=false;apply.disabled=!review.checked;cancel.disabled=false;saveBefore.disabled=false;review.disabled=false;}
  },'primary',{disabled:true});
  const cancel=btn('Cancelar',()=>{if(!working)d.close();});
