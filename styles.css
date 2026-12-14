@@ -53,3 +53,5 @@ footer>*{min-width:0;overflow-wrap:anywhere}
 .field>span{min-width:0;overflow-wrap:anywhere}
 .field>input,.field>textarea,.field>select{width:100%;min-width:0;max-width:100%}
 select{max-width:100%;text-overflow:ellipsis}
+
+.meta>span{min-width:0;max-width:100%;overflow-wrap:anywhere}

@@ -23,7 +23,7 @@ const $=id=>document.getElementById(id);
 const app=$('app'),status=$('status');
 let state,lex,catalog,page='bank',selected='',filters={query:'',author:'',origin:'',tag:'',difficulty:'',region:'',year:'',session:'',collection:''},workIndex=0,workData=null,range=[0,0],libQuery='',libGroup='',libLimit=120,libEditorial=null,activePass='a',lexMode='general',lexQuery='',lexUnit='UD8',lexTarget=null,installPrompt=null;
 const el=(tag,attrs={},...children)=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(v===null||v===undefined)continue;if(k==='class')n.className=v;else if(k==='text')n.textContent=v;else if(k.startsWith('on'))n.addEventListener(k.slice(2),v);else if(k==='checked'||k==='disabled'||k==='hidden')n[k]=v;else if(k==='value')n.value=v;else n.setAttribute(k,String(v));}for(const c of children.flat(Infinity))if(c!==null&&c!==undefined)n.append(c instanceof Node?c:document.createTextNode(String(c)));return n;};
-const div=(cl,...c)=>el('div',{class:cl},...c),panel=(...c)=>div('panel stack',...c),row=(...c)=>div('row',...c);
+const div=(cl,...c)=>el('div',{class:cl},...(cl==='meta'?c.flat(Infinity).filter(x=>x!==''&&x!==null&&x!==undefined).map(x=>typeof x==='string'||typeof x==='number'?el('span',{},x):x):c)),panel=(...c)=>div('panel stack',...c),row=(...c)=>div('row',...c);
 const h=(n,t)=>el('h'+n,{text:t}),p=(t,cl='')=>el('p',{class:cl,text:t});
 const btn=(t,fn,cl='',attrs={})=>el('button',{type:'button',class:cl,onclick:()=>safe(fn),...attrs},t);
 const chip=t=>el('span',{class:'chip'},t);

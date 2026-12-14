@@ -15,3 +15,10 @@ test('document headings remain with the following content without forcing entire
  }
  assert(!paragraphs.find(x=>x.includes('λόγος')).includes('<w:keepNext/>'));
 });
+
+test('multiline question has explicit line breaks within one paragraph, without extra paragraph spacing',()=>{
+ const e=blankExam();e.a=passage(makeText({title:'Ficha',text:'ὁ λόγος.'}));e.questions[1].body='Primera línea.\nSegunda línea.\nTercera línea.';
+ const xml=packageParts(e)['word/document.xml'],paragraphs=[...xml.matchAll(/<w:p>.*?<\/w:p>/gs)].map(x=>x[0]);
+ const p=paragraphs.find(x=>x.includes('Primera línea.'));assert(p.includes('Segunda línea.'));assert(p.includes('Tercera línea.'));
+ assert.equal((p.match(/<w:br\/>/g)||[]).length,2);assert.equal(paragraphs.filter(x=>x.includes('Segunda línea.')).length,1);
+});
