@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {annotationUrl,verifyAnnotationBytes,makeExternalBackup} from '../src/external-annotations.mjs';
+import {createCorpusUnit} from '../src/corpus-units.mjs';
+import {validateAnalysisBackup} from '../src/analysis-backup.mjs';
+const content='<treebank/>';const bytes=new TextEncoder().encode(content);
+const blob=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+const source={id:'fixture',format:'agdt',repo:'example/treebank',ref:'a'.repeat(40),path:'fixture.xml',blob,document:'fixture',editionUrn:'urn:cts:greekLit:fixture.work.edition',license:'fixture'};
+test('external XML must match exact pinned blob; no fallback to another edition',async()=>{
+ const p=await verifyAnnotationBytes(source,bytes.buffer);
+ assert.equal(p.sha256,createHash('sha256').update(bytes).digest('hex'));
+ assert.equal(p.redistribution,'private-comparison-only');
+ assert.throws(()=>annotationUrl({...source,path:'../fixture.xml'}));
+ await assert.rejects(verifyAnnotationBytes(source,new TextEncoder().encode('changed').buffer));
+ const unit=await createCorpusUnit({urn:source.editionUrn,sha256:'b'.repeat(64)},'1','main','ὁ λόγος.');
+ const row={unit,payload:{schema:'kibotos/external-comparison/v1',source:p,occurrences:[]},evidence:[]};
+ const comparison={source:p,rows:[row]},old={jobs:[],runs:[]};
+ const a=await makeExternalBackup(comparison,old,1);
+ assert.equal(a.runs[0].kind,'external-alignment');assert.equal(a.runs[0].status,'automatic');assert.equal(a.reviews.length,0);
+ const b=await makeExternalBackup(comparison,a,2);assert.deepEqual(a.runs,b.runs);assert.deepEqual(a.jobs,b.jobs);
+ await validateAnalysisBackup(a);
+ await assert.rejects(makeExternalBackup({...comparison,rows:[{...row,payload:{changed:true}}]},a,3));
+});

@@ -1,5 +1,8 @@
 import {openAnalysisStore} from './analysis-store.mjs';
 import {BACKUP_LIMIT} from './analysis-backup.mjs';
+import {annotationUrl,prepareExternalComparison,makeExternalBackup,EXTERNAL_LIMIT} from './external-annotations.mjs';
+import {createCorpusUnit} from './corpus-units.mjs';
+import {unitVersionKey} from './analysis-records.mjs';
 import {teacherScopeLabel} from './teacher-readings.mjs';
 import {PROFILES,makeCvProfile,clearCvSlot,cvProfileErrors,cvReadingScope,CV_MODEL_URL,CV_MINUTES_URL,TOPICS} from './pau-cv.mjs';
 import * as M from './model.mjs';
@@ -64,9 +67,41 @@ function renderBankDetail(){
 }
 function toExam(t,slot){if(!M.isTranslationEligible(t))throw Error('Pasaje no habilitado para traducción: consulta su ámbito o crea una adaptación propia.');const old=state.exam[slot];if(old&&!confirm('¿Sustituir el texto '+slot.toUpperCase()+' y sus preguntas vinculadas?'))return;mutate(s=>{s.exam[slot]=M.passage(t);clearCvSlot(s.exam,slot);},false);activePass=slot;nav('exam');}
 let libList,libPreview,libStatus;
+async function externalInventory(){const r=await fetch('data/annotated-source-inventory.json');if(!r.ok)throw Error('Inventario de anotaciones no disponible.');return (await r.json()).files;}
+async function showExternalImporter(){
+ const sources=await externalInventory(),w=workData?.source||catalog[workIndex];
+ const choices=sources.filter(s=>s.editionUrn===w.urn);
+ if(!choices.length)throw Error('No hay corpus anotado localizado para esta edición.');
+ const dialog=el('dialog',{class:'stack'}),details=div('stack'),chooser=select(choices.map(s=>[s.id,s.id]),choices[0].id,draw);
+ let selectedSource=choices[0];
+ function draw(value){selectedSource=choices.find(s=>s.id===value);details.replaceChildren(p(selectedSource.license,'muted'),el('a',{href:annotationUrl(selectedSource),target:'_blank',rel:'noopener'},'Abrir XML de origen'),p('Guarda el XML original y selecciónalo aquí. Se verifican sus bytes; el cotejo y las anotaciones se conservan solo en este dispositivo.','muted'));}
+ draw(choices[0].id);
+ const file=el('input',{type:'file',accept:'.xml,application/xml,text/xml'}),message=p('','muted');
+ const start=btn('Cotejar y guardar',async()=>{
+  const input=file.files[0];if(!input)throw Error('Selecciona el XML original.');if(input.size>EXTERNAL_LIMIT)throw Error('XML demasiado grande.');
+  const chosen=selectedSource;if(!confirm('¿Guardar la capa de contraste para uso privado? No se añadirá al banco ni se ratificarán lemas o etiquetas. Conserva los créditos de origen.'))return;
+  start.disabled=true;chooser.disabled=true;file.disabled=true;message.textContent='Comprobando y alineando…';
+  try{const parsed=workData?.source.urn===w.urn?workData:await loadWork(w),result=await prepareExternalComparison(parsed,chosen,await input.arrayBuffer());
+   const s=await openAnalysisStore();try{const old=await s.exportBackup(),bundle=await makeExternalBackup(result,old),saved=await s.importBackup(bundle);message.textContent=result.summary.matched+' ocurrencias alineadas · '+saved.runs+' nuevos resultados · '+result.summary.unmatchedLocal+' sin ancla local. No ratificado.';}finally{s.close();}
+   if(page==='library'&&workData?.source.urn===w.urn)drawLibrary();
+  }catch(e){message.textContent=e.message||String(e);throw e;}finally{start.disabled=false;chooser.disabled=false;file.disabled=false;}
+ },'primary');
+ dialog.append(h(2,'Anotaciones externas · contraste'),p('Fuente independiente de Lexicon; no sustituye la presentación docente.','notice'),field('Fuente',chooser),details,field('XML original',file),row(start,btn('Cerrar',()=>dialog.close())),message);
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});document.body.append(dialog);dialog.showModal();
+}
+async function showExternalComparison(work,part,target){
+ const unit=await createCorpusUnit(work,part.ref,'main',part.text),s=await openAnalysisStore();
+ try{const runs=(await s.runs(unitVersionKey(unit))).filter(r=>r.kind==='external-alignment'&&r.payload?.schema==='kibotos/external-comparison/v1');
+  target.replaceChildren(h(3,'Anotaciones externas · '+part.ref),p('Etiquetas y lemas de las fuentes, no enunciados escolares ni análisis ratificados.','notice'));
+  if(!runs.length){target.append(p('No hay cotejos guardados para esta referencia.','muted'));return;}
+  for(const r of runs){const q=r.payload;
+   target.append(panel(h(3,q.source.id),p(q.source.attribution+' · '+q.source.license,'muted'),p(q.occurrences.length+' ocurrencias alineadas · '+q.alignmentRevision,'muted'),...q.occurrences.map(x=>div('item',row(el('strong',{lang:'grc'},x.anchor.word),chip(x.source.analysis),chip(x.anchor.kind)),p('Lema de origen: '+x.source.lemma+' · '+x.source.postag+' · '+x.source.relation),p(x.head.status==='anchored'?'Núcleo: '+x.head.anchor.word+' · '+x.head.anchor.ref:x.head.status==='root'?'Raíz':'Núcleo sin ancla','muted'))),el('a',{href:q.source.url,target:'_blank',rel:'noopener'},'Fuente anotada')));
+  }
+ }finally{s.close();}
+}
 function toCommentary(t){if(state.exam.cvProfile?.mode!=='cv-2027')throw Error('Selecciona antes el perfil PAU CV 2027 en Δοκιμαστής.');if(state.exam.cvProfile.common.commentary&&!confirm('¿Sustituir el comentario literario?'))return;mutate(s=>{s.exam.cvProfile.common.commentary=t.text;s.exam.cvProfile.common.commentaryRef=[t.author,t.work,t.reference].filter(Boolean).join(' · ');},false);nav('exam');}
 function showPauArchive(docId){const docs=state.pauDocuments||[];const d=el('dialog',{class:'panel',style:'width:min(850px,95vw);max-height:90vh;overflow:auto'},btn('Cerrar',()=>{d.close();d.remove();}),h(2,'Archivo de exámenes PAU'));const body=div('stack');const show=id=>{body.replaceChildren();const x=docs.find(v=>v.id===id);if(!x){body.append(p('Todavía no hay documentos importados.'));return;}body.append(h(3,x.region+' · '+x.year+' · '+x.session),p(x.source.filename+' · SHA-256 '+x.source.sha256,'muted'),p(x.transcriptionStatus,'muted'),...x.sourceAnomalies.map(v=>p(v,'notice')));for(const q of x.sections)body.append(h(3,'Apartado '+q.id+(q.points===null?'':' · '+q.points+' p.')),el('pre',{style:'white-space:pre-wrap;overflow-wrap:anywhere;font:inherit'},q.text));for(const q of x.passages)body.append(h(3,q.option+' · '+q.title),p(q.markedText,'greek'),p(q.notes));if(x.underlined.length)body.append(p('Subrayados comprobados: '+x.underlined.map(v=>v.language+': '+v.text).join(' · ')));const details=el('details',{},el('summary',{},'Extracción íntegra por páginas'));x.pageTexts.forEach((v,i)=>details.append(h(3,'Página '+(i+1)),el('pre',{style:'white-space:pre-wrap;overflow-wrap:anywhere;font:inherit'},v)));body.append(details);};d.append(field('Documento',select(docs.map(x=>[x.id,x.region+' · '+x.year+' · '+x.session]),docId||docs[0]?.id||'',show)),body);document.body.append(d);d.showModal();show(docId||docs[0]?.id);}
-function renderLibrary(){const selectWork=select(catalog.map((w,i)=>[String(i),w.author+' · '+w.work+(w.genre==='poetry'?' · poesía / comentario':'')+(w.local?' · incluida':'')]),String(workIndex),v=>{workIndex=Number(v);workData=null;range=[0,0];libQuery='';libGroup='';libLimit=120;libEditorial=null;render();});libList=div('list');libPreview=div('stack');libStatus=el('span',{class:'muted'});app.append(h(1,'Biblioteca griega'),panel(row(field('Edición',selectWork),btn('Abrir / descargar obra',openWork,'primary'),btn('Incorporar lecturas PAU 2027',addCvReadings)),libStatus,p('Perseus y First1KGreek · ediciones CTS. Las obras descargadas se conservan en este navegador.','muted')),div('split',panel(field('Buscar referencia o palabras',el('input',{type:'search',value:libQuery,oninput:e=>{libQuery=e.target.value;libLimit=120;drawLibrary();}})),libList),libPreview));drawLibrary();}
+function renderLibrary(){const selectWork=select(catalog.map((w,i)=>[String(i),w.author+' · '+w.work+(w.genre==='poetry'?' · poesía / comentario':'')+(w.local?' · incluida':'')]),String(workIndex),v=>{workIndex=Number(v);workData=null;range=[0,0];libQuery='';libGroup='';libLimit=120;libEditorial=null;render();});libList=div('list');libPreview=div('stack');libStatus=el('span',{class:'muted'});app.append(h(1,'Biblioteca griega'),panel(row(field('Edición',selectWork),btn('Abrir / descargar obra',openWork,'primary'),btn('Incorporar lecturas PAU 2027',addCvReadings),btn('Cotejar anotaciones',showExternalImporter)),libStatus,p('Perseus y First1KGreek · ediciones CTS. Las obras descargadas se conservan en este navegador.','muted')),div('split',panel(field('Buscar referencia o palabras',el('input',{type:'search',value:libQuery,oninput:e=>{libQuery=e.target.value;libLimit=120;drawLibrary();}})),libList),libPreview));drawLibrary();}
 async function addCvReadings(){
  if(!confirm('¿Incorporar las 48 referencias de base de las lecturas vigentes? Son textos de Perseus, no transcripciones PAU ni extractos docentes ratificados.'))return;
  const urns=['urn:cts:greekLit:tlg0548.tlg002.perseus-grc2','urn:cts:greekLit:tlg0059.tlg022.perseus-grc2','urn:cts:greekLit:tlg0540.tlg001.perseus-grc2'];
@@ -113,6 +148,7 @@ function drawLibrary(){
  const annotations=canonical?selectedParts.map(p=>canonical.units[p.canonicalOrdinal]).filter(u=>u.editorial.length):[];
  libPreview.append(panel(h(2,'Pasaje seleccionado'),p(selectedParts.length+' secciones · '+selectedParts[0].label+' – '+selectedParts.at(-1).label,'muted'),p(selectedParts.map(x=>x.text).join('\n'),'greek'),crosses?p('La selección salta referencias editoriales. Elige un tramo consecutivo.','notice'):null,btn('Guardar en el banco',()=>{const t=libraryPassage(workData.source,selectedParts,workData.license);mutate(s=>{M.addText(s,t);selected=t.id;},false);nav('bank');},'primary',{disabled:!!crosses}),el('a',{href:workData.source.local||workData.source.url,target:'_blank',rel:'noopener'},'Original TEI'),workData.source.local?el('a',{href:workData.source.url,target:'_blank',rel:'noopener'},'Fuente de la edición'):null,p(providerLabel(workData.source)+' · '+workData.source.edition+' · '+workData.license,'muted')));
  if(annotations.length)libPreview.append(el('details',{},el('summary',{},'Aparato editorial de la selección'),...annotations.map(showEditorial)));
+ if(canonical&&selectedParts.length===1){const target=div('stack'),part=selectedParts[0],source=workData.source;libPreview.append(btn('Consultar anotaciones guardadas',()=>showExternalComparison(source,part,target)),target);}
 }
 let preview,examTotal;
 function changeExam(fn,redraw=false){mutate(s=>fn(s.exam),redraw);}
