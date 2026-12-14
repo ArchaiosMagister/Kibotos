@@ -45,3 +45,5 @@ footer>*{min-width:0;overflow-wrap:anywhere}
  .row>.field{flex-basis:110px}
 }
 @media print{dialog,.workspace-notice{display:none!important}.preview{padding:0!important}.sticky{max-height:none;overflow:visible}}
+
+@media print{.preview h2,.preview h3{break-after:avoid;page-break-after:avoid}.preview p{orphans:2;widows:2}}
