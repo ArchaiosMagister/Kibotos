@@ -10,6 +10,7 @@ import {teacherScopeLabel} from './teacher-readings.mjs';
 import {PROFILES,makeCvProfile,clearCvSlot,cvProfileErrors,cvReadingScope,CV_MODEL_URL,CV_MINUTES_URL,TOPICS,cvQuestionLocked,setCvQuestionLock} from './pau-cv.mjs';
 import {cvQuestionCandidates,regenerateCvQuestion} from './exam-selection.mjs';
 import {planPassageBankUpdate,planExamBankUpdate,approveExamBankUpdate} from './editorial-update.mjs';
+import {createWorkspaceSession} from './workspace-session.mjs';
 import * as M from './model.mjs';
 import {makeDocx,makeNotebookDocx} from './export-docx.mjs';
 import * as N from './notebooks-model.mjs';
@@ -33,7 +34,27 @@ const tagLabel={own:'Propio',library:'Biblioteca',pau:'PAU',teacher:'Lectura doc
 const typeLabel={partial:'Examen parcial',final:'Examen final',review:'Repaso'};
 const say=(t,error=false)=>{status.textContent=t;status.className=error?'status-error':'';};
 async function safe(fn){try{await fn();}catch(e){say(e.message||String(e),true);}}
-function store(next){M.validateState(next);localStorage.setItem(M.KEY,JSON.stringify(next));state=next;}
+const workspace=createWorkspaceSession(localStorage,navigator.locks,renderWorkspaceStatus);
+function renderWorkspaceStatus(){
+ const target=$('workspace-status');if(!target)return;
+ const s=workspace.status();target.replaceChildren();target.hidden=s.editable&&!s.hasRejected;
+ if(target.hidden)return;
+ const message=!s.supported?'Este navegador no dispone de bloqueo seguro de escritura. Banco y exámenes en sólo lectura.':s.conflict?'Los datos locales han cambiado. No se sobrescribirán desde esta pestaña.':s.owned?'Hay un intento de guardado pendiente de recuperar.':'Banco y exámenes en sólo lectura: otra pestaña puede estar editando.';
+ target.append(p(message),row(s.supported&&!s.editable?btn('Recuperar edición',recoverWorkspaceEdition,'primary'):null,s.hasRejected?btn('Descargar intento no guardado',()=>download('Kibotos-intento-no-guardado.json',workspace.rejected())):null,s.hasRejected?btn('Descartar intento',()=>{if(confirm('¿Descartar sólo la copia del intento de guardado?'))workspace.clearRejected();}):null));
+}
+async function recoverWorkspaceEdition(){
+ if(!confirm('¿Recargar el banco y los exámenes guardados en el dispositivo? Los campos aún sin guardar de esta pestaña no se incorporarán automáticamente. Descarga antes el intento no guardado, si lo necesitas.'))return;
+ if(!await workspace.acquire()){say('Cierra la otra pestaña de edición y vuelve a intentarlo.',true);return;}
+ const current=workspace.read();
+ if(current)state=current;
+ else if(state&&state.texts.length){throw Error('No hay banco guardado. Recarga Kibotos para iniciar un espacio nuevo.');}
+ else {location.reload();return;}
+ selected='';render();say('Edición recuperada.');
+}
+window.addEventListener('storage',e=>{if(e.key===M.KEY||e.key===null)workspace.observe();});
+window.addEventListener('pagehide',()=>workspace.close());
+window.addEventListener('pageshow',e=>{if(e.persisted){workspace.observe();renderWorkspaceStatus();}});
+function store(next){state=workspace.write(next);}
 function mutate(fn,redraw=true){const next=M.clone(state);fn(next);store(next);if(redraw)render();else if(page==='exam')refreshPreview();say('Guardado en este dispositivo.');}
 function nav(p){page=p;location.hash=p;render();if(p==='bank')safe(async()=>{await refreshNotebookUsed();if(page==='bank'&&bankList?.isConnected)renderBankList();});}
 function render(){if(!state)return;for(const b of document.querySelectorAll('nav button')){if(b.dataset.page===page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}app.replaceChildren();({bank:renderBank,library:renderLibrary,exam:renderExam,notebooks:renderNotebooks,lexicon:renderLexicon,history:renderHistory}[page]||renderBank)();app.setAttribute('aria-busy','false');}
@@ -667,11 +688,11 @@ window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installProm
 $('install').onclick=()=>safe(async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;}else say('En iPad o iPhone: menú Compartir → Añadir a pantalla de inicio.');});
 $('update').onclick=()=>safe(async()=>{const registration=await navigator.serviceWorker?.getRegistration();if(registration)await registration.update();if(registration?.waiting)registration.waiting.postMessage('SKIP_WAITING');else say('No hay una actualización en espera.');});
 let hasController=Boolean(navigator.serviceWorker?.controller);
-navigator.serviceWorker?.addEventListener('controllerchange',()=>{if(hasController)location.reload();else hasController=true;});
+navigator.serviceWorker?.addEventListener('controllerchange',()=>{if(hasController){if(notebookDirty||notebookSaving||workspace.status().hasRejected){say('Actualización instalada. Guarda el cuaderno y recupera los intentos pendientes antes de recargar.',true);return;}location.reload();}else hasController=true;});
 async function start(){
- try{const [a,b]=await Promise.all([fetch('data/lexicon.json'),fetch('data/catalog.json')]);if(!a.ok||!b.ok)throw Error('No se pudieron cargar los datos de fábrica.');lex=await a.json();catalog=await b.json();const raw=localStorage.getItem(M.KEY);if(raw!==null){state=M.validateState(JSON.parse(raw));}else{state=M.emptyState();let failed=false;for(const w of catalog.filter(x=>x.local&&x.seed!==false)){try{const data=await loadWork(w);for(const part of data.parts.slice(0,2))M.addText(state,libraryPassage(w,[part],data.license));}catch(e){failed=true;console.warn(e);}}store(state);if(failed)say('Alguna edición inicial requiere revisión; puedes abrirla en Biblioteca.',true);}
+ try{const [a,b]=await Promise.all([fetch('data/lexicon.json'),fetch('data/catalog.json')]);if(!a.ok||!b.ok)throw Error('No se pudieron cargar los datos de fábrica.');lex=await a.json();catalog=await b.json();await workspace.acquire();const raw=workspace.read();if(raw!==null){state=raw;}else{state=M.emptyState();let failed=false;for(const w of catalog.filter(x=>x.local&&x.seed!==false)){try{const data=await loadWork(w);for(const part of data.parts.slice(0,2))M.addText(state,libraryPassage(w,[part],data.license));}catch(e){failed=true;console.warn(e);}}if(workspace.status().editable)store(state);if(failed)say('Alguna edición inicial requiere revisión; puedes abrirla en Biblioteca.',true);}
  try{await refreshNotebookUsed();}catch(e){console.warn('Historial de cuadernos no disponible',e);}
- page=['bank','library','exam','notebooks','lexicon','history'].includes(location.hash.slice(1))?location.hash.slice(1):'bank';render();
+ page=['bank','library','exam','notebooks','lexicon','history'].includes(location.hash.slice(1))?location.hash.slice(1):'bank';render();renderWorkspaceStatus();
  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(e=>say('PWA: '+e.message,true));
  }catch(e){app.replaceChildren(panel(h(1,'No se ha podido abrir Kibotos'),p(String(e.message||e)),p('Los datos locales no se han sobrescrito.'),btn('Descargar datos locales originales',()=>download('Kibotos-recuperacion.json',localStorage.getItem(M.KEY)||''))));app.setAttribute('aria-busy','false');say('Error de inicio',true);}
 }
