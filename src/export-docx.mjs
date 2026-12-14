@@ -1,4 +1,4 @@
-import {words,assertExportReady,examQuestions} from './model.mjs';
+import {words,assertExportReady,examQuestions,passageTitle} from './model.mjs';
 import {sourceAttribution} from './library-source.mjs';
 import {validateNotebook} from './notebooks-model.mjs';
 const X='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -16,7 +16,7 @@ export function documentXML(e){
  if(e.common)body+=plain(e.common);if(e.cvProfile){const q=examQuestions(e)[0];body+=plain('1. '+q.prompt+' ('+q.points+' p.)',{bold:true})+plain(q.body);}
  for(const [slot,p] of [['A',e.a],['B',e.b]]){
   if(!p)continue;
-  body+=plain((e.b?'Texto '+slot+' · ':'')+p.source.title,{bold:true,size:26})+marked(p);
+  body+=plain((e.b?'Texto '+slot+' · ':'')+passageTitle(p),{bold:true,size:26})+marked(p);
   body+=plain([p.source.author,p.source.work,p.source.reference].filter(Boolean).join(', '),{size:20},{right:true});
   if(p.syntax)body+=plain((e.lang==='va'?'Fragment per a l’anàlisi sintàctica: ':'Fragmento para análisis sintáctico: ')+p.syntax);
   if(p.glossary.length)body+=plain(p.glossary.map(x=>x.entry+': '+x.meaning).join(' · '),{size:22});

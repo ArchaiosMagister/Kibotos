@@ -59,9 +59,11 @@ export function blankExam(course='greek2',lang='es'){
  if(lang==='va')for(const q of questions)q[1]=va[q[0]];
  return {id:id(),course,title:(lang==='va'?'Examen de '+(course==='greek1'?'Grec I':'Grec II'):'Examen de '+(course==='greek1'?'Griego I':'Griego II')),lang,type:'partial',date:'',unit:'',a:null,b:null,questions:questions.map(([kind,prompt,points])=>({kind,prompt,points,body:''})),common:'',createdAt:new Date().toISOString()};
 }
+export const passageTitle=p=>p.editorialTitle||p.source.title;
 export function validatePassage(p){
  if(p===null)return;
  validateText(p.source);
+ if(p.editorialTitle!==undefined)ensure(str(p.editorialTitle,400)&&p.editorialTitle.trim(),'Título editorial inválido.');
  ensure(str(p.text)&&words(p.text).length>0&&Array.isArray(p.marks)&&p.marks.every(i=>Number.isSafeInteger(i)&&i>=0&&i<words(p.text).length)&&new Set(p.marks).size===p.marks.length,'Marcas de texto inválidas.');
  ensure(Array.isArray(p.glossary)&&p.glossary.every(x=>x&&str(x.entry,500)&&x.entry.trim()&&str(x.meaning,4000)&&x.meaning.trim()),'Glosario inválido.');
  ensure(str(p.syntax,10000)&&(!p.syntax||p.text.includes(p.syntax)),'Fragmento sintáctico no presente en el texto.');
@@ -131,7 +133,7 @@ export function queryTexts(texts,{query='',author='',origin='',tag='',difficulty
 // The document key excludes control locks, internal IDs and timestamps;
 // it includes all fields that are rendered, including both exact passages.
 export function examDocumentKey(e){
- const visiblePass=p=>p&&({title:p.source.title,text:p.text,marks:[...p.marks].sort((a,b)=>a-b),syntax:p.syntax,glossary:p.glossary.map(g=>[g.entry,g.meaning]),reference:[p.source.author,p.source.work,p.source.reference],source:p.source.source?[p.source.source.urn,p.source.source.edition,p.source.source.license,p.source.source.url]:null});
+ const visiblePass=p=>p&&({title:passageTitle(p),text:p.text,marks:[...p.marks].sort((a,b)=>a-b),syntax:p.syntax,glossary:p.glossary.map(g=>[g.entry,g.meaning]),reference:[p.source.author,p.source.work,p.source.reference],source:p.source.source?[p.source.source.urn,p.source.source.edition,p.source.source.license,p.source.source.url]:null});
  return JSON.stringify([e.course,e.title,e.lang,e.type,e.date,e.unit,e.common,visiblePass(e.a),visiblePass(e.b),!!e.cvProfile,examQuestions(e).map(q=>[q.prompt,q.points,q.body])]);
 }
 const draftKey=e=>{const {id,createdAt,...content}=e;return JSON.stringify(content);};
@@ -168,7 +170,7 @@ export function filterExamHistory(records,{query='',course='',type='',dateFrom='
  const q=searchKey(query);
  return records.filter(a=>{
   const e=a.exam,meta=academic?useMetadata(a):{title:e.title,type:e.type,date:a.date.slice(0,10),unit:e.unit};
-  const text=[meta.title,meta.unit,e.title,e.unit,...[e.a,e.b].filter(Boolean).flatMap(p=>[p.source.title,p.source.author,p.source.work,p.source.reference,p.text])].join(' ');
+  const text=[meta.title,meta.unit,e.title,e.unit,...[e.a,e.b].filter(Boolean).flatMap(p=>[passageTitle(p),p.source.title,p.source.author,p.source.work,p.source.reference,p.text])].join(' ');
   return (!course||e.course===course)&&(!type||meta.type===type)&&(!dateFrom||meta.date>=dateFrom)&&(!dateTo||meta.date<=dateTo)&&(!q||searchKey(text).includes(q));
  }).sort((a,b)=>(academic?useMetadata(b).date: b.date).localeCompare(academic?useMetadata(a).date:a.date)||b.date.localeCompare(a.date)||a.id.localeCompare(b.id));
 }

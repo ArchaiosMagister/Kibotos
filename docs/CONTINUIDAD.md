@@ -207,3 +207,6 @@ Las propuestas académicas de K01 son deliberadamente manuales y no deben confun
 - Historial con filtros, extractos A/B, uso exacto recuperable a Word/.examen, edición independiente de datos académicos, deduplicación de nuevos guardados/usos idénticos y ocultación reversible de borradores ya registrados. Detección del testimonio original aunque la copia se haya adaptado. Word incluye tipo de examen como en vista previa. Pruebas añadidas, CI pendiente. Sin publicación.
 
 - K04.7b PR 49392515673 superada. K04.8b incorpora prueba de navegador de historial y exportación exacta, y corrección de coincidencias parciales de formas CV. CI nueva pendiente. Prioridad siguiente: actualización explícita de copias editoriales desde el banco, preservar y revisar dependencias; después integridad de copias locales y sincronización. Archivo nacional PAU y Lexicon aplazados.
+
+## K04.9a · Motor común de actualización editorial
+- K04.8a push 49393130455 completa. K04.8b pendiente al iniciar. Se incorpora el cotejo literal compartido de subrayados, fragmentos y preguntas CV, con confirmación obligatoria y retirada explícita, título editorial separado, detección del testimonio original en usos de cuadernos. Esta primera revisión del modelo requiere conectar el diálogo de revisión a ambos editores (K04.9b). No se amplía PAU nacional ni se integra Lexicon. Sin publicación.
