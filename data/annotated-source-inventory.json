@@ -1,0 +1,164 @@
+{
+  "schema": "kibotos/annotated-source-inventory/v1",
+  "checked": "2026-12-14",
+  "purpose": "contrast and alignment only; not a new morphological engine; no annotation copied",
+  "sources": [
+    {
+      "id": "glaux",
+      "project": "GLAUx",
+      "repo": "alekkeersmaekers/glaux",
+      "ref": "b077d8f6ff429a5c7245954bc16bb7d1d7948823",
+      "metadata": {
+        "path": "metadata.txt",
+        "gitBlob": "5b1d0e9fd23ae2aecb42e3642a141e6c7a1dcda5"
+      },
+      "license": "CC BY-SA 4.0 generally; individual text and manual annotation conditions override; review both layers",
+      "notation": "NFD",
+      "annotation": [
+        "lemma",
+        "morphology",
+        "syntactic dependencies"
+      ],
+      "state": "complete direct v1 comparison executed; Biblioteca repeated with v2; browser/byte audit pending; external annotations not imported",
+      "works": [
+        {
+          "urn": "urn:cts:greekLit:tlg0032.tlg006",
+          "id": "405",
+          "title": "Anabasis",
+          "tokens": 65201,
+          "textSource": "Perseus",
+          "textLicense": "CC BY-SA 4.0",
+          "treebank": "NA",
+          "status": "automatic-candidate"
+        },
+        {
+          "urn": "urn:cts:greekLit:tlg0548.tlg001",
+          "id": "1205",
+          "title": "Bibliotheca",
+          "tokens": 31359,
+          "textSource": "Perseus",
+          "textLicense": "CC BY-SA 4.0",
+          "treebank": "Perseus Ancient Greek Dependency Treebank",
+          "status": "manual-layer-reported; actual scope and license pending"
+        },
+        {
+          "urn": "urn:cts:greekLit:tlg0548.tlg002",
+          "id": "1206",
+          "title": "Bibliotheca (metadata label; work URN identifies Epitome)",
+          "tokens": 9037,
+          "textSource": "Perseus",
+          "textLicense": "CC BY-SA 4.0",
+          "treebank": "NA",
+          "status": "automatic-candidate"
+        }
+      ]
+    },
+    {
+      "id": "agdt",
+      "project": "Ancient Greek and Latin Dependency Treebank",
+      "repo": "PerseusDL/treebank_data",
+      "ref": "bf4334f0af5e13d16b04c1cccd6237e683ac6f5f",
+      "readmeBlob": "858d601d907e1f855190e6b52252c943198f52ef",
+      "license": "CC BY-SA 3.0 US for material under repository rights; inspect actual work and third-party rights",
+      "coverage": "Frazer 1921 Library 1.1.1–1.4.1, 51 sentences, 1265 word nodes, some sentence subdoc missing",
+      "state": "complete direct v2 comparison executed: 997 of 1066 Greek lexical nodes anchored; 55 lack explicit subdoc, 14 unresolved; browser/byte audit pending"
+    },
+    {
+      "id": "ud-perseus",
+      "project": "UD Ancient Greek Perseus",
+      "url": "https://universaldependencies.org/treebanks/grc_perseus/",
+      "license": "CC BY-NC-SA 2.5 (UD page; do not infer original AGDT license)",
+      "coverage": "parts of Apollodorus Library, Lysias and others",
+      "state": "private comparative study only pending compatibility"
+    },
+    {
+      "id": "gorman",
+      "project": "Greek Dependency Trees",
+      "repo": "vgorman1/Greek-Dependency-Trees",
+      "url": "https://github.com/vgorman1/Greek-Dependency-Trees",
+      "license": "README declares CC BY-NC-SA 4.0; older publication declares CC0; version-specific resolution required",
+      "coverage": "Xenophon prose, Anabasis books 1 and 3 reported by Fontes, not verified token by token",
+      "state": "comparison only; no redistribution"
+    },
+    {
+      "id": "proiel",
+      "project": "PROIEL",
+      "url": "https://proiel.github.io/handbook/",
+      "license": "CC BY-NC-SA 4.0 for current original; UD version declares CC BY-NC-SA 3.0",
+      "coverage": "Greek prose comparative reference; priority works not verified",
+      "state": "comparison only"
+    },
+    {
+      "id": "oga",
+      "project": "Opera Graeca Adnotata",
+      "repo": "OperaGraecaAdnotata/OGA",
+      "url": "https://github.com/OperaGraecaAdnotata/OGA",
+      "license": "not yet checked for layers",
+      "coverage": "large automatic multilayer corpus; specific editions pending",
+      "state": "candidate"
+    },
+    {
+      "id": "open-greek",
+      "project": "Open Greek Corpus",
+      "url": "https://opengreek.org/",
+      "license": "not yet checked per layer",
+      "coverage": "large morphology/lemma corpus including GLAUx layers; not independent of source layers",
+      "state": "candidate; avoid counting derivative layers as independent evidence"
+    }
+  ],
+  "files": [
+    {
+      "id": "glaux-anabasis",
+      "format": "glaux",
+      "repo": "alekkeersmaekers/glaux",
+      "ref": "b077d8f6ff429a5c7245954bc16bb7d1d7948823",
+      "path": "xml/0032-006.xml",
+      "blob": "ad9a1c7745d3c14cfa3f14882dec2477bf300c13",
+      "document": "0032-006",
+      "editionUrn": "urn:cts:greekLit:tlg0032.tlg006.perseus-grc2",
+      "license": "CC BY-SA 4.0, text and general annotations; source-specific layers remain separate",
+      "expectedTokens": 65201
+    },
+    {
+      "id": "glaux-library",
+      "format": "glaux",
+      "repo": "alekkeersmaekers/glaux",
+      "ref": "b077d8f6ff429a5c7245954bc16bb7d1d7948823",
+      "path": "xml/0548-001.xml",
+      "blob": "1ebc803049efe0ef8f002da4fc74b3391427a5df",
+      "document": "0548-001",
+      "editionUrn": "urn:cts:greekLit:tlg0548.tlg001.perseus-grc2",
+      "license": "CC BY-SA 4.0 text/general annotation; AGDT manual source CC BY-SA 3.0 US, preserve attribution",
+      "expectedTokens": 31359
+    },
+    {
+      "id": "glaux-epitome",
+      "format": "glaux",
+      "repo": "alekkeersmaekers/glaux",
+      "ref": "b077d8f6ff429a5c7245954bc16bb7d1d7948823",
+      "path": "xml/0548-002.xml",
+      "blob": "7ebf8857c9eb0c3c0e288531ca2269d215358316",
+      "document": "0548-002",
+      "editionUrn": "urn:cts:greekLit:tlg0548.tlg002.perseus-grc2",
+      "license": "CC BY-SA 4.0, text and general annotations; source-specific layers remain separate",
+      "expectedTokens": 9037
+    },
+    {
+      "id": "agdt-library",
+      "format": "agdt",
+      "repo": "PerseusDL/treebank_data",
+      "ref": "bf4334f0af5e13d16b04c1cccd6237e683ac6f5f",
+      "path": "v2.1/Greek/texts/tlg0548.tlg001.perseus-grc1.1.1.1-1.4.1.tb.xml",
+      "blob": "2017d1f2edb5c921c5c65c7344e20346430c9a6b",
+      "document": "urn:cts:greekLit:tlg0548.tlg001",
+      "editionUrn": "urn:cts:greekLit:tlg0548.tlg001.perseus-grc2",
+      "license": "CC BY-SA 3.0 US for AGDT material under repository rights; attribution Celano, Crane, Almas, Ivanova and Yordanova",
+      "scope": "1.1.1–1.4.1",
+      "expectedTokens": 1265
+    }
+  ],
+  "directEvidence": [
+    "data/annotation-audit-k03-1-preliminary.json",
+    "data/annotation-audit-k03-1b-preliminary.json"
+  ]
+}

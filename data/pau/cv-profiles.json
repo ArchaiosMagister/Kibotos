@@ -1,0 +1,342 @@
+{
+  "schema": "kibotos-pau-profiles/v1",
+  "region": "Comunitat Valenciana",
+  "retrieved": "2026-12-14",
+  "sources": {
+    "model2026": {
+      "url": "https://universitats.gva.es/documents/389338055/389339991/GRIE+Modelo+de+Examen+PAU+2026.pdf/1293ec2e-d0cb-61cb-9c42-c82eb9e4012c?t=1781007396706",
+      "sha256": "6c2903204ef5ef3d09f25540b42a8c249111fedf8ffdf2c166fbebaf259e25d1",
+      "pages": 13,
+      "bytes": 589750,
+      "created": "2025-12-08",
+      "official": true
+    },
+    "minutes2026": {
+      "url": "https://universitats.gva.es/documents/389338055/389340468/GRIE+Acta+octubre+2026+PAU+2027.pdf/cb8950c9-f6ba-3a6f-848f-dbe76996db89?t=1793971313814",
+      "sha256": "e8a9276d6c24ae7c65f40b0090236bc7909b60c35de339bc94db7dddeceb8e11",
+      "pages": 5,
+      "bytes": 340283,
+      "meetings": [
+        "2026-10-13",
+        "2026-10-15"
+      ],
+      "signed": "2026-10-29",
+      "official": true
+    },
+    "archive": "https://github.com/ArchaiosMagister/Kibotos/actions/runs/49365835612"
+  },
+  "profiles": [
+    {
+      "id": "cv-2027",
+      "academicYear": "2026-2027",
+      "examYear": 2027,
+      "status": "confirmed-by-coordination-minutes",
+      "modelYear": 2026,
+      "structure": [
+        {
+          "id": "translation",
+          "points": 5,
+          "choose": 1,
+          "offered": 2
+        },
+        {
+          "id": "morphosyntax",
+          "points": 2,
+          "morphology": {
+            "points": 1,
+            "offeredPerPassage": 2,
+            "choose": 1,
+            "kinds": [
+              "analysis",
+              "declension"
+            ]
+          },
+          "syntax": {
+            "points": 1,
+            "offeredPerPassage": 2,
+            "choose": 1,
+            "kinds": [
+              "function",
+              "full-analysis",
+              "subordinate-type",
+              "participle-type"
+            ]
+          },
+          "samePassageAsTranslation": true
+        },
+        {
+          "id": "etymology",
+          "points": 1,
+          "choose": 1,
+          "offered": 2,
+          "derivatives": {
+            "roots": 2,
+            "derivativesPerRoot": 2
+          },
+          "reverse": {
+            "roots": 4,
+            "phrases": 2,
+            "note": "El modelo de ejemplo emplea una sola oración con cuatro étimos."
+          }
+        },
+        {
+          "id": "culture",
+          "points": 2,
+          "choose": 1,
+          "offered": 2,
+          "open": {
+            "main": 1.5,
+            "short": {
+              "offered": 2,
+              "choose": 1,
+              "points": 0.5
+            }
+          },
+          "commentary": {
+            "criteria": [
+              [
+                "Identificación",
+                0.2
+              ],
+              [
+                "Autor",
+                0.4
+              ],
+              [
+                "Argumento general",
+                0.3
+              ],
+              [
+                "Contextualización",
+                0.4
+              ],
+              [
+                "Explicación o resumen",
+                0.3
+              ],
+              [
+                "Análisis literario y cultural",
+                0.4
+              ]
+            ]
+          }
+        }
+      ],
+      "translationReadings": [
+        {
+          "urn": "urn:cts:greekLit:tlg0548.tlg002.perseus-grc2",
+          "reference": "7.3–7.17",
+          "editionScope": "base-text-candidate"
+        },
+        {
+          "urn": "urn:cts:greekLit:tlg0059.tlg022.perseus-grc2",
+          "reference": "320c–322d",
+          "editionScope": "base-text-candidate"
+        },
+        {
+          "urn": "urn:cts:greekLit:tlg0540.tlg001.perseus-grc2",
+          "reference": "6–26 (extractos)",
+          "editionScope": "base-text-candidate; compare exact excerpts"
+        }
+      ],
+      "commentaryReadings": [
+        "Homero, Odisea IX y XII",
+        "Sófocles, Antígona",
+        "Aristófanes, Lisístrata"
+      ],
+      "cultureTopics": [
+        {
+          "title": "El legado griego",
+          "subtopics": [
+            "Transmisión: concepto, fuentes e historia",
+            "Herencia en filosofía, ciencia, literatura, arte y etimología",
+            "Herencia sociocultural: mito, religión, política y vida cotidiana"
+          ]
+        },
+        {
+          "title": "Espacios y monumentos de la Atenas clásica",
+          "subtopics": [
+            "Pireo y largos muros",
+            "Murallas y puertas",
+            "Pnix, Areópago, Cerámico, Ágora y Acrópolis"
+          ]
+        },
+        {
+          "title": "La situación de la mujer",
+          "subtopics": [
+            "Infancia, matrimonio y maternidad",
+            "La mujer en la familia",
+            "La mujer en el espacio público"
+          ]
+        },
+        {
+          "title": "Homero",
+          "subtopics": [
+            "Épica y cuestión homérica",
+            "Ilíada y Odisea",
+            "Hombres y dioses"
+          ]
+        },
+        {
+          "title": "El teatro: tragedia y comedia",
+          "subtopics": [
+            "Condiciones de representación",
+            "Estructura y características de los géneros",
+            "Esquilo, Sófocles, Eurípides, Aristófanes y Menandro"
+          ]
+        },
+        {
+          "title": "La prosa ática: la historiografía",
+          "subtopics": [
+            "Orígenes de la prosa y logógrafos",
+            "Heródoto y las guerras médicas",
+            "Tucídides y Jenofonte: guerra del Peloponeso y Anábasis"
+          ]
+        },
+        {
+          "title": "La oratoria ática",
+          "subtopics": [
+            "Democracia, oratoria y sistema judicial",
+            "Discursos públicos y privados",
+            "Lisias, Demóstenes e Isócrates"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cv-2028-proposed",
+      "academicYear": "2027-2028",
+      "examYear": 2028,
+      "status": "proposed-not-final",
+      "enabledForOfficialGeneration": false,
+      "structure": [
+        {
+          "id": "comprehension-translation",
+          "points": 6,
+          "internalPoints": null,
+          "translation": {
+            "choose": 1,
+            "offered": 2,
+            "options": [
+              {
+                "id": "A",
+                "author": "Jenofonte",
+                "work": "Anábasis",
+                "words": [
+                  30,
+                  35
+                ],
+                "anthologyCount": 50,
+                "anthologyStatus": "pending",
+                "notes": [
+                  "nombres propios",
+                  "formas morfológicas difíciles"
+                ]
+              },
+              {
+                "id": "B",
+                "author": "Apolodoro",
+                "words": [
+                  30,
+                  35
+                ],
+                "adapted": true,
+                "glossary": true
+              }
+            ]
+          },
+          "morphosyntax": {
+            "offeredPerPassage": 4,
+            "choose": 2,
+            "samePassageAsTranslation": true,
+            "kinds": [
+              "retroversion",
+              "morphological-analysis",
+              "paradigm-transformation",
+              "syntactic-analysis"
+            ]
+          }
+        },
+        {
+          "id": "plurilingualism",
+          "points": 1,
+          "choose": 1,
+          "options": [
+            {
+              "id": "derivatives",
+              "roots": 4,
+              "derivativesPerRoot": 2,
+              "meaningRequired": true,
+              "source": "translation passages where possible"
+            },
+            {
+              "id": "helenisms",
+              "helenisms": 2,
+              "source": "contemporary text ES or VA",
+              "rootsRequired": true,
+              "meaningRequired": true
+            }
+          ],
+          "meaningInterpretation": "clarification pending per minutes"
+        },
+        {
+          "id": "literary-education",
+          "points": 2,
+          "choose": 1,
+          "options": [
+            "genre essay (origin, characteristics, authors, works, reception, influence, comparisons if relevant)",
+            "commentary (identification and cultural context, work summary and analysis, genre traits, placement within work, interpretation, reception/personal assessment)"
+          ]
+        },
+        {
+          "id": "culture",
+          "points": 1,
+          "choose": 1,
+          "options": [
+            {
+              "id": "matching",
+              "domain": [
+                "historical figures",
+                "geography related to events",
+                "sociopolitics"
+              ]
+            },
+            {
+              "id": "multiple-choice",
+              "domain": [
+                "textual transmission",
+                "legacy and heritage",
+                "mythology and reception"
+              ]
+            }
+          ]
+        }
+      ],
+      "commentaryReadings": [
+        "Homero, Odisea IX y XII",
+        "Sófocles, Antígona",
+        "Aristófanes, Lisístrata",
+        "Safo (selection pending)"
+      ],
+      "excludedContentExamples": [
+        "dual",
+        "declinación ática",
+        "declinación contracta",
+        "condicionales irreales"
+      ],
+      "excludedContentFinal": false,
+      "anthologyParticipationDeadline": "2026-12-20",
+      "anthologyDeadline": "2027-04-05",
+      "pending": [
+        "official anthology",
+        "precise exclusions",
+        "internal scoring",
+        "official exam model",
+        "literary and culture details",
+        "etymology meaning clarification",
+        "rubrics and lexical/character lists"
+      ],
+      "note": "Propuesta descrita en el acta de octubre de 2026; no se activa para generación oficial hasta confirmación."
+    }
+  ]
+}

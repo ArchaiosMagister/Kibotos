@@ -1,0 +1,2 @@
+import {defineConfig,devices} from '@playwright/test';
+export default defineConfig({testDir:'./browser-tests',timeout:45000,expect:{timeout:12000},workers:1,use:{baseURL:'http://127.0.0.1:8123',trace:'retain-on-failure'},webServer:{command:'python3 scripts/browser-test-server.py',url:'http://127.0.0.1:8123',reuseExistingServer:false},projects:[{name:'chromium',use:{...devices['Desktop Chrome']}},{name:'webkit-ipad',use:{...devices['iPad Pro 11'],browserName:'webkit'}}]});

@@ -1,0 +1,356 @@
+{
+  "schema": "kibotos/library-audit/v1",
+  "commit": "7bd80f6da654809889950675e1cc9b3adccde3dc",
+  "workflow": 49371393556,
+  "engines": [
+    "chromium",
+    "webkit"
+  ],
+  "comparison": "identical reported acquisition and reference statistics; no assertion of textual digest identity in K02.4",
+  "editions": [
+    {
+      "urn": "urn:cts:greekLit:tlg0032.tlg001.perseus-grc2",
+      "sha256": "82c5e91c392f3ff407fb16645a8b57c9cfd23ff0ff24785a6b8b209add864f59",
+      "bytes": 988022,
+      "parts": 1145,
+      "first": "1.1.1",
+      "last": "7.5.27",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0032.tlg003.perseus-grc2",
+      "sha256": "730a24656dd03bbfd3c5c5e3f28a813aeedee85c18ec89e732a5477e70ef2f59",
+      "bytes": 254691,
+      "parts": 397,
+      "first": "1.1",
+      "last": "21.12",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0540.tlg001.perseus-grc2",
+      "sha256": "d730eca2f85401bf962ccb38ac60bf1b1471e5452d4f115ec7abc61e6b565eb2",
+      "bytes": 47969,
+      "parts": 50,
+      "first": "1",
+      "last": "50",
+      "uncited": 0,
+      "duplicateRefs": [],
+      "localMatches": true
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0540.tlg012.perseus-grc2",
+      "sha256": "fcfd84ec62ddb1ca15ac5e28fd4406f105f0c18bd50af9901a69d663a47d8067",
+      "bytes": 101714,
+      "parts": 100,
+      "first": "1",
+      "last": "100",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0059.tlg002.perseus-grc2",
+      "sha256": "ca0a81e96e866bdb32fecbf0f94033d986c4fb45febbab22cab8e0e393273653",
+      "bytes": 120676,
+      "parts": 125,
+      "first": "17a",
+      "last": "42a",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0059.tlg003.perseus-grc2",
+      "sha256": "8083e9b4dadf7d7e49ed0f6ea5ce787bffcc1ea1d3a5f329e795f129b4450701",
+      "bytes": 66831,
+      "parts": 59,
+      "first": "43a",
+      "last": "54e",
+      "uncited": 0,
+      "duplicateRefs": [],
+      "localMatches": true
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0016.tlg001.perseus-grc2",
+      "sha256": "e6b87d6a1cc3c5cf676dbf897ceb76d12c1019c62d7953e05cc05042bfba0b93",
+      "bytes": 2951175,
+      "parts": 4335,
+      "first": "1.1.0",
+      "last": "9.122.4",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0007.tlg001.perseus-grc2",
+      "sha256": "5641c46e8ef6fac54864ef6a4689f049c824e1ad8b93df5c6f60405cfa05c214",
+      "bytes": 127228,
+      "parts": 131,
+      "first": "1.1",
+      "last": "36.4",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0099.tlg001.perseus-grc2",
+      "sha256": "5c44c39ccfb0c2fbd096354987b39195edbd1cb63c03339c61f70fc7e8e2032d",
+      "bytes": 3783851,
+      "parts": 1580,
+      "first": "1.1.1",
+      "last": "17.3.25",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0548.tlg002.perseus-grc2",
+      "sha256": "d9de315c232ef156718dee055cdbdd1c478f210408279476df15b79a63d6360a",
+      "bytes": 153147,
+      "parts": 173,
+      "first": "1.1",
+      "last": "7.40",
+      "uncited": 0,
+      "duplicateRefs": [],
+      "localMatches": true
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0548.tlg001.perseus-grc2",
+      "sha256": "c2fe0f80e7ce074ba2211569a9529820244e0dbf09ca38c20d8f7e04c9fdc8f0",
+      "bytes": 439671,
+      "parts": 209,
+      "first": "1.1.1",
+      "last": "3.16.2",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0059.tlg022.perseus-grc2",
+      "sha256": "1ff1780c6c39fb7affa4ab7956b9f22e7c372486fc7711243a189b51101d09a5",
+      "bytes": 259828,
+      "parts": 265,
+      "first": "309a",
+      "last": "362a",
+      "uncited": 0,
+      "duplicateRefs": [],
+      "localMatches": true
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0059.tlg005.perseus-grc2",
+      "sha256": "b55c8e9dbc6b5a2eabea4e1a55db8ee855ac06996eb93bf39771570de4f51c9f",
+      "bytes": 293724,
+      "parts": 286,
+      "first": "383a",
+      "last": "440e",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0032.tlg006.perseus-grc2",
+      "sha256": "828fc2be2050a451f1a003f0403f83d9347f500bf95e625c8a4d8af6e5e8a876",
+      "bytes": 887660,
+      "parts": 1457,
+      "first": "1.1.1",
+      "last": "7.8.24",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0032.tlg002.perseus-grc2",
+      "sha256": "5d5a5e35f223b08bfc8e35b0ba6322422d73c04c30ee2072f6d12dad62dc2f96",
+      "bytes": 513608,
+      "parts": 608,
+      "first": "1.1.1",
+      "last": "4.8.11",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0032.tlg004.perseus-grc2",
+      "sha256": "2d2e0c55fb42793fdf1c9013909e0017fe746eaaa82f42d12c138c9fca7085da",
+      "bytes": 157103,
+      "parts": 196,
+      "first": "1.1",
+      "last": "9.7",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0540.tlg024.perseus-grc2",
+      "sha256": "2713f2cf55ff33673ce4c58eb2c63687851340342e7de0467598b40c51d91db0",
+      "bytes": 28875,
+      "parts": 27,
+      "first": "1",
+      "last": "27",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0540.tlg025.perseus-grc2",
+      "sha256": "a8a1545bee2331f6b243a4a79476fb1f15912f78dc192ee3eb82a8a1bc84988f",
+      "bytes": 40116,
+      "parts": 35,
+      "first": "1",
+      "last": "35",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0007.tlg002.perseus-grc2",
+      "sha256": "5366aeb494240e01e23e4df088bd79c66007e49cbcbe973080446cc118412636",
+      "bytes": 151319,
+      "parts": 161,
+      "first": "1.1",
+      "last": "29.7",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0012.tlg002.perseus-grc2",
+      "sha256": "afb9cf6d9f2d0ef1d44cf73192123dd002cf1138f87eea27fc816670adfce49a",
+      "bytes": 1558079,
+      "parts": 12107,
+      "first": "1.1",
+      "last": "24.548",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0011.tlg002.perseus-grc2",
+      "sha256": "f5d2f4989ca5a71076f808eefd08b5d74e543f76fe219f9eb38c9cd5cb571846",
+      "bytes": 184613,
+      "parts": 1257,
+      "first": "1",
+      "last": "1353",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0019.tlg007.perseus-grc2",
+      "sha256": "3a4cb4e7b9e2df324b6c841e97adb54d47e77f7a8bb2e099ccab12bb933538e9",
+      "bytes": 250858,
+      "parts": 1440,
+      "first": "1",
+      "last": "1320",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0032.tlg007.perseus-grc2",
+      "sha256": "2bb8735ec3cc3083d329d9b0c98bfbb1353cc23c5e3bdca2ce63714de080fa37",
+      "bytes": 1126869,
+      "parts": 1408,
+      "first": "1.1.1",
+      "last": "8.8.27",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0059.tlg004.perseus-grc2",
+      "sha256": "f7e26d7d4126e46f6546600ae9ad445836814fad8c3551e1a5b0f454f3e9e1a6",
+      "bytes": 466927,
+      "parts": 285,
+      "first": "57a",
+      "last": "118a",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0007.tlg004.perseus-grc2",
+      "sha256": "e19fa1fe43c789f14eee24f047c49e43a3ed59552b1d57e57dc05331b2ff823e",
+      "bytes": 156510,
+      "parts": 153,
+      "first": "1.1",
+      "last": "31.5",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0062.tlg001.perseus-grc2",
+      "sha256": "92cd254311b1f77941ccd17c04f364146460aa89f184654c7cb914c6164e9d3a",
+      "bytes": 45609,
+      "parts": 27,
+      "first": "1.1",
+      "last": "2.13",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0020.tlg001.perseus-grc2",
+      "sha256": "846289213bae92120391e15e67d19f539d2809c4dab14ce8a9f614a376a7b1dd",
+      "bytes": 189226,
+      "parts": 1030,
+      "first": "1",
+      "last": "1022",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0059.tlg011.perseus-grc2",
+      "sha256": "02c018b6833b6c3536851ce4c8dd2d3030246586b5abdf47ef5d9ecbdd393838",
+      "bytes": 246620,
+      "parts": 257,
+      "first": "172a",
+      "last": "223d",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0003.tlg001.perseus-grc2",
+      "sha256": "dc2251d50d9c3dfa26c00e2fd186b3641b665ae7f3c2520922124c0e86cad9e0",
+      "bytes": 2838961,
+      "parts": 3587,
+      "first": "1.1.1",
+      "last": "8.109.2",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0014.tlg001.perseus-grc2",
+      "sha256": "26a51c63b0fc2ea7ec2f7682b32234fec1a69be00d43c8fca79ed2ff8ae354b6",
+      "bytes": 28488,
+      "parts": 28,
+      "first": "1",
+      "last": "28",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0540.tlg002.perseus-grc2",
+      "sha256": "9b37450645451954f36025fb1298fa2c88ddc93f13aa26527709cca506db8a66",
+      "bytes": 71330,
+      "parts": 81,
+      "first": "1",
+      "last": "81",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0010.tlg001.perseus-grc2",
+      "sha256": "c114e4219bbb13a0b9a8a27818c9724f76066ea8d7ca70c8dbeb3511c15f6660",
+      "bytes": 23452,
+      "parts": 21,
+      "first": "1",
+      "last": "21",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0032.tlg011.perseus-grc2",
+      "sha256": "031797d4e1a8f49e17583f0b8828969c142ce5ed11b378e6484073c112a749a7",
+      "bytes": 61706,
+      "parts": 97,
+      "first": "1.1",
+      "last": "6.3",
+      "uncited": 0,
+      "duplicateRefs": []
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0062.tlg006.perseus-grc2",
+      "sha256": "078d56032ca259b3986b254d529a6a122a56e9431f0381c884870143c793a374",
+      "bytes": 21596,
+      "parts": 12,
+      "first": "1",
+      "last": "12",
+      "uncited": 0,
+      "duplicateRefs": []
+    }
+  ]
+}

@@ -1,0 +1,538 @@
+{
+  "schema": "kibotos/grammar-audit-summary/v1",
+  "commit": "1e1992f3e97ffe73d90608072290625c20be637f",
+  "run": 49389697338,
+  "job": 152010220249,
+  "engines": [
+    "chromium",
+    "webkit"
+  ],
+  "alignmentRevision": "ref-lcs-forced-v2",
+  "stats": {
+    "units": 1839,
+    "runs": 1859,
+    "reviews": 0,
+    "queued": 0,
+    "leased": 0,
+    "failed": 0,
+    "done": 1859
+  },
+  "complexRuleRevision": "agdt-explicit-2",
+  "complexReferences": {
+    "Acusativo con infinitivo": 286,
+    "Infinitivo no concertado": 286,
+    "Subordinada de relativo": 224,
+    "Participio concertado": 673,
+    "Subordinada condicional": 262,
+    "Participio atributivo": 345,
+    "Infinitivo articular": 83,
+    "Genitivo absoluto": 213,
+    "Subordinada temporal": 55,
+    "Participio sustantivado": 160,
+    "Subordinada completiva": 157,
+    "Subordinada final": 28,
+    "Subordinada causal": 21,
+    "Subordinada consecutiva": 29,
+    "Infinitivo consecutivo": 19,
+    "Participio completivo": 12
+  },
+  "perSource": {
+    "glaux-anabasis": {
+      "Participio atributivo": {
+        "count": 205,
+        "manual": 0,
+        "auto": 205,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 205
+      },
+      "Acusativo con infinitivo": {
+        "count": 218,
+        "manual": 0,
+        "auto": 218,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 218
+      },
+      "Infinitivo no concertado": {
+        "count": 218,
+        "manual": 0,
+        "auto": 218,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 218
+      },
+      "Subordinada de relativo": {
+        "count": 145,
+        "manual": 0,
+        "auto": 145,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 145
+      },
+      "Participio concertado": {
+        "count": 541,
+        "manual": 0,
+        "auto": 541,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 541
+      },
+      "Subordinada condicional": {
+        "count": 290,
+        "manual": 0,
+        "auto": 290,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 290
+      },
+      "Infinitivo articular": {
+        "count": 79,
+        "manual": 0,
+        "auto": 79,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 79
+      },
+      "Genitivo absoluto": {
+        "count": 58,
+        "manual": 0,
+        "auto": 58,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 58
+      },
+      "Subordinada consecutiva": {
+        "count": 28,
+        "manual": 0,
+        "auto": 28,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 28
+      },
+      "Infinitivo consecutivo": {
+        "count": 17,
+        "manual": 0,
+        "auto": 17,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 17
+      },
+      "Subordinada completiva": {
+        "count": 154,
+        "manual": 0,
+        "auto": 154,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 154
+      },
+      "Participio completivo": {
+        "count": 12,
+        "manual": 0,
+        "auto": 12,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 12
+      },
+      "Participio sustantivado": {
+        "count": 127,
+        "manual": 0,
+        "auto": 127,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 127
+      },
+      "Subordinada temporal": {
+        "count": 46,
+        "manual": 0,
+        "auto": 46,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 46
+      },
+      "Subordinada final": {
+        "count": 15,
+        "manual": 0,
+        "auto": 15,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 15
+      },
+      "Subordinada causal": {
+        "count": 18,
+        "manual": 0,
+        "auto": 18,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 18
+      }
+    },
+    "glaux-library": {
+      "Participio atributivo": {
+        "count": 189,
+        "manual": 12,
+        "auto": 177,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 189
+      },
+      "Subordinada de relativo": {
+        "count": 102,
+        "manual": 7,
+        "auto": 95,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 102
+      },
+      "Participio concertado": {
+        "count": 551,
+        "manual": 20,
+        "auto": 531,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 551
+      },
+      "Participio sustantivado": {
+        "count": 45,
+        "manual": 2,
+        "auto": 43,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 45
+      },
+      "Subordinada final": {
+        "count": 10,
+        "manual": 1,
+        "auto": 9,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 10
+      },
+      "Genitivo absoluto": {
+        "count": 186,
+        "manual": 2,
+        "auto": 184,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 186
+      },
+      "Subordinada condicional": {
+        "count": 13,
+        "manual": 1,
+        "auto": 12,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 13
+      },
+      "Subordinada temporal": {
+        "count": 9,
+        "manual": 1,
+        "auto": 8,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 9
+      },
+      "Infinitivo articular": {
+        "count": 13,
+        "manual": 1,
+        "auto": 12,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 13
+      },
+      "Acusativo con infinitivo": {
+        "count": 85,
+        "manual": 0,
+        "auto": 85,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 85
+      },
+      "Infinitivo no concertado": {
+        "count": 85,
+        "manual": 0,
+        "auto": 85,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 85
+      },
+      "Subordinada consecutiva": {
+        "count": 2,
+        "manual": 0,
+        "auto": 2,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 2
+      },
+      "Infinitivo consecutivo": {
+        "count": 2,
+        "manual": 0,
+        "auto": 2,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 2
+      },
+      "Subordinada completiva": {
+        "count": 11,
+        "manual": 0,
+        "auto": 11,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 11
+      },
+      "Subordinada causal": {
+        "count": 3,
+        "manual": 0,
+        "auto": 3,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 3
+      }
+    },
+    "agdt-library": {
+      "Participio atributivo": {
+        "count": 12,
+        "manual": 0,
+        "auto": 0,
+        "unknown": 12,
+        "semanticAgreement": 12,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 0
+      },
+      "Subordinada de relativo": {
+        "count": 9,
+        "manual": 0,
+        "auto": 0,
+        "unknown": 9,
+        "semanticAgreement": 9,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 0
+      },
+      "Participio concertado": {
+        "count": 25,
+        "manual": 0,
+        "auto": 0,
+        "unknown": 25,
+        "semanticAgreement": 25,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 0
+      },
+      "Participio sustantivado": {
+        "count": 2,
+        "manual": 0,
+        "auto": 0,
+        "unknown": 2,
+        "semanticAgreement": 2,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 0
+      },
+      "Subordinada final": {
+        "count": 1,
+        "manual": 0,
+        "auto": 0,
+        "unknown": 1,
+        "semanticAgreement": 1,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 0
+      },
+      "Genitivo absoluto": {
+        "count": 2,
+        "manual": 0,
+        "auto": 0,
+        "unknown": 2,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 2
+      },
+      "Subordinada condicional": {
+        "count": 1,
+        "manual": 0,
+        "auto": 0,
+        "unknown": 1,
+        "semanticAgreement": 1,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 0
+      },
+      "Subordinada temporal": {
+        "count": 1,
+        "manual": 0,
+        "auto": 0,
+        "unknown": 1,
+        "semanticAgreement": 1,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 0
+      },
+      "Infinitivo articular": {
+        "count": 1,
+        "manual": 0,
+        "auto": 0,
+        "unknown": 1,
+        "semanticAgreement": 1,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 0
+      }
+    },
+    "glaux-epitome": {
+      "Participio concertado": {
+        "count": 153,
+        "manual": 0,
+        "auto": 153,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 153
+      },
+      "Participio atributivo": {
+        "count": 53,
+        "manual": 0,
+        "auto": 53,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 53
+      },
+      "Infinitivo articular": {
+        "count": 6,
+        "manual": 0,
+        "auto": 6,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 6
+      },
+      "Genitivo absoluto": {
+        "count": 68,
+        "manual": 0,
+        "auto": 68,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 68
+      },
+      "Subordinada final": {
+        "count": 5,
+        "manual": 0,
+        "auto": 5,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 5
+      },
+      "Acusativo con infinitivo": {
+        "count": 17,
+        "manual": 0,
+        "auto": 17,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 17
+      },
+      "Infinitivo no concertado": {
+        "count": 17,
+        "manual": 0,
+        "auto": 17,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 17
+      },
+      "Subordinada condicional": {
+        "count": 10,
+        "manual": 0,
+        "auto": 10,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 10
+      },
+      "Subordinada temporal": {
+        "count": 2,
+        "manual": 0,
+        "auto": 2,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 2
+      },
+      "Subordinada de relativo": {
+        "count": 18,
+        "manual": 0,
+        "auto": 18,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 18
+      },
+      "Participio sustantivado": {
+        "count": 10,
+        "manual": 0,
+        "auto": 10,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 10
+      },
+      "Subordinada completiva": {
+        "count": 1,
+        "manual": 0,
+        "auto": 1,
+        "unknown": 0,
+        "semanticAgreement": 0,
+        "semanticMismatch": 0,
+        "semanticUnavailable": 1
+      }
+    }
+  },
+  "archive": {
+    "parts": 14,
+    "jsonBytes": 109005285,
+    "counts": {
+      "units": 1839,
+      "jobs": 1859,
+      "runs": 1859,
+      "reviews": 0
+    },
+    "restoredStats": {
+      "units": 1839,
+      "runs": 1859,
+      "reviews": 0,
+      "queued": 0,
+      "leased": 0,
+      "failed": 0,
+      "done": 1859
+    },
+    "restoredDual": 22
+  },
+  "notes": "Statistics of external proposals, not ratifications or independent accuracy metrics."
+}

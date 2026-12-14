@@ -1,0 +1,149 @@
+{
+  "schema": "kibotos/annotation-audit-summary/v1",
+  "revision": "ref-lcs-forced-v2",
+  "codeCommit": "a750d90f8d18ff768b4d03e7e4937606479c5159",
+  "method": "Repeat direct connector comparison of complete pinned Biblioteca XML and both annotation files, actual repository parser/alignment with temporary minimal XML DOM. Exact local anchors and uniqueness checked. Independent browser/byte audit pending.",
+  "sources": [
+    {
+      "id": "glaux-library",
+      "blob": "1ebc803049efe0ef8f002da4fc74b3391427a5df",
+      "local": 26973,
+      "remote": 27316,
+      "matched": 26935,
+      "literal": 177,
+      "normalized": 26754,
+      "caseVariant": 4,
+      "unmatchedLocal": 38,
+      "unmatchedRemote": 381,
+      "statusCounts": {
+        "complete": 143,
+        "partial": 66
+      },
+      "referenceCoverage": {
+        "main": 209,
+        "covered": 209,
+        "sourceAddressed": 209,
+        "rangeBlocks": 0
+      },
+      "matchedByAnalysis": {
+        "manual": 1062,
+        "auto": 25873
+      },
+      "dependencyEndpoints": {
+        "root": 1590,
+        "anchored": 24621,
+        "unresolved": 720,
+        "caseVariant": 4
+      },
+      "sourceLexical": 27316,
+      "unreferenced": 0,
+      "editorialOnly": 0,
+      "outside": 0,
+      "sourceNodes": 31627,
+      "sourceSentences": 1686,
+      "sourceAnalysisCounts": {
+        "manual": 51,
+        "auto": 1635
+      },
+      "sourceNodeCounts": {
+        "manual": 1265,
+        "auto": 30362
+      },
+      "missingSourceHeads": 0
+    },
+    {
+      "id": "agdt-library",
+      "blob": "2017d1f2edb5c921c5c65c7344e20346430c9a6b",
+      "local": 26973,
+      "remote": 1011,
+      "matched": 997,
+      "literal": 997,
+      "normalized": 0,
+      "caseVariant": 0,
+      "unmatchedLocal": 25976,
+      "unmatchedRemote": 14,
+      "statusCounts": {
+        "complete": 8,
+        "partial": 10,
+        "absent": 189
+      },
+      "referenceCoverage": {
+        "main": 209,
+        "covered": 20,
+        "sourceAddressed": 20,
+        "rangeBlocks": 2
+      },
+      "matchedByAnalysis": {
+        "original-treebank": 997
+      },
+      "dependencyEndpoints": {
+        "root": 46,
+        "anchored": 806,
+        "unresolved": 145,
+        "caseVariant": 0
+      },
+      "sourceLexical": 1066,
+      "unreferenced": 55,
+      "editorialOnly": 0,
+      "outside": 0,
+      "sourceNodes": 1265,
+      "sourceSentences": 51,
+      "sourceAnalysisCounts": {
+        "original-treebank": 51
+      },
+      "sourceNodeCounts": {
+        "original-treebank": 1265
+      },
+      "missingSourceHeads": 0,
+      "rangeRows": [
+        {
+          "ref": "1.2.2–1.2.3",
+          "refs": [
+            "1.2.2",
+            "1.2.3"
+          ],
+          "sourceSpans": [
+            "1.2.2-3"
+          ],
+          "local": 62,
+          "remote": 63,
+          "matched": 61,
+          "literal": 61,
+          "normalized": 0,
+          "caseVariant": 0,
+          "unmatchedLocal": 1,
+          "unmatchedRemote": 2,
+          "status": "partial"
+        },
+        {
+          "ref": "1.2.6–1.2.7",
+          "refs": [
+            "1.2.6",
+            "1.2.7"
+          ],
+          "sourceSpans": [
+            "1.2.6",
+            "1.2.6-7"
+          ],
+          "local": 88,
+          "remote": 88,
+          "matched": 88,
+          "literal": 88,
+          "normalized": 0,
+          "caseVariant": 0,
+          "unmatchedLocal": 0,
+          "unmatchedRemote": 0,
+          "status": "complete"
+        }
+      ]
+    }
+  ],
+  "comparison": {
+    "overlap": 994,
+    "lemmaEqual": 943,
+    "postagEqual": 783,
+    "relationEqual": 921,
+    "headComparable": 844,
+    "headEqual": 776
+  }
+}

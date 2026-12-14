@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "Κιβωτός · Kibotos",
+  "short_name": "Kibotos",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#edf3fa",
+  "theme_color": "#153d72",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

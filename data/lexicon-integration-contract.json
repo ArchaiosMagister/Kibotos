@@ -1,0 +1,58 @@
+{
+  "schema": "kibotos/lexicon-integration-contract/v1",
+  "status": "blocked-until-parity",
+  "generador": {
+    "repo": "ArchaiosMagister/GeneradorExamenes",
+    "ref": "4e6115ea9dce3753ce4fae6b77e7014f5ead2207",
+    "files": {
+      "index.html": "9b024f1cf3cc8a2a4b7e2128f9f36f8dda7c8844",
+      "morphology-engine.js": "44f079bff10b37174a41e4e38e217e4915126f7c",
+      "morphology-readers.js": "7292e4f0c4f6de3d276462083d40693b9e662f4b",
+      "offline-lemmas.js": "701969ad4b35275a9b60bc1fc15c94132192ab73",
+      "greek-review.js": "b3af8127ce4fc82082cf962621c19d6f5bcfd787",
+      "data/lemmas/teacher-forms.json": "f210de714c7c17c9e4b09ab76f865c1b84f188ae",
+      "data/lemmas/verified-overrides.json": "302a23b382e3f30ed7b4f276a1b8f804c88680ee",
+      "required-latin-units.js": "78288b0c1d1c6b6ced90409a6236939eaf857977",
+      "data/greek1-materials.json": "6b6330c8311b6b29e8d3981c2f1cef5491502a2e",
+      "data/vocabulary/greek1-units-corrected.json": "8ed3040300bd16521d7383c0da7f58f00f92e607",
+      "docs/lematizacion-lectores.md": "60857333a06f9585c3201dd8167e42b7d64c8b7c",
+      "docs/lematizacion-offline.md": "0847f3bb59d1db8c1dfd51e4b490b642794fbb8a",
+      "docs/control-evidencia-academica.md": "bd6a1ba0b44c34ca1042fbeff3efb96d61a6933a",
+      "docs/exigible-docente-20261211.md": "79869d796fadd5fb0643e265a2579526f1250f3f",
+      "docs/lexicon-glosario.md": "4d11f76fdad5103c75b1bdf0860dc6e6728fc716",
+      "scripts/test-vocabulary.cjs": "7e2d48dc83bba750dfe5695e32127b252e01a4ad",
+      "scripts/test-exam-glossary.cjs": "c71d3a605c59240ec0367b40af057a7fef052efa",
+      "scripts/test-morphology-engines.mjs": "0f80887a7f0cd9fc813de7abdd1ad1fb9935a76e",
+      "scripts/test-autonomous-morphology-browser.cjs": "c9fbd6b5a271ebe419c2d78e5498fee09f9c1ad6",
+      "scripts/test-academic-evidence.cjs": "2ec128b23b7069c3acf1a9e3bd4e736e1e4db3c6",
+      "scripts/test-required-latin-vocabulary.cjs": "20dd98d03f748fdd962edb94f1f0754df17e6962",
+      "scripts/test-filologia-latin-griego-20261121.cjs": "63e01a18a9f6116f495e770b1202f944efba70cd"
+    }
+  },
+  "lexicon": {
+    "repo": "ArchaiosMagister/LexiconClassicum",
+    "ref": "1b675d14d7f633f537ee0174e5fd812d15330d7f",
+    "files": {
+      "docs/lexicon-classicum.md": "8e20fb0c3ed3c50efb7c790de43d2ead53816426",
+      "docs/consumer-compatibility.md": "9904f3d069c5791ec3040f1fe9d95c312ef662eb",
+      "portable-analysis.mjs": "238cc0413374b20bab3b886fc3e389f07b42b429",
+      "portable-greek-citation.mjs": "abc6ebbef45764cc66d5ab3146d0354201ea70fd",
+      "vendor/eulexis/PROVENANCE.md": "72d18589fa671b1555f625ef51c14ecb6d1619d8"
+    }
+  },
+  "upstreamReader": {
+    "repo": "genuensis/lector-griego",
+    "ref": "e3ca505b0e028af68a800673f5dc4565b0b05104",
+    "use": "only-through-lexicon-common-engine"
+  },
+  "privateConvergence": "required-before-active-integration",
+  "gates": [
+    "exact-school-conventions-and-exceptions",
+    "contextual-selection-parity",
+    "ratified-corrections-preserved",
+    "no-duplicate-engine",
+    "separate-vocabulary-scopes",
+    "offline-and-export-parity",
+    "independent-annotated-corpus-audit"
+  ]
+}
