@@ -5,13 +5,13 @@ const NS='http://www.tei-c.org/ns/1.0';
 const XML='http://www.w3.org/XML/1998/namespace';
 const all=(n,name)=>Array.from(n.getElementsByTagNameNS(NS,name));
 const skipped=new Set(['note','bibl','cit','head','speaker','stage','figure','fw','pb','lb','milestone','gap','rdg','del']);
-function extract(n){
+function extract(n,editorial=false){
  if(n.nodeType===3||n.nodeType===4)return n.nodeValue;
- if(n.nodeType!==1||skipped.has(n.localName))return '';
+ if(n.nodeType!==1||(skipped.has(n.localName)&&!(editorial&&['cit','del'].includes(n.localName))))return '';
  if(n.getAttributeNS(XML,'lang')&& !/^grc(?:-|$)/.test(n.getAttributeNS(XML,'lang')))return '';
- if(n.localName==='choice'){const a=Array.from(n.children);return extract(a.find(x=>['orig','sic','abbr'].includes(x.localName))||a[0]||n.firstChild||{nodeType:0});}
- if(n.localName==='app'){const a=Array.from(n.children).find(x=>x.localName==='lem');return a?extract(a):'';}
- return Array.from(n.childNodes).map(c=>{const value=extract(c);return c.nodeType===1&&['p','div','l','lg','said'].includes(c.localName)?' '+value+' ':value;}).join('');
+ if(n.localName==='choice'){const a=Array.from(n.children);return extract(a.find(x=>['orig','sic','abbr'].includes(x.localName))||a[0]||n.firstChild||{nodeType:0},editorial);}
+ if(n.localName==='app'){const a=Array.from(n.children).find(x=>x.localName==='lem');return a?extract(a,editorial):'';}
+ return Array.from(n.childNodes).map(c=>{const value=extract(c,editorial);return c.nodeType===1&&['p','div','l','lg','said'].includes(c.localName)?' '+value+' ':value;}).join('');
 }
 // Preserve Stephanus subdivisions within page-sized TEI divisions.
 function stephanusSegments(el){
@@ -39,6 +39,39 @@ function cite(el,root){
  }
  return ns.join('.');
 }
+// The same TEI extraction feeds both the ordinary reader and the complete
+// canonical index. Editorial quotations and deletions never enter main text.
+function canonicalIndex(root,elements,parts,config){
+ const primary=new Map(parts.map((p,i)=>[p.ref,i])),groups=new Map(),seen=new Set(),units=[];
+ const counts=Object.fromEntries(config.levels.map(k=>[k,0]));
+ for(const el of elements){
+  const path=[];
+  for(let n=el;n&&n!==root;n=n.parentElement){
+   if(n.localName==='div'&&n.getAttribute('n'))path.unshift({kind:n.getAttribute('subtype'),n:n.getAttribute('n')});
+  }
+  if(path.map(x=>x.kind).join('|')!==config.levels.join('|')||path.some(x=>!/^\d+[a-z]?$/i.test(x.n)))throw Error('Jerarquía canónica inesperada.');
+  const ref=path.map(x=>x.n).join('.');
+  if(seen.has(ref)||ref!==cite(el,root))throw Error('Referencia canónica repetida o incongruente: '+ref);
+  seen.add(ref);counts.section++;
+  for(let i=0;i<path.length-1;i++){
+   const k=path.slice(0,i+1).map(x=>x.n).join('.');
+   if(!groups.has(k)){groups.set(k,{ref:k,path:path.slice(0,i+1),count:0});counts[path[i].kind]++;}
+   groups.get(k).count++;
+  }
+  const editorial=all(el,'*').filter(n=>{
+   if(!['cit','del'].includes(n.localName))return false;
+   for(let p=n.parentElement;p&&p!==el;p=p.parentElement)if(skipped.has(p.localName))return false;
+   return true;
+  }).map(n=>({kind:n.localName==='cit'?'quotation':'deleted',text:extract(n,true).replace(/\s+/gu,' ').trim()})).filter(x=>words(x.text).length);
+  const primaryIndex=primary.get(ref)??null,ordinal=units.length;
+  if(primaryIndex!==null)parts[primaryIndex].canonicalOrdinal=ordinal;
+  units.push({ref,path,primaryIndex,status:primaryIndex!==null?'main':editorial.length?'editorial-only':'empty',editorial});
+ }
+ if(parts.some(p=>p.canonicalOrdinal===undefined)||parts.length!==config.expectedMain||config.levels.some(k=>counts[k]!==config.expected[k]))throw Error('Cobertura canónica inesperada.');
+ const excluded=units.filter(u=>u.status!=='main');
+ if(excluded.some(u=>u.status==='empty')||JSON.stringify(excluded.map(u=>u.ref))!==JSON.stringify(config.editorialOnly))throw Error('Referencias excluidas no inventariadas.');
+ return {levels:config.levels,counts,groups:[...groups.values()],units};
+}
 export function parseTEI(xml,work){
  const doc=new DOMParser().parseFromString(xml,'application/xml');
  if(doc.getElementsByTagName('parsererror').length)throw Error('El XML no se ha podido interpretar.');
@@ -63,7 +96,8 @@ export function parseTEI(xml,work){
   }
  }
  if(!parts.length)throw Error('No se han extraído pasajes griegos.');
- return {parts,license:license.getAttribute('target'),source:work};
+ const canonical=work.canonical?canonicalIndex(root,elements,parts,work.canonical):null;
+ return {parts,license:license.getAttribute('target'),source:work,...(canonical?{canonical}:{})};
 }
 export async function loadWork(work){
  if(!sourceProvider(work))throw Error('Proveedor o edición no autorizado.');
@@ -87,6 +121,7 @@ export async function loadWork(work){
 }
 export function libraryPassage(work,parts,license){
  if(!parts.length)throw Error('Selecciona uno o varios pasajes consecutivos.');
+ if(work.canonical&&parts.some((p,i)=>!Number.isSafeInteger(p.canonicalOrdinal)||(i>0&&p.canonicalOrdinal!==parts[i-1].canonicalOrdinal+1)))throw Error('La selección salta referencias editoriales. Acota un tramo consecutivo del texto principal.');
  const reference=parts[0].ref+(parts.length>1?'–'+parts.at(-1).ref:'');
- return makeText({title:work.author+' · '+work.work+' '+reference,text:parts.map(p=>p.text).join('\n'),author:work.author,work:work.work,reference,origin:'library',genre:work.genre||'prose',source:{urn:work.urn,url:work.url,edition:work.edition,license,provider:sourceProvider(work),...(work.sha256?{sha256:work.sha256}:{}),attribution:providerLabel(work)+'. Extracción del texto; espacios normalizados.'}});
+ return makeText({title:work.author+' · '+work.work+' '+reference,text:parts.map(p=>p.text).join('\n'),author:work.author,work:work.work,reference,origin:'library',genre:work.genre||'prose',source:{urn:work.urn,url:work.url,edition:work.edition,license,provider:sourceProvider(work),...(work.sha256?{sha256:work.sha256}:{}),...(work.canonical?{canonicalRefs:parts.map(p=>p.ref),layer:'main'}:{}),attribution:providerLabel(work)+'. Extracción del texto; espacios normalizados.'}});
 }

@@ -50,6 +50,39 @@ test('private teacher reading import and selection scope',async({page})=>{
  const bundle={schema:'kibotos/teacher-readings/v1',document:{id:'sha256:'+sha,sha256:sha,filename:'fixture.docx',bytes:100,profile:'cv-2027',redistribution:'local-only'},readings:['translation-candidate','context-with-translation'].map((scope,i)=>({key:'lysias:'+(6+i),title:'Lectura de prueba '+i,author:'Lisias',work:'Discurso',reference:String(6+i),text:'ὁ λόγος.',genre:'prose',canonicalUrn:urn,canonicalRef:String(6+i),scope,paragraphIndex:i,group:'p'+i,heading:'',literalMarkers:false}))};
  const upload=async()=>{const pending=page.waitForEvent('filechooser');await page.getByRole('button',{name:'Importar lecturas docentes',exact:true}).click();await (await pending).setFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});await expect(page.getByText('10 de 10 fichas',{exact:true})).toBeVisible();};
  await upload();await page.getByRole('button',{name:'Lectura de prueba 1',exact:true}).click();await expect(page.getByRole('button',{name:'Usar como A',exact:true})).toHaveCount(0);
- await page.getByRole('button',{name:'Lectura de prueba 0',exact:true}).click();await expect(page.getByRole('button',{name:'Usar como A',exact:true})).toBeVisible();await upload();
+ await page.locator('.list').getByRole('button',{name:'Lectura de prueba 0',exact:true}).click();await expect(page.getByRole('button',{name:'Usar como A',exact:true})).toBeVisible();await upload();
  await page.reload();await expect(page.getByText('10 de 10 fichas',{exact:true})).toBeVisible();
+});
+
+test('complete priority corpus, canonical references and offline editorial layer',async({page,request})=>{
+ await page.goto('/');await expect(page.getByText('8 de 8 fichas',{exact:true})).toBeVisible();
+ await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
+ await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller))).toBe(true);
+ const control='/__kibotos_test_network__';
+ try{
+  expect(await (await request.post(control,{data:'offline'})).text()).toBe('offline');
+  await expect.poll(()=>page.evaluate(async()=>{try{await fetch('uncached-network-probe?'+Date.now(),{cache:'no-store'});return false;}catch{return true;}})).toBe(true);
+  await page.reload();await expect(page.getByText('8 de 8 fichas',{exact:true})).toBeVisible();
+  const actual=await page.evaluate(async()=>{
+   const {loadWork,libraryPassage}=await import('/src/library.mjs');
+   const catalog=await (await fetch('/data/catalog.json')).json();
+   const rows=[];
+   for(const w of catalog.filter(w=>w.canonical)){
+    const x=await loadWork(w),excluded=x.canonical.units.filter(u=>u.status==='editorial-only');
+    rows.push({work:w.work,main:x.parts.length,all:x.canonical.units.length,counts:x.canonical.counts,excluded:excluded.map(u=>u.ref),allEditorialHaveText:excluded.every(u=>u.editorial.every(e=>e.text.trim()))});
+    if(excluded.length){const gap=x.parts.findIndex((p,i)=>i>0&&p.canonicalOrdinal!==x.parts[i-1].canonicalOrdinal+1);if(gap<=0)throw Error('Missing canonical gap');let blocked=false;try{libraryPassage(w,x.parts.slice(gap-1,gap+1),x.license);}catch{blocked=true;}if(!blocked)throw Error('Editorial gap admitted');}
+   }
+   return rows;
+  });
+  expect(actual.map(x=>[x.work,x.main,x.all])).toEqual([['Epítome',173,177],['Biblioteca',209,209],['Anábasis',1457,1469]]);
+  expect(actual.every(x=>x.allEditorialHaveText)).toBe(true);
+  expect(actual.find(x=>x.work==='Anábasis').counts).toEqual({book:7,chapter:51,section:1469});
+  await page.getByRole('button',{name:'Biblioteca',exact:true}).first().click();
+  await page.getByLabel('Edición').selectOption({label:'Jenofonte · Anábasis · incluida'});
+  await page.getByRole('button',{name:'Abrir / descargar obra'}).click();
+  await page.getByLabel('Sección de la obra').selectOption('7.8');
+  await page.getByRole('button',{name:'Consultar 7.8.25',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Referencia 7.8.25',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Guardar en el banco',exact:true})).toHaveCount(0);
+ }finally{await request.post(control,{data:'online'});}
 });

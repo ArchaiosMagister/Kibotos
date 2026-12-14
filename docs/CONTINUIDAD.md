@@ -15,10 +15,14 @@
 2. Verificar licencia y esquema de citas por edición, conservar XML original y fijar revisión; prueba de extracción por tipo de TEI (divs, hitos, secciones Stephanus).
 3. Reunir exámenes oficiales de Griego II, empezando por Comunitat Valenciana. Conservar convocatoria, texto, preguntas y documento original, sin alterar los testimonios. Auditar duplicados textuales preservando referencias.
 4. Banco inicial de prosa por dificultad, no asignar niveles gramaticales hasta que existan evidencias.
+5. Corpus prioritario íntegro y reutilizable: Biblioteca (tres libros), Epítome (siete capítulos según Frazer) y Anábasis (siete libros). Conservar TEI originales, jerarquía CTS, parágrafos y capas editoriales; no confundirlos con las fichas del banco docente ni con colecciones PAU.
+6. Preparar importaciones separadas PAU 2027, futura antología oficial de 50 textos de Jenofonte y adaptaciones docentes de Apolodoro de 30–35 palabras para PAU 2028. No inventar antología, exclusiones o subdivisión de puntuación. Mantener el inventario histórico nacional en paralelo.
 
 ## K03 · Motor filológico
 
-- Adoptar el núcleo común de Lexicon Classicum para Eulexis/Bailly, no un motor paralelo. Mantener selección automática ordinaria y correcciones docentes persistentes como operaciones distintas.
+- Adoptar un único núcleo común de Lexicon Classicum, integrando genuensis/lector-griego y Eulexis/Bailly dentro de él. No duplicar lectores, índices ni selectores en Kibotos. Reutilizar la lógica contextual de GeneradorExamenes que haya demostrado eficacia y la convergencia privada vigente, previa comprobación de sus regresiones.
+- Analizar masivamente los tres originales prioritarios por unidades canónicas, con contexto de oración y vecindad; el pipeline debe valer para cualquier autor. Guardar candidatos nativos, selección contextual, dependencias sintácticas y evidencias exactas con procedencia y versión. Antes de programar un nuevo desambiguador o analizador sintáctico, evaluar corpus existentes y sus licencias mediante alineación con la edición, cobertura y errores por fenómeno.
+- Persistencia incremental con identidades por edición/huella, referencia, capa, texto, versión de motor y reglas; reutilizar análisis idénticos y reanudar lotes, sin invalidar correcciones docentes ni migrarlas por semejanza de lema. Separar automático, auditado y ratificado. Véase [contrato filológico y plan de aceptación](CONTRATO-FILOLOGICO.md).
 - Glosas castellanas/valencianas con trazabilidad; no omitir lemas no exigibles ni volcar candidatos sin desambiguar. No publicar la integración hasta superar el sistema anterior.
 - Taxonomía griega ratificada, presencia/ausencia/incertidumbre/no auditado. Evidencias por posición y ámbito sintáctico; contrastar corpus anotados y licencias.
 - Programaciones Griego I/II y cursos 2026–2027 / 2027–2028 independientes. Sin anticipación gramatical.
@@ -71,3 +75,11 @@ Las propuestas académicas de K01 son deliberadamente manuales y no deben confun
 - Importación local de lecturas docentes v1: testimonios independientes de las ediciones críticas y del archivo de convocatorias; fuente DOCX identificada por SHA-256 declarado, referencia canónica, grupo de lectura, ámbito y párrafo de origen. Sin traducciones, soluciones ni documentos privados en Git. No convierte el cuaderno en lista oficial de exclusiones.
 - Paquete privado preparado fuera del repositorio: 49 unidades rotuladas, 48 referencias distintas; 43 candidatos, 5 de contexto y 1 mixto. Los contextos y mixtos no se ofrecen como A/B; el original permanece consultable e inmutable. La cotejación de formas normalizadas es preliminar y requiere revisión manual; no se certifica una antología oficial.
 - Se añade prueba unitaria de importación atómica e idempotente y recorrido de importación local con datos sintéticos. Pendientes: ratificación filológica, archivo histórico, integración léxica común y paridad funcional. No desplegar.
+
+## K02.7 · Corpus prioritario y decisiones de continuidad
+
+- K02.6: unitarias superadas; 6/8 recorridos de navegador superados, los dos nuevos fallaron por un selector ambiguo de título compartido en lista y detalle. Se acota la prueba a la lista sin ocultar testimonios. Pendiente nueva CI.
+- Decisiones acordadas incorporadas a K02/K03/K04 y al contrato filológico. Se conservan las revisiones publicadas de GeneradorExamenes y Lexicon como referencia comprobable; no se certifica todavía la paridad de la convergencia privada.
+- Se incorporan los XML completos de Biblioteca y Anábasis con el mismo origen, revisión, licencia y blob que sus ediciones ya auditadas. El Epítome completo ya estaba local. Seis obras locales; los nuevos originales no se siembran automáticamente en el banco de fichas.
+- Corpus canónico separado del lector ordinario: 1.855 referencias (Biblioteca 209, Epítome 177, Anábasis 1.469), de las cuales 1.839 pertenecen al texto principal. Las cuatro citas de Epítome 2.15/6.15a–c y doce parágrafos con del de Anábasis se conservan consultables con su condición editorial. Se preserva el original y no se permiten saltos entre referencias en un pasaje docente.
+- Navegación jerárquica y apertura offline; auditoría de las nuevas huellas de estructura en ambos motores. Resultados de K02.7 pendientes. Próxima tanda: validar CI, archivo histórico PAU, preparar almacenamiento/cola de análisis y contraste con fuentes anotadas. No desplegar.

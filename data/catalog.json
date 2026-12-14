@@ -127,7 +127,25 @@
     "provider": "perseus",
     "sha256": "d9de315c232ef156718dee055cdbdd1c478f210408279476df15b79a63d6360a",
     "extractionStatus": "browser-audited",
-    "parts": 173
+    "parts": 173,
+    "seed": true,
+    "canonical": {
+      "levels": [
+        "chapter",
+        "section"
+      ],
+      "expected": {
+        "chapter": 7,
+        "section": 177
+      },
+      "expectedMain": 173,
+      "editorialOnly": [
+        "2.15",
+        "6.15a",
+        "6.15b",
+        "6.15c"
+      ]
+    }
   },
   {
     "author": "Pseudo-Apolodoro",
@@ -136,11 +154,26 @@
     "edition": "J. G. Frazer, Cambridge/Londres, 1921",
     "urn": "urn:cts:greekLit:tlg0548.tlg001.perseus-grc2",
     "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0548/tlg001/tlg0548.tlg001.perseus-grc2.xml",
-    "local": null,
+    "local": "library/apollodorus-library.xml",
     "provider": "perseus",
     "sha256": "c2fe0f80e7ce074ba2211569a9529820244e0dbf09ca38c20d8f7e04c9fdc8f0",
     "extractionStatus": "browser-audited",
-    "parts": 209
+    "parts": 209,
+    "seed": false,
+    "canonical": {
+      "levels": [
+        "book",
+        "chapter",
+        "section"
+      ],
+      "expected": {
+        "book": 3,
+        "chapter": 33,
+        "section": 209
+      },
+      "expectedMain": 209,
+      "editorialOnly": []
+    }
   },
   {
     "author": "Platón",
@@ -175,11 +208,39 @@
     "edition": "E. C. Marchant, Oxford, 1904",
     "urn": "urn:cts:greekLit:tlg0032.tlg006.perseus-grc2",
     "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0032/tlg006/tlg0032.tlg006.perseus-grc2.xml",
-    "local": null,
+    "local": "library/xenophon-anabasis.xml",
     "provider": "perseus",
     "sha256": "828fc2be2050a451f1a003f0403f83d9347f500bf95e625c8a4d8af6e5e8a876",
     "extractionStatus": "browser-audited",
-    "parts": 1457
+    "parts": 1457,
+    "seed": false,
+    "canonical": {
+      "levels": [
+        "book",
+        "chapter",
+        "section"
+      ],
+      "expected": {
+        "book": 7,
+        "chapter": 51,
+        "section": 1469
+      },
+      "expectedMain": 1457,
+      "editorialOnly": [
+        "2.1.1",
+        "2.2.6",
+        "3.1.1",
+        "4.1.1",
+        "4.1.2",
+        "4.1.3",
+        "4.1.4",
+        "5.1.1",
+        "5.5.4",
+        "7.1.1",
+        "7.8.25",
+        "7.8.26"
+      ]
+    }
   },
   {
     "author": "Jenofonte",

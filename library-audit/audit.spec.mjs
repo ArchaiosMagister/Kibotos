@@ -19,7 +19,8 @@ test('auditar todas las ediciones fijadas',async({page},info)=>{
     const contentDigest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(parsed.parts.map(p=>[p.ref,p.text]))))),b=>b.toString(16).padStart(2,'0')).join('');
     const refs=parsed.parts.map(p=>p.ref);
     const counts=new Map();for(const ref of refs)counts.set(ref,(counts.get(ref)||0)+1);
-    results.push({...source,status:'parsed',contentDigest,parts:refs.length,first:refs[0],last:refs.at(-1),duplicateRefs:[...counts].filter(x=>x[1]>1),uncited:refs.filter(x=>x==='sin referencia CTS').length});
+    const canonical=parsed.canonical?{counts:parsed.canonical.counts,units:parsed.canonical.units.length,editorialOnly:parsed.canonical.units.filter(u=>u.status==='editorial-only').map(u=>u.ref),digest:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(parsed.canonical)))),b=>b.toString(16).padStart(2,'0')).join('')}:null;
+    results.push({...source,status:'parsed',contentDigest,...(canonical?{canonical}:{}),parts:refs.length,first:refs[0],last:refs.at(-1),duplicateRefs:[...counts].filter(x=>x[1]>1),uncited:refs.filter(x=>x==='sin referencia CTS').length});
    }catch(e){results.push({...source,status:'parse-error',error:String(e)});}
   }
   return results;
