@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 test('bank, TEI, A/B, vocabulary, DOCX and history',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
- await expect(page.getByText('4 de 4 fichas',{exact:true})).toBeVisible();
+ await expect(page.getByText('8 de 8 fichas',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Lisias · Sobre el asesinato de Eratóstenes 1',exact:true}).click();
  await page.getByRole('button',{name:'Usar como A',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Δοκιμαστής · Creador de exámenes'})).toBeVisible();

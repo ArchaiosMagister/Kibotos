@@ -1,0 +1,21 @@
+name: Recuperar documentos oficiales Grec II
+on:
+  push:
+    paths:
+      - 'scripts/fetch-pau-cv-documents.py'
+      - '.github/workflows/pau-documents.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: command -v pdftotext && command -v pdftoppm && command -v pdfinfo || sudo apt-get install -y poppler-utils
+      - run: python3 scripts/fetch-pau-cv-documents.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GVA-Grec-II-model-2026-acta-2027
+          path: pau-official/

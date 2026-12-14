@@ -79,5 +79,95 @@
     "urn": "urn:cts:greekLit:tlg0099.tlg001.perseus-grc2",
     "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0099/tlg001/tlg0099.tlg001.perseus-grc2.xml",
     "local": null
+  },
+  {
+    "author": "Pseudo-Apolodoro",
+    "work": "Epítome",
+    "greek": "Ἐπιτομή",
+    "edition": "J. G. Frazer, Cambridge/Londres, 1921",
+    "urn": "urn:cts:greekLit:tlg0548.tlg002.perseus-grc2",
+    "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0548/tlg002/tlg0548.tlg002.perseus-grc2.xml",
+    "local": "library/apollodorus-epitome.xml"
+  },
+  {
+    "author": "Pseudo-Apolodoro",
+    "work": "Biblioteca",
+    "greek": "Βιβλιοθήκη",
+    "edition": "J. G. Frazer, Cambridge/Londres, 1921",
+    "urn": "urn:cts:greekLit:tlg0548.tlg001.perseus-grc2",
+    "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0548/tlg001/tlg0548.tlg001.perseus-grc2.xml",
+    "local": null
+  },
+  {
+    "author": "Platón",
+    "work": "Protágoras",
+    "greek": "Πρωταγόρας",
+    "edition": "J. Burnet, Oxford, 1903",
+    "urn": "urn:cts:greekLit:tlg0059.tlg022.perseus-grc2",
+    "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0059/tlg022/tlg0059.tlg022.perseus-grc2.xml",
+    "local": "library/plato-protagoras.xml"
+  },
+  {
+    "author": "Platón",
+    "work": "Crátilo",
+    "greek": "Κρατύλος",
+    "edition": "J. Burnet, Oxford, 1905",
+    "urn": "urn:cts:greekLit:tlg0059.tlg005.perseus-grc2",
+    "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0059/tlg005/tlg0059.tlg005.perseus-grc2.xml",
+    "local": null
+  },
+  {
+    "author": "Jenofonte",
+    "work": "Anábasis",
+    "greek": "Ἀνάβασις",
+    "edition": "E. C. Marchant, Oxford, 1904",
+    "urn": "urn:cts:greekLit:tlg0032.tlg006.perseus-grc2",
+    "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0032/tlg006/tlg0032.tlg006.perseus-grc2.xml",
+    "local": null
+  },
+  {
+    "author": "Jenofonte",
+    "work": "Recuerdos de Sócrates",
+    "greek": "Ἀπομνημονεύματα",
+    "edition": "E. C. Marchant, Oxford, 1921",
+    "urn": "urn:cts:greekLit:tlg0032.tlg002.perseus-grc2",
+    "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0032/tlg002/tlg0032.tlg002.perseus-grc2.xml",
+    "local": null
+  },
+  {
+    "author": "Jenofonte",
+    "work": "Banquete",
+    "greek": "Συμπόσιον",
+    "edition": "E. C. Marchant, Oxford, 1921",
+    "urn": "urn:cts:greekLit:tlg0032.tlg004.perseus-grc2",
+    "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0032/tlg004/tlg0032.tlg004.perseus-grc2.xml",
+    "local": null
+  },
+  {
+    "author": "Lisias",
+    "work": "En defensa del inválido",
+    "greek": "Πρὸς τὴν εἰσαγγελίαν περὶ τοῦ μὴ δίδοσθαι τῷ ἀδυνάτῳ ἀργύριον",
+    "edition": "W. R. M. Lamb, Cambridge/Londres, 1930",
+    "urn": "urn:cts:greekLit:tlg0540.tlg024.perseus-grc2",
+    "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0540/tlg024/tlg0540.tlg024.perseus-grc2.xml",
+    "local": null
+  },
+  {
+    "author": "Lisias",
+    "work": "Defensa contra una acusación de derribar la democracia",
+    "greek": "δήμου καταλύσεως ἀπολογία",
+    "edition": "W. R. M. Lamb, Cambridge/Londres, 1930",
+    "urn": "urn:cts:greekLit:tlg0540.tlg025.perseus-grc2",
+    "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0540/tlg025/tlg0540.tlg025.perseus-grc2.xml",
+    "local": null
+  },
+  {
+    "author": "Plutarco",
+    "work": "Rómulo",
+    "greek": "Ῥωμύλος",
+    "edition": "B. Perrin, 1914",
+    "urn": "urn:cts:greekLit:tlg0007.tlg002.perseus-grc2",
+    "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0007/tlg002/tlg0007.tlg002.perseus-grc2.xml",
+    "local": null
   }
 ]
