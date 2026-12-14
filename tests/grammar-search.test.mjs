@@ -126,3 +126,17 @@ test('SG semantics come from the original annotation and never from tense or an 
  c.run.payload.source.format='glaux';assert.equal(project(c,'Participio causal').length,0);
  assert.equal(project(g,'Participio temporal').length,0);
 });
+
+test('semantic and structural projection of the same source and anchors is not counted twice',async()=>{
+ const original=await graph('φεύγει ἵνα σωθῇ.',[['v3spia---','PRED',0],['c--------','AuxC',1,'ἵνα'],['v3sasp---','ADV',2]]);
+ original.run.payload.source.format='agdt';
+ const {SEMANTIC_REVISION}=await import('../src/external-annotations.mjs'),{mergeGrammarEvidence}=await import('../src/grammar-search.mjs');
+ const semantic=structuredClone(original);semantic.run.kind='external-semantics';semantic.run.key='sg-fixture';semantic.run.payload.schema='kibotos/external-semantics/v1';semantic.run.payload.semanticRevision=SEMANTIC_REVISION;
+ const x=semantic.run.payload.occurrences[2];x.source.analysis='original-treebank';x.sg='dpn adv_cls fnl not_ind';
+ const a=project(original,'Subordinada final'),b=project(semantic,'Subordinada final');assert.equal(a.length,1);assert.equal(b.length,1);
+ assert.deepEqual(mergeGrammarEvidence([...a,...b]),b);assert.deepEqual(mergeGrammarEvidence([...b,...a]),b);
+ assert.equal(mergeGrammarEvidence([...a,{...b[0],sourceId:'other'}]).length,2);
+ const store={scanRuns:async visitor=>{visitor(original.unit,original.run);visitor(semantic.unit,semantic.run);}};
+ const results=await searchExternalGrammar(store,[work],['Subordinada final'],{includePending:true});
+ assert.equal(results.length,1);assert.equal(results[0].evidence.length,1);assert.equal(results[0].evidence[0].sourceSemantic,x.sg);
+});

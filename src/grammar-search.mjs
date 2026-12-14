@@ -211,6 +211,17 @@ export function grammarMetadataMatch(t,filters){
 export function searchBankGrammar(texts,concepts,filters={}){
  return texts.filter(t=>grammarMetadataMatch(t,filters)).map(t=>({kind:'bank',id:t.id,title:t.title,author:t.author,work:t.work,reference:t.reference,text:t.text,origin:t.origin,evidence:bankGrammarEvidence(t,concepts,filters)})).filter(r=>matchGrammarConcepts(r.evidence,concepts,filters.mode));
 }
+// Same source, same concept and exact same anchors: show the stronger
+// explicit SG evidence once. Distinct scopes and distinct sources remain.
+export function mergeGrammarEvidence(evidence){
+ const unique=new Map();
+ for(const e of evidence){
+  const key=JSON.stringify([e.sourceId,e.sourceUrl,e.concept,e.sourceNode,e.primary?.start,e.ranges.map(r=>[r.start,r.end])]);
+  const prev=unique.get(key);
+  if(!prev||e.sourceSemantic&&!prev.sourceSemantic)unique.set(key,e);
+ }
+ return [...unique.values()];
+}
 export async function searchExternalGrammar(store,catalog,concepts,filters={}){
  if(!concepts.length||!filters.includePending)return [];
  if(filters.region||filters.year||filters.session||filters.origin&&filters.origin!=='library'||filters.difficulty&&filters.difficulty!=='?')return [];
@@ -225,7 +236,7 @@ export async function searchExternalGrammar(store,catalog,concepts,filters={}){
   if(!found.has(u.id))found.set(u.id,{kind:'corpus',id:u.id,...meta,urn:u.urn,editionSha256:u.editionSha256,textSha256:u.textSha256,evidence:[]});
   found.get(u.id).evidence.push(...evidence);
  },{kind:SEMANTIC_CONCEPTS.some(c=>concepts.includes(c))?['external-alignment','external-semantics']:'external-alignment'});
- return [...found.values()].filter(r=>matchGrammarConcepts(r.evidence,concepts,filters.mode)).sort((a,b)=>a.author.localeCompare(b.author,'es')||a.work.localeCompare(b.work,'es')||a.reference.localeCompare(b.reference,'es',{numeric:true}));
+ return [...found.values()].map(r=>({...r,evidence:mergeGrammarEvidence(r.evidence)})).filter(r=>matchGrammarConcepts(r.evidence,concepts,filters.mode)).sort((a,b)=>a.author.localeCompare(b.author,'es')||a.work.localeCompare(b.work,'es')||a.reference.localeCompare(b.reference,'es',{numeric:true}));
 }
 export function ratifiedTag(text,proposal){
  ensure(proposal?.status==='external'&&KNOWN.has(proposal.concept)&&proposal.primary&&Array.isArray(proposal.ranges),'Propuesta gramatical inválida.');

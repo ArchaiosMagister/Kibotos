@@ -78,12 +78,15 @@ export async function makeExternalBackup(comparison,existing,now=Date.now()){
  const baseVersions={engine:'external-annotation',engineData:comparison.source.sha256,selector:'none',syntax:'as-published',rules:ALIGNMENT_REVISION,source:comparison.source.repo+'@'+comparison.source.ref+'/'+comparison.source.path};
  const semanticRows=comparison.semanticRows||[];
  ensure(!semanticRows.length||comparison.source.format==='agdt','Semántica SG sólo de AGDT.');
- const unitMap=new Map(),rowKeys=new Set();
+ const unitMap=new Map(),rowKeys=new Set(),baseRows=new Map(comparison.rows.map(row=>[unitVersionKey(row.unit),row]));
  const allRows=[...comparison.rows.map(row=>({row,kind:'external-alignment'})),...semanticRows.map(row=>({row,kind:'external-semantics'}))];
  for(const {row,kind} of allRows){
   const semantic=kind==='external-semantics';
   const unit=await validateCorpusUnit(row.unit),versions=semantic?{...baseVersions,rules:ALIGNMENT_REVISION+'+'+SEMANTIC_REVISION}:baseVersions,job=await prepareAnalysisJob(unit,{kind,versions});
-  if(semantic)ensure(row.payload?.schema==='kibotos/external-semantics/v1'&&row.payload.semanticRevision===SEMANTIC_REVISION&&row.payload.source?.format==='agdt'&&equalRecords(row.payload.source,comparison.source),'Capa SG inválida.');
+  if(semantic){
+   const original=baseRows.get(unit.id),nodes=row.payload?.occurrences;
+   ensure(row.payload?.schema==='kibotos/external-semantics/v1'&&row.payload.semanticRevision===SEMANTIC_REVISION&&row.payload.source?.format==='agdt'&&equalRecords(row.payload.source,comparison.source)&&row.payload.alignmentRevision===ALIGNMENT_REVISION&&original?.payload.alignmentRevision===ALIGNMENT_REVISION&&Array.isArray(nodes)&&nodes.every(x=>typeof x.sg==='string'&&x.sg.length<=1000)&&equalRecords(nodes.map(({sg,...node})=>node),original.payload.occurrences)&&equalRecords(row.evidence,original.evidence),'La capa SG no corresponde al cotejo original.');
+  }
   ensure(!rowKeys.has(job.key),'Resultado de cotejo duplicado.');rowKeys.add(job.key);
   const oldUnit=unitMap.get(unit.id);ensure(!oldUnit||equalRecords(oldUnit,unit),'Unidad de cotejo incompatible.');unitMap.set(unit.id,unit);
   const old=oldJobs.get(job.key),oldRun=oldRuns.get(job.key);
