@@ -7,3 +7,7 @@ Referencia funcional: [Scrinium](https://github.com/ArchaiosMagister/ThesaurusSc
 - Aviso antes de usar textos registrados en exámenes/repasos/cuadernos; aviso si la otra opción comparte el texto o su testimonio. Se comprueba que el borrador no haya cambiado durante la consulta de usos. El banco original es inmutable.
 - El generador de étimos por UD procedente de Griego I deja de ofrecerse en la plantilla libre de Griego II: no constituye un repertorio exigible de Griego II. Las preguntas manuales se mantienen. No se integra todavía Lexicon ni se inventan glosas, ejercicios o soluciones. No se ha certificado el currículo provisional de Griego I ni cambiado sus puntuaciones.
 - Pendiente ampliar generación de léxico con listas propias de Griego II, seleccionar textos desde un diálogo filtrable con previsualización, compatibilidad documental y exportaciones en iPad real. No publicar sin autorización.
+
+## K04.7b · Selector del banco
+
+El desplegable de fichas se sustituye por un diálogo con búsqueda, filtros de autor/procedencia/dificultad, exclusión inicial de textos usados, paginación y vista íntegra. Seleccionar una ficha sólo abre su vista previa; incorporarla es una segunda acción explícita. Se comprueba de nuevo que ficha y borrador sigan siendo los seleccionados. Se conservan los avisos de usos y duplicidad de opciones y se sustituye sólo la opción elegida. Prueba de navegador de regeneración, bloqueo persistente, vista previa no destructiva y sustitución B sin alterar A o preguntas comunes.

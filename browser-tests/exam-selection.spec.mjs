@@ -1,0 +1,35 @@
+import {test,expect} from '@playwright/test';
+test('regenerate and lock one CV question; preview and replace only B from filtered bank',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
+ const fixture=await page.evaluate(async()=>{
+  const M=await import('/src/model.mjs'),{makeCvProfile}=await import('/src/pau-cv.mjs'),s=JSON.parse(localStorage.getItem(M.KEY));
+  const text='ὁ λόγος ἐστὶ καλός. ὁ θεὸς λέγει.';
+  const tags=[['Segunda declinación','λόγος'],['Presente','ἐστὶ'],['Adjetivo de tres terminaciones','καλός'],['Segunda declinación','θεὸς']].map(([concept,evidence])=>({concept,evidence,start:text.indexOf(evidence),end:text.indexOf(evidence)+evidence.length,reviewStatus:'teacher-ratified'}));
+  const a=M.makeText({title:'Ficha A revisada',text,tags}),b=M.makeText({title:'Ficha B anterior',text:'ἡ γυνή.'}),c=M.makeText({title:'Ficha B nueva',text:'οἱ ἄνδρες φεύγουσι.',author:'Autor de prueba'});
+  for(const t of [a,b,c])M.addText(s,t);
+  s.exam.a=M.passage(a);s.exam.b=M.passage(b);s.exam.cvProfile=makeCvProfile();
+  s.exam.cvProfile.a.decline='καλός';s.exam.cvProfile.b.analysis='γυνή';s.exam.cvProfile.common.topic='Tema conservado';
+  s.exam.a.glossary=[{entry:'λόγος',meaning:'palabra'}];localStorage.setItem(M.KEY,JSON.stringify(s));return {a:a.id,b:b.id,c:c.id};
+ });
+ const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('kibotos:v1:workspace')).exam);
+ await page.reload();await page.getByRole('button',{name:'Δοκιμαστής',exact:true}).click();
+ await page.getByRole('button',{name:'Otra · Forma para análisis',exact:true}).click();await expect(page.getByLabel('Forma para análisis',{exact:true})).toHaveValue('λόγος');
+ await page.getByRole('button',{name:'Otra · Forma para análisis',exact:true}).click();await expect(page.getByLabel('Forma para análisis',{exact:true})).toHaveValue('ἐστὶ');
+ await page.getByRole('button',{name:'Bloqueo · Forma para análisis',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Otra · Forma para análisis',exact:true})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Bloqueo · Forma para análisis',exact:true})).toHaveAttribute('aria-pressed','true');
+ const before=await read();expect(before.cvProfile.b.analysis).toBe('γυνή');
+ await page.getByRole('button',{name:'B',exact:true}).click();
+ await page.getByRole('button',{name:'Banco de textos…',exact:true}).click();
+ const d=page.getByRole('dialog');await d.getByLabel('Buscar',{exact:true}).fill('Ficha B nueva');
+ await d.getByRole('button',{name:'Ficha B nueva',exact:true}).click();
+ await expect(d.getByText('οἱ ἄνδρες φεύγουσι.',{exact:true})).toBeVisible();
+ expect(await read()).toEqual(before);
+ page.once('dialog',x=>x.accept());await d.getByRole('button',{name:'Incorporar como B',exact:true}).click();
+ await expect(d).toHaveCount(0);const after=await read();
+ expect(after.a).toEqual(before.a);expect(after.b.source.id).toBe(fixture.c);
+ expect(after.cvProfile.a).toEqual(before.cvProfile.a);expect(after.cvProfile.common).toEqual(before.cvProfile.common);expect(after.cvProfile.b.analysis).toBe('');
+ expect(after.cvProfile.locks.a.analysis).toBe(true);
+ await page.reload();await page.getByRole('button',{name:'Δοκιμαστής',exact:true}).click();
+ await page.getByRole('button',{name:'A',exact:true}).click();await expect(page.getByRole('button',{name:'Otra · Forma para análisis',exact:true})).toBeDisabled();
+});
