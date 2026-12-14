@@ -1,7 +1,81 @@
 // Grammar search is an evidence projection, not a morphology engine.
 import {TAGS,searchKey,grammarTagState,grammarTagRanges,isTranslationEligible} from './model.mjs';
 import {ALIGNMENT_REVISION} from './annotation-alignment.mjs';
-export const GRAMMAR_RULE_REVISION='agdt-explicit-1';
+export const GRAMMAR_RULE_REVISION='agdt-explicit-2';
+const BASIC_RULE_REVISION='agdt-explicit-1';
+export const COMPLEX_CONCEPTS=Object.freeze(['Genitivo absoluto','Participio concertado','Participio atributivo','Participio sustantivado','Participio predicativo','Participio completivo','Infinitivo articular','Acusativo con infinitivo','Infinitivo no concertado','Subordinada de relativo','Subordinada completiva','Subordinada temporal','Subordinada causal','Subordinada final','Subordinada condicional','Subordinada consecutiva','Infinitivo consecutivo']);
+const finite=t=>t[0]==='v'&&['i','s','o','m'].includes(t[4]);
+const participle=t=>t[0]==='v'&&t[4]==='p';
+const infinitive=t=>t[0]==='v'&&t[4]==='n';
+const substantive=t=>['n','p','a','m'].includes(t[0]);
+const agrees=(a,b)=>[2,6,7].every(i=>a[i]!=='-'&&a[i]===b[i]);
+const lemmaKey=s=>String(s||'').normalize('NFD').replace(/\u0300/gu,'\u0301').normalize('NFC');
+const tagOf=x=>x.source.postag;
+const relOf=x=>x.source.relation;
+const distinctNodes=xs=>new Set(xs.map(x=>x.anchor.start)).size===xs.length;
+// Positive structural patterns only. No unseen dependents or unexpressed
+// subjects are assumed; no semantic value is inferred from tense alone.
+function complexProposals(nodes,heads,emit){
+ const children=new Map();
+ for(const x of nodes){const h=heads.get(x.source.id);if(h){if(!children.has(h.source.id))children.set(h.source.id,[]);children.get(h.source.id).push(x);}}
+ const deps=(x,fn)=> (children.get(x.source.id)||[]).filter(fn);
+ const articles=x=>deps(x,a=>relOf(a)==='ATR'&&tagOf(a)[0]==='l'&&a.anchor.start<x.anchor.start);
+ const subjects=x=>deps(x,s=>relOf(s)==='SBJ');
+ const add=(concept,rule,x,...rest)=>{if(distinctNodes([x,...rest]))emit(concept,rule,[x,...rest],GRAMMAR_RULE_REVISION);};
+ for(const x of nodes){
+  const t=tagOf(x),rel=relOf(x),h=heads.get(x.source.id),ht=h?tagOf(h):'';
+  if(participle(t)){
+   const agreeingSubjects=subjects(x).filter(s=>substantive(tagOf(s))&&agrees(t,tagOf(s)));
+   const article=articles(x).filter(a=>agrees(t,tagOf(a)));
+   if(rel==='ATR'&&h&&substantive(ht)&&agrees(t,ht))add('Participio atributivo','ATR+part+agreement',x,h);
+   if(article.length===1&&h&&finite(ht)&&['SBJ','OBJ'].includes(rel)&&['n','a','g','d'].includes(t[7])&&!subjects(x).length)
+    add('Participio sustantivado','part+agreeing-article+nominal-role',x,article[0],h);
+   if(!h||!finite(ht)||article.length)continue;
+   if(rel==='ADV'&&t[7]==='g'&&agreeingSubjects.length===1&&subjects(x).length===1)
+    add('Genitivo absoluto','ADV+gen-part+gen-SBJ+agreement',x,agreeingSubjects[0],h);
+   // An explicit common governor and exactly one agreeing controller.
+   // Case/gender/number alone never identify a participle as concerted.
+   const controllerRole=t[7]==='n'?'SBJ':t[7]==='a'?'OBJ':null;
+   const controllers=controllerRole?deps(h,s=>relOf(s)===controllerRole&&substantive(tagOf(s))&&agrees(t,tagOf(s))):[];
+   if(rel==='ADV'&&controllers.length===1&&!subjects(x).length)
+    add('Participio concertado','ADV+explicit-controller+agreement',x,controllers[0],h);
+   if(rel==='OCOMP'&&t[7]==='a'&&controllers.length===1&&!subjects(x).length){
+    add('Participio predicativo','OCOMP+acc-controller+agreement',x,controllers[0],h);
+    add('Participio completivo','OCOMP+acc-controller+agreement',x,controllers[0],h);
+   }
+   if(rel==='OBJ'&&t[7]==='a'&&agreeingSubjects.length===1&&subjects(x).length===1)
+    add('Participio completivo','OBJ+acc-part+acc-SBJ+agreement',x,agreeingSubjects[0],h);
+  }
+  if(infinitive(t)){
+   const article=articles(x).filter(a=>tagOf(a)[2]==='s'&&tagOf(a)[6]==='n'&&['n','a','g','d'].includes(tagOf(a)[7]));
+   if(article.length===1)add('Infinitivo articular','inf+neuter-singular-article',x,article[0]);
+   const sub=subjects(x).filter(s=>substantive(tagOf(s))&&tagOf(s)[7]==='a');
+   if(h&&finite(ht)&&['OBJ','SBJ'].includes(rel)&&sub.length===1&&subjects(x).length===1&&!article.length){
+    add('Acusativo con infinitivo','inf+acc-SBJ+verbal-governor',x,sub[0],h);
+    add('Infinitivo no concertado','inf+acc-SBJ+verbal-governor',x,sub[0],h);
+   }
+  }
+  if(finite(t)&&h&&rel==='ATR'&&substantive(ht)){
+   const relatives=deps(x,r=>tagOf(r)[0]==='p'&&['ὅς','ὅστις','ὅσπερ'].includes(lemmaKey(r.source.lemma))&&['SBJ','OBJ','ADV','ATR'].includes(relOf(r))&&tagOf(r)[2]===ht[2]&&tagOf(r)[6]===ht[6]&&ht[2]!=='-'&&ht[6]!=='-');
+   if(relatives.length===1)add('Subordinada de relativo','finite-ATR+relative+antecedent',x,relatives[0],h);
+  }
+  if((finite(t)||infinitive(t))&&h&&relOf(h)==='AuxC'&&tagOf(h)[0]==='c'){
+   const main=heads.get(h.source.id);
+   if(!main||!finite(tagOf(main)))continue;
+   const k=lemmaKey(h.source.lemma);
+   if(finite(t)&&['SBJ','OBJ'].includes(rel)&&k==='ὅτι')add('Subordinada completiva','AuxC+ὅτι+finite-SBJ/OBJ',x,h,main);
+   if(rel!=='ADV')continue;
+   if(finite(t)&&['ὅτε','ὅταν','ἐπειδάν','ἐπάν','ἕως'].includes(k))add('Subordinada temporal','AuxC+temporal-marker+finite-ADV',x,h,main);
+   if(finite(t)&&['ὅτι','διότι'].includes(k))add('Subordinada causal','AuxC+causal-marker+finite-ADV',x,h,main);
+   if(finite(t)&&k==='ἵνα'&&['s','o'].includes(t[4]))add('Subordinada final','AuxC+ἵνα+subj/opt-ADV',x,h,main);
+   if(finite(t)&&['εἰ','ἐάν','ἤν'].includes(k))add('Subordinada condicional','AuxC+conditional-marker+finite-ADV',x,h,main);
+   if(k==='ὥστε'){
+    add('Subordinada consecutiva','AuxC+ὥστε+ADV',x,h,main);
+    if(infinitive(t))add('Infinitivo consecutivo','AuxC+ὥστε+inf-ADV',x,h,main);
+   }
+  }
+ }
+}
 const KNOWN=new Set(TAGS);
 const ensure=(ok,m)=>{if(!ok)throw Error(m);};
 const normalized=s=>searchKey(s).replace(/[^\p{L}\p{N}\p{M}]+/gu,' ').trim();
@@ -53,21 +127,24 @@ export function externalGrammarEvidence(unit,run,concepts){
  const payload=run?.payload;
  if(unit?.layer!=='main'||run?.unitId!==unit.id||run.kind!=='external-alignment'||run.status!=='automatic'||payload?.schema!=='kibotos/external-comparison/v1'||payload.alignmentRevision!==ALIGNMENT_REVISION||!payload.source?.id||!Array.isArray(payload.occurrences))return [];
  const wanted=new Set(concepts),tokenMap=new Map(unit.tokens.map(t=>[t.start,t]));
- const occurrences=payload.occurrences.filter(x=>anchorValid(unit,x,tokenMap)),byId=new Map(),duplicate=new Set();
- for(const x of occurrences){if(byId.has(x.source.id))duplicate.add(x.source.id);byId.set(x.source.id,x);}
- const clean=occurrences.filter(x=>!duplicate.has(x.source.id)),out=[];
- const push=(concept,rule,nodes)=>{
+ const occurrences=payload.occurrences.filter(x=>anchorValid(unit,x,tokenMap)),seenIds=new Set(),duplicate=new Set();
+ for(const x of occurrences){if(seenIds.has(x.source.id))duplicate.add(x.source.id);seenIds.add(x.source.id);}
+ const duplicateAnchors=new Set(),seenAnchors=new Set();
+ for(const x of occurrences){if(seenAnchors.has(x.anchor.start))duplicateAnchors.add(x.anchor.start);seenAnchors.add(x.anchor.start);}
+ const clean=occurrences.filter(x=>!duplicate.has(x.source.id)&&!duplicateAnchors.has(x.anchor.start)&&!x.source.artificial),out=[],heads=new Map(),cleanIds=new Map(clean.map(x=>[x.source.id,x]));
+ const push=(concept,rule,nodes,revision=BASIC_RULE_REVISION)=>{
   if(!wanted.has(concept)||!KNOWN.has(concept))return;
   const primary=range(nodes[0]),ranges=distinctRanges(nodes);
-  out.push({concept,status:'external',ranges,primary,rule,ruleRevision:GRAMMAR_RULE_REVISION,runKey:run.key,sourceId:payload.source.id,sourceUrl:payload.source.url,sourceLicense:payload.source.license,sourceAnalysis:nodes[0].source.analysis,postag:nodes[0].source.postag,relation:nodes[0].source.relation,sourceNode:nodes[0].source.id,sourceNodes:nodes.map(n=>n.source.id)});
+  out.push({concept,status:'external',ranges,primary,rule,ruleRevision:revision,runKey:run.key,sourceId:payload.source.id,sourceUrl:payload.source.url,sourceLicense:payload.source.license,sourceAnalysis:nodes[0].source.analysis,postag:nodes[0].source.postag,relation:nodes[0].source.relation,sourceNode:nodes[0].source.id,sourceNodes:nodes.map(n=>n.source.id)});
  };
  for(const x of clean){
   const tag=x.source.postag,rel=relation(x.source.relation);
   for(const c of explicitMorphConcepts(tag))push(c,'postag:'+tag,[x]);
-  const head=x.source.headId&&byId.get(x.source.headId);
+  const head=x.source.headId&&cleanIds.get(x.source.headId);
   // Only dependencies whose two endpoints are in the same canonical unit,
   // with unambiguous exact anchors and the same original sentence.
-  if(!head||duplicate.has(head.source.id)||head===x||x.source.sentence!==head.source.sentence||x.head?.status!=='anchored'||x.head.anchor.unitId!==unit.id||x.head.anchor.start!==head.anchor.start||x.head.anchor.end!==head.anchor.end)continue;
+  if(!head||head===x||x.source.sentence!==head.source.sentence||x.head?.status!=='anchored'||!x.head.anchor||['unitId','ref','start','end','word','kind'].some(k=>x.head.anchor[k]!==head.anchor[k]))continue;
+  heads.set(x.source.id,head);
   const htag=head.source.postag;
   if(nominal(tag)&&tag[7]==='n'&&rel==='SBJ'&&htag[0]==='v')push('Nominativo sujeto','SBJ+n',[x,head]);
   if(nominal(tag)&&tag[7]==='n'&&rel==='PNOM'&&htag[0]==='v')push('Nominativo atributo','PNOM+n',[x,head]);
@@ -78,6 +155,7 @@ export function externalGrammarEvidence(unit,run,concepts){
    if(label)push(label,'AuxP+case',[head,x]);
   }
  }
+ if(COMPLEX_CONCEPTS.some(c=>wanted.has(c)))complexProposals(clean,heads,push);
  return out;
 }
 export function bankGrammarEvidence(text,concepts,{includePending=false}={}){

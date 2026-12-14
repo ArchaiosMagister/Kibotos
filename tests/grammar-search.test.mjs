@@ -50,3 +50,60 @@ test('pending documentary evidence and external units are opt-in, not bank ratif
  assert.equal((await searchExternalGrammar(store,[work],['Artículo'],{includePending:true})).length,1);
  assert.equal((await searchExternalGrammar(store,[work],['Artículo'],{includePending:true,region:'CV'})).length,0);
 });
+
+async function graph(text,rows){
+ const unit=await validateCorpusUnit(await createCorpusUnit(work,'2','main',text));
+ assert.equal(unit.tokens.length,rows.length);
+ const occurrences=rows.map(([postag,relation,headId,lemma],i)=>{const a=unit.tokens[i];return {anchor:{unitId:unit.id,ref:unit.ref,...a,kind:'literal'},source:{id:String(i+1),sentence:'1',form:a.word,postag,relation,headId:headId?String(headId):null,lemma:lemma||a.word,analysis:'manual',artificial:false},head:{status:'root'}};});
+ for(const x of occurrences)if(x.source.headId)x.head={status:'anchored',anchor:{...occurrences[Number(x.source.headId)-1].anchor}};
+ return {unit,run:{key:'syntax-fixture',unitId:unit.id,kind:'external-alignment',status:'automatic',payload:{schema:'kibotos/external-comparison/v1',alignmentRevision:ALIGNMENT_REVISION,source:{id:'fixture',url:'https://example.org/',license:'fixture'},occurrences}}};
+}
+const genitive='Genitivo absoluto',concerted='Participio concertado',attribute='Participio atributivo',substantive='Participio sustantivado',aci='Acusativo con infinitivo';
+const project=(g,...concepts)=>externalGrammarEvidence(g.unit,g.run,concepts);
+test('genitive absolute needs an explicit agreeing genitive subject and two local links',async()=>{
+ const g=await graph('τοῦ στρατηγοῦ ἀφικομένου οἱ στρατιῶται ἔφυγον.',[
+ ['l-s---mg-','ATR',2],['n-s---mg-','SBJ',3],['v-sapmmg-','ADV',6],['l-p---mn-','ATR',5],['n-p---mn-','SBJ',6],['v3paia---','PRED',0]]);
+ const e=project(g,genitive)[0];assert.equal(e.ranges.length,3);assert.equal(e.primary.text,'ἀφικομένου');assert.equal(e.ruleRevision,'agdt-explicit-2');assert.equal(e.status,'external');
+ for(const change of [
+  a=>a[1].source.relation='OBJ',
+  a=>a[1].source.postag='n-p---mg-',
+  a=>a[1].source.sentence='2',
+  a=>a[2].source.relation='ATR',
+  a=>a[2].head.status='unresolved',
+  a=>a[1].head.anchor.word='πατρός',
+  a=>a[1].anchor.kind='case-variant',
+  a=>a[1].source.artificial=true,
+  a=>a.push({...structuredClone(a[1]),source:{...a[1].source,id:'duplicate-position'}})
+ ]){const b=structuredClone(g);change(b.run.payload.occurrences);assert.equal(project(b,genitive).length,0);}
+});
+test('distinguish agreeing participles from nominal and object complements',async()=>{
+ const g=await graph('ὁ στρατηγὸς ἐλθὼν ἔφυγεν.',[['l-s---mn-','ATR',2],['n-s---mn-','SBJ',4],['v-sapamn-','ADV',4],['v3saia---','PRED',0]]);
+ assert.equal(project(g,concerted).length,1);assert.equal(project(g,genitive,attribute,substantive).length,0);
+ const b=structuredClone(g);b.run.payload.occurrences[2].source.relation='ATR';b.run.payload.occurrences[2].source.headId='2';b.run.payload.occurrences[2].head.anchor=b.run.payload.occurrences[1].anchor;assert.equal(project(b,attribute).length,1);assert.equal(project(b,concerted).length,0);
+ const c=await graph('οἱ φεύγοντες ἔτρεχον.',[['l-p---mn-','ATR',2],['v-pppamn-','SBJ',3],['v3piia---','PRED',0]]);
+ assert.equal(project(c,substantive).length,1);assert.equal(project(c,concerted,attribute).length,0);
+ const d=await graph('εἶδε τὸν παῖδα τρέχοντα.',[['v3saia---','PRED',0],['l-s---ma-','ATR',3],['n-s---ma-','OBJ',1],['v-sppama-','OCOMP',1]]);
+ assert.equal(project(d,'Participio predicativo','Participio completivo').length,2);assert.equal(project(d,concerted,substantive).length,0);
+});
+test('explicit accusative subject and article distinguish infinitive constructions',async()=>{
+ const g=await graph('λέγει τὸν παῖδα φεύγειν.',[['v3spia---','PRED',0],['l-s---ma-','ATR',3],['n-s---ma-','SBJ',4],['v--pna---','OBJ',1]]);
+ assert.equal(project(g,aci,'Infinitivo no concertado').length,2);
+ const b=structuredClone(g);b.run.payload.occurrences[2].source.relation='OBJ';assert.equal(project(b,aci).length,0);
+ const c=await graph('τὸ φεύγειν αἰσχρόν ἐστιν.',[['l-s---nn-','ATR',2],['v--pna---','SBJ',4],['a-s---nn-','PNOM',4],['v3spia---','PRED',0]]);
+ assert.equal(project(c,'Infinitivo articular').length,1);assert.equal(project(c,aci).length,0);
+});
+test('subordination requires the conjunction link, clause function and (where appropriate) mode',async()=>{
+ const g=await graph('φεύγει ἵνα σωθῇ.',[['v3spia---','PRED',0],['c--------','AuxC',1,'ἵνα'],['v3sasp---','ADV',2]]);
+ assert.equal(project(g,'Subordinada final').length,1);
+ const b=structuredClone(g);b.run.payload.occurrences[2].source.postag='v3saip---';assert.equal(project(b,'Subordinada final').length,0);
+ const c=await graph('λέγει ὅτι ἔφυγεν.',[['v3spia---','PRED',0],['c--------','AuxC',1,'ὅτι'],['v3saia---','OBJ',2]]);
+ assert.equal(project(c,'Subordinada completiva').length,1);assert.equal(project(c,'Subordinada causal').length,0);
+ c.run.payload.occurrences[2].source.relation='ADV';assert.equal(project(c,'Subordinada causal').length,1);
+ c.run.payload.occurrences[1].source.lemma='ἐπεί';assert.equal(project(c,'Subordinada causal','Subordinada temporal').length,0);
+ c.run.payload.occurrences[1].source.lemma='εἰ';assert.equal(project(c,'Subordinada condicional').length,1);c.run.payload.occurrences[2].source.relation='OBJ';assert.equal(project(c,'Subordinada condicional').length,0);
+ const d=await graph('οὕτω λέγει ὥστε πείθειν.',[['d--------','ADV',2],['v3spia---','PRED',0],['c--------','AuxC',2,'ὥστε'],['v--pna---','ADV',3]]);
+ assert.equal(project(d,'Subordinada consecutiva','Infinitivo consecutivo').length,2);
+ const e=await graph('ὁ παῖς ὃς τρέχει νικᾷ.',[['l-s---mn-','ATR',2],['n-s---mn-','SBJ',5],['p-s---mn-','SBJ',4,'ὅς'],['v3spia---','ATR',2],['v3spia---','PRED',0]]);
+ assert.equal(project(e,'Subordinada de relativo').length,1);
+ e.run.payload.occurrences[2].source.lemma='τίς';assert.equal(project(e,'Subordinada de relativo').length,0);
+});

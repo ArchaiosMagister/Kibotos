@@ -23,3 +23,24 @@ Se amplía la auditoría reproducible a los cuatro XML de origen completos: prep
 ### Resultado de la auditoría de producción (K04.1c)
 
 Ejecución 49382868514, job 151985940855, commit 2cc00eed103567e91ee569f4c69c578e4ac5e486: 2/2 Chromium/WebKit, matrices completas idénticas. Los cuatro XML se descargaron y verificaron por blob y SHA-256. En una base aislada se guardaron 1.839 unidades, 1.859 resultados de cotejo y ninguna revisión; repetir cada importación no duplicó resultados. 86.715 propuestas de 37 conceptos con anclas literales (53.617 Anábasis GLAUx, 25.122 Biblioteca GLAUx, 7.196 Epítome GLAUx, 780 AGDT). Un mismo token puede aportar varios rasgos y testimonios: no son construcciones únicas. La consulta de dual devolvió 22 unidades; no se proyectó ningún genitivo absoluto. El resto del repertorio queda accesible mediante evidencias registradas manualmente o reglas futuras comprobadas. Los resultados automáticos guardados ocupan 98.689.419 bytes serializados sin contar las otras tablas ni estructura del respaldo; priorizar respaldo fragmentado antes de ampliar corpus. Estadísticas en data/grammar-audit-k04-1c.json. No se han importado datos de producción a la base del profesor ni ratificado propuestas.
+
+
+## K04.5a · Propuestas de sintaxis compleja (agdt-explicit-2)
+
+Fuente fijada: [AGDT, directrices griegas, §§ 3.2–3.13, 4.1.8–4.1.11](https://github.com/PerseusDL/treebank_data/blob/bf4334f0af5e13d16b04c1cccd6237e683ac6f5f/AGDT2/guidelines/Greek_guidelines.md); [GLAUx, descripción de la anotación](https://github.com/alekkeersmaekers/glaux/blob/b077d8f6ff429a5c7245954bc16bb7d1d7948823/README.md). GLAUx sigue aproximadamente esas directrices; una coincidencia estructural no es análisis filológico certificado.
+
+| Concepto | Condición positiva |
+|---|---|
+| Genitivo absoluto | Participio genitivo ADV dependiente de verbo finito; sujeto genitivo explícito SBJ del propio participio, concordante |
+| Participio concertado | ADV unido a verbo finito y controlador explícito único (SBJ nominativo u OBJ acusativo) del mismo gobernador, concordante |
+| Participio atributivo | ATR dependiente de nominal concordante |
+| Participio sustantivado | Artículo concordante dependiente del participio y función nominal SBJ/OBJ |
+| Participio predicativo / completivo | OCOMP acusativo con controlador OBJ explícito concordante; también completivo OBJ con sujeto acusativo propio |
+| Infinitivo articular | Artículo neutro singular ATR dependiente del infinitivo |
+| Acusativo con infinitivo / no concertado | Infinitivo SBJ/OBJ del verbo finito, sujeto acusativo explícito SBJ del infinitivo |
+| Relativa | Verbo finito ATR del antecedente nominal y relativo dependiente que concuerda en género/número |
+| Completiva, temporal, causal, final, condicional y consecutiva | Enlace AuxC con gobernador finito y función de subordinada, lema restringido y modo cuando procede; consecutiva de infinitivo sólo con ὥστε y ADV |
+
+17 conceptos ya existentes reciben reglas nuevas, sin alterar la taxonomía. Se exige coincidencia inequívoca de todos los extremos, identidad de oración y unidad, exclusión de nodos artificiales y de posiciones duplicadas; las reglas complejas no despojan sufijos de coordinación para fingir dependencias directas. No se asignan valores temporal, causal, final, etc., a un participio únicamente por su tiempo o contexto superficial. No se decide infinitivo concertado por falta de sujeto explícito; tampoco se clasifican ἐπεί, ἐπειδή o ὡς por mero lema, ni se presuponen subtipos de condicional. La restricción reduce cobertura deliberadamente. Se mantienen los identificadores de reglas anteriores para sus propuestas existentes; no hay nueva base, importación de anotaciones ni lematizador. 
+
+Auditoría: las matrices de producción vuelven a verificar los cuatro XML y los rangos, cuentan propuestas y unidades por concepto, separan manual/auto y generan un índice limitado de revisión por fuente y concepto (referencias y posiciones, no XML ni texto copiado). Para AGDT se contrastan los rótulos semánticos SG originales cuando aportan información pertinente; se conservan acuerdo, discrepancia y no disponible. El SG se lee sólo en el navegador de auditoría, no altera las capas guardadas; no es una muestra independiente ni una estimación de precisión. El genitivo absoluto y el acusativo con infinitivo no reciben una equivalencia SG directa que no existe en el rótulo. El índice es una primera selección determinista, no una muestra aleatoria. Pruebas sintéticas positivas y negativas; pendiente el resultado de CI y el cotejo filológico de candidatos reales.

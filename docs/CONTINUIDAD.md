@@ -178,3 +178,10 @@ Las propuestas académicas de K01 son deliberadamente manuales y no deben confun
 - Programación por cuaderno y curso explícito, cuotas orientativas por etapa, preselección estricta por evidencia positiva y veto de conceptos registrados excluidos, futuros o sin asignar. Selección sólo tras revisión docente de todo el texto, conservada por ámbito y copia exacta; nunca inferir ausencias. Orden acumulativo e invalidación al cambiar ámbito o texto. Se mantienen incorporación manual, diario y descartes. Pruebas unitarias y Chromium/WebKit añadidas; CI pendiente. Lexicon sigue aplazado. Véase CUADERNOS.md. No se publica.
 
 - K04.4a: unitarias y comprobación sintáctica superadas (49388522020, job unit); navegador aún en ejecución. K04.4b: estados de revisión visibles por tarjeta y evidencias focales, confirmación explícita de cambios de asignatura/año y veto de duplicados del original aunque se haya editado la copia. Nueva validación pendiente.
+
+
+## K04.5a · Sintaxis compleja
+
+- Cierre K04.4b comprobado: CI push 49388745146 satisfactoria; K04.4a push y PR satisfactorias. No se altera el diario ni el corpus del profesor.
+- Se incorporan 17 conceptos complejos de la taxonomía existente como propuestas opt-in, con reglas AGDT/GLAUx explícitas y rangos de todos los nodos: genitivo absoluto, participios concertado/atributivo/sustantivado/predicativo/completivo, infinitivo articular, AcI/no concertado, relativas y subordinadas con conjunción y función inequívocas. Se conserva la revisión de las reglas básicas. Sin nuevos motores, ni escritura de resultados de producción ni ratificaciones.
+- Pruebas positivas y negativas de caso, concordancia, función, alcance, artificiales, anclas duplicadas y nexos polisémicos. Se amplía la auditoría reproducible a recuentos por concepto/fuente, índice de candidatos y contraste diagnóstico con SG de AGDT en la auditoría aislada. Resultados pendientes. Siguiente: cerrar matrices y revisar candidatos reales; estudiar importación versionada de SG para los valores semánticos de participio que no cabe deducir de un postag. Lexicon sigue aplazado, PR en borrador, sin publicar.
