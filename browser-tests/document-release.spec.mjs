@@ -39,7 +39,6 @@ test('Word and print use identical visible content and preserve Greek marks; lon
    return {paragraphs,marks,margins:['left','right','top','bottom'].map(x=>margins.getAttributeNS(ns,x)),raw};
   },Array.from(bytes));
   await page.getByRole('button',{name:'Imprimir / PDF',exact:true}).click();
-  const getBlocks=root=>root.querySelectorAll('h2,h3,p,.question>strong');
   const visible=await page.locator(selector).evaluate(node=>({paragraphs:[...node.querySelectorAll('h2,h3,p,.question>strong')].map(n=>n.textContent),marks:[...node.querySelectorAll('u')].map(n=>n.textContent)}));
   const printed=await page.locator('#print .preview').evaluate(node=>({paragraphs:[...node.querySelectorAll('h2,h3,p,.question>strong')].map(n=>n.textContent),marks:[...node.querySelectorAll('u')].map(n=>n.textContent)}));
   expect(visible.paragraphs).toEqual(printed.paragraphs);expect(visible.marks).toEqual(printed.marks);
@@ -52,7 +51,7 @@ test('Word and print use identical visible content and preserve Greek marks; lon
    if(name==='notebook')expect((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)||[]).length).toBeGreaterThan(1);
   }
  }
- await compare('exam','.preview');
+ await compare('exam','main .preview');
  await page.getByRole('button',{name:'Cuadernos',exact:true}).click();await page.getByLabel('Mis cuadernos').selectOption(fixture.id);await expect(page.getByRole('heading',{name:'Editar tarjeta'})).toBeVisible();
- await compare('notebook','.notebook-sheet');
+ await compare('notebook','main .notebook-sheet');
 });

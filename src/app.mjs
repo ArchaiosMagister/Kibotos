@@ -27,7 +27,10 @@ const div=(cl,...c)=>el('div',{class:cl},...c),panel=(...c)=>div('panel stack',.
 const h=(n,t)=>el('h'+n,{text:t}),p=(t,cl='')=>el('p',{class:cl,text:t});
 const btn=(t,fn,cl='',attrs={})=>el('button',{type:'button',class:cl,onclick:()=>safe(fn),...attrs},t);
 const chip=t=>el('span',{class:'chip'},t);
-const field=(label,node)=>el('label',{class:'field'},el('span',{},label),node);
+const field=(label,node)=>{
+ if(node.matches?.('input,textarea,select')&&!node.hasAttribute('aria-label')&&!node.hasAttribute('aria-labelledby'))node.setAttribute('aria-label',label);
+ return el('label',{class:'field'},el('span',{},label),node);
+};
 const input=(v,fn,attrs={})=>el('input',{...attrs,value:v??'',onchange:e=>safe(()=>fn(e.target.value))});
 const textarea=(v,fn,attrs={})=>el('textarea',{...attrs,onchange:e=>safe(()=>fn(e.target.value))},v??'');
 const select=(options,v,fn)=>{const n=el('select',{onchange:e=>safe(()=>fn(e.target.value))},options.map(x=>el('option',{value:x[0]},x[1])));n.value=v??'';return n;};
