@@ -47,3 +47,9 @@ Las propuestas académicas de K01 son deliberadamente manuales y no deben confun
 - Catálogo: 22 ediciones; Odisea, Antígona y Lisístrata verificadas por metadatos CTS y declaración CC BY-SA 4.0 del encabezado TEI fijado, no por recorrido íntegro. Citas por verso (libro.verso para Homero); se reservan al comentario. Las cuatro obras locales siguen intactas.
 - Los exámenes de 2026 y sus PDF se conservan fuera del repositorio público, en un paquete de importación local. No se declaran resueltos los extractos exactos de Lisias ni la antología de 2028. El archivo conserva la inconsistencia de instrucciones de la extraordinaria de 2026, sin modificar el perfil de generación.
 - Siguiente: cotejo de las 48 referencias con cuaderno docente y ediciones, extracción real de nuevas obras, First1KGreek y búsqueda de archivos oficiales de las demás convocatorias; gramática y léxico con evidencias contrastadas.
+
+## K02.3 · Prosa y taxonomía
+
+- Catálogo ampliado de 22 a 34 ediciones. 12 altas con encabezado TEI y licencia CC BY-SA 4.0 comprobados en el mismo commit Perseus; descarga y extracción completa pendientes para las altas. Teogonía sólo comentario. Se descartó Eutifrón en la ruta prevista (404); no se inventa una edición alternativa. First1KGreek pendiente de comprobación individual.
+- Repertorio gramatical provisional de 123 conceptos (sin cambiar nombres ni eliminar etiquetas anteriores) organizado en cinco categorías. No se convierte en lista de contenidos exigibles ni exclusiones de 2028. El archivo PAU admite evidencias localizables aportadas en el JSON privado; la validación del modelo comprueba literalidad, etiqueta y posición.
+- Contraste documental: los repertorios léxicos externos no son automáticamente exigibles, y los comentarios morfológicos externos requieren revisión individual. Se mantienen los tres ámbitos léxicos separados; el corpus 2026 no se convierte en la antología de 2028.

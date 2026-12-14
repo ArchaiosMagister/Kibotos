@@ -14,6 +14,7 @@ export function validateArchiveDocument(d){
  for(const p of d.passages){
   req(nonempty(p.option,20)&&/^[A-Za-z0-9_-]+$/.test(p.option)&&['translation','commentary'].includes(p.purpose)&&['prose','poetry','unknown'].includes(p.genre)&&Number.isInteger(p.page)&&p.page>=1&&p.page<=d.source.pages,'Opción documental inválida.');
   req(['title','author','work','reference','text','markedText','notes'].every(k=>string(p[k]))&&nonempty(p.title,400)&&nonempty(p.text)&&/\p{Script=Greek}/u.test(p.text),'Transcripción griega incompleta.');
+  if(p.evidences!==undefined)req(Array.isArray(p.evidences)&&p.evidences.every(e=>nonempty(e.concept,200)&&nonempty(e.evidence,1000)&&Number.isSafeInteger(e.start)&&Number.isSafeInteger(e.end)&&e.start>=0&&e.end>e.start&&p.text.slice(e.start,e.end)===e.evidence),'Evidencia documental sin ancla literal.');
   const key=p.purpose+':'+p.option;req(!ids.has(key),'Opción repetida.');ids.add(key);
  }
  req(Array.isArray(d.underlined)&&d.underlined.every(x=>Number.isInteger(x.page)&&x.page>=1&&x.page<=d.source.pages&&nonempty(x.text,1000)&&['es','va','grc'].includes(x.language)),'Subrayados inválidos.');
