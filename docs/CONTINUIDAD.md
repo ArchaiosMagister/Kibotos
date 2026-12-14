@@ -164,3 +164,9 @@ Las propuestas académicas de K01 son deliberadamente manuales y no deben confun
 - Ampliada la auditoría de corpus a respaldo ZIP completo y restauración en una base aislada vacía, con recuento y consulta real de dual tras recuperar; prueba aún pendiente. No se toca el almacén del profesor. Corrección sintáctica del editor realizada en K04.3c; nueva CI pendiente. Lexicon en pausa.
 
 - Ajuste del diálogo de diario y prueba ampliada: apertura efectiva del diario, Word real con título editado y marca del banco al recuperar un uso de cuaderno. Validación de navegador pendiente.
+
+### Validación de K04.2/K04.3
+
+- K04.2a: CI 49384733674, 33/33 unitarias y 20/20 recorridos; recuperación ZIP, integridad previa y repetición superadas. Auditoría de biblioteca/anotaciones 49384715942 superada.
+- K04.3c/d: CI 49385543816 y 49385803016 con 22/22 recorridos Chromium/WebKit. K04.3e: 36/36 unitarias y comprobación sintáctica superadas (49386017194); navegador pendiente de resultado al cerrar esta tanda. El fallo de sintaxis inicial y la referencia errónea del diario están corregidos en K04.3c/e.
+- Auditoría con ZIP de tamaño real 49385802657: biblioteca superada; restauración de anotaciones pendiente de resultado al cerrar esta tanda. No se certifica el rendimiento en iPad físico. Siguiente: cerrar esta auditoría y prueba ampliada del diario/Word, consolidar programación acumulativa de Cuadernos y ampliar evidencias sintácticas complejas con contraste. Continúa aplazada la integración Lexicon; PR en borrador, sin publicar.
