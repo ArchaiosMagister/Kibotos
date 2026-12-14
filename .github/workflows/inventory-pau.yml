@@ -1,0 +1,20 @@
+name: Inventario documental PAU
+on:
+  push:
+    paths:
+      - 'scripts/inventory-pau-cv.py'
+      - '.github/workflows/inventory-pau.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  index:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/inventory-pau-cv.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pau-public-index
+          path: pau-public-index.json
