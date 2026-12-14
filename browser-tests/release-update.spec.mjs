@@ -1,0 +1,36 @@
+import {test,expect} from '@playwright/test';
+test('bank draft survives navigation and PWA update requires clean sole client',async({page,context,request})=>{
+ test.setTimeout(90000);
+ const control='/__kibotos_test_release__';await request.post(control,{data:'current'});
+ let other;
+ try{
+  await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
+  await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
+  await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
+  await page.getByRole('button',{name:'Nuevo texto',exact:true}).click();
+  await page.getByLabel('Título',{exact:true}).fill('Ficha conservada tras actualizar');
+  await page.getByLabel('Texto griego',{exact:true}).fill('ὁ διδάσκαλος λέγει.');
+  await page.getByRole('button',{name:'Léxico',exact:true}).click();
+  await page.getByRole('button',{name:'Banco',exact:true}).click();
+  await expect(page.getByLabel('Título',{exact:true})).toHaveValue('Ficha conservada tras actualizar');
+  await expect(page.getByLabel('Texto griego',{exact:true})).toHaveValue('ὁ διδάσκαλος λέγει.');
+  await page.getByRole('button',{name:'Actualizar',exact:true}).click();
+  await expect(page.locator('#status')).toContainText('Guarda la ficha');
+  await page.getByRole('button',{name:'Guardar ficha',exact:true}).click();
+  await expect(page.getByText('9 de 9 fichas',{exact:true})).toBeVisible();
+  const saved=await page.evaluate(()=>localStorage.getItem('kibotos:v1:workspace'));
+  other=await context.newPage();await other.goto('/');await expect(other.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
+  await request.post(control,{data:'next'});
+  await page.evaluate(async()=>{await (await navigator.serviceWorker.getRegistration()).update();});
+  await expect.poll(()=>page.evaluate(async()=>!!(await navigator.serviceWorker.getRegistration()).waiting),{timeout:30000}).toBe(true);
+  await page.getByRole('button',{name:'Actualizar',exact:true}).click();
+  await expect(page.locator('#status')).toContainText('Cierra las otras pestañas');
+  expect(await page.evaluate(async()=>!!(await navigator.serviceWorker.getRegistration()).waiting)).toBe(true);
+  await other.close();other=null;
+  await page.getByRole('button',{name:'Actualizar',exact:true}).click();
+  await expect.poll(()=>page.evaluate(async()=>!!navigator.serviceWorker.controller&&(await caches.keys()).some(k=>k.startsWith('kibotos-shell-ci-next-'))&&!(await navigator.serviceWorker.getRegistration()).waiting),{timeout:30000}).toBe(true);
+  await expect(page.getByText('9 de 9 fichas',{exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>localStorage.getItem('kibotos:v1:workspace'))).toBe(saved);
+  const caches=await page.evaluate(()=>globalThis.caches.keys());expect(caches.filter(k=>k.startsWith('kibotos-shell-'))).toHaveLength(1);
+ }finally{if(other)await other.close();await request.post(control,{data:'current'});}
+});

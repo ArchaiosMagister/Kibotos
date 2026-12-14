@@ -19,3 +19,6 @@ Quedan aplazados por decisión docente el archivo nacional PAU y Lexicon. No añ
 3. **Candidato de publicación**: README y versión coherentes, inventario de limitaciones visibles, revisión de licencias/privacidad, matriz completa CI y offline, prueba de actualización desde versión anterior con datos, prueba docente local en iPad/Mac y copia recuperable. Sólo publicar con autorización.
 
 Estado orientativo: funcionalidad local ampliamente implementada; cierre de calidad y recuperación todavía en curso. El porcentaje de avance es una apreciación, no una métrica de pruebas ni una estimación temporal. Las pruebas deben aprobarse sobre la versión candidata exacta. La estabilidad física en iPad requiere prueba real.
+
+## K04.11a
+K04.10d validada (push 49395937165 y PR 49396308382). Se añade protección del borrador de ficha, bloqueo de actualización con cambios pendientes y activación manual sólo con un cliente en el ámbito de la PWA. La prueba simula una segunda versión del service worker desde el servidor de pruebas, no una publicación real. Pendiente CI del cambio.

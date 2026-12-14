@@ -3,9 +3,12 @@
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import socket
 from threading import Event
+from pathlib import Path
 
 OFFLINE = Event()
 CONTROL = "/__kibotos_test_network__"
+RELEASE_CONTROL = "/__kibotos_test_release__"
+NEXT_RELEASE = Event()
 
 class Handler(SimpleHTTPRequestHandler):
     def control(self, value):
@@ -18,10 +21,17 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(raw)
 
     def do_POST(self):
-        if self.path != CONTROL:
+        if self.path not in (CONTROL, RELEASE_CONTROL):
             self.send_error(404)
             return
         value = self.rfile.read(int(self.headers.get("Content-Length", "0"))).decode("ascii")
+        if self.path == RELEASE_CONTROL:
+            if value not in ("current", "next"):
+                self.send_error(400)
+                return
+            NEXT_RELEASE.set() if value == "next" else NEXT_RELEASE.clear()
+            self.control(value)
+            return
         if value not in ("online", "offline"):
             self.send_error(400)
             return
@@ -38,6 +48,18 @@ class Handler(SimpleHTTPRequestHandler):
                 self.connection.shutdown(socket.SHUT_RDWR)
             except OSError:
                 pass
+            return
+        if self.path.split("?", 1)[0] == "/sw.js":
+            raw = Path("sw.js").read_text(encoding="utf-8")
+            if NEXT_RELEASE.is_set():
+                raw = raw.replace("const CACHE='kibotos-shell-", "const CACHE='kibotos-shell-ci-next-", 1)
+            raw = raw.encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/javascript")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
             return
         super().do_GET()
 

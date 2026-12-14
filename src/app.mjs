@@ -50,7 +50,7 @@ async function recoverWorkspaceEdition(){
  if(current)state=current;
  else if(state&&state.texts.length){throw Error('No hay banco guardado. Recarga Kibotos para iniciar un espacio nuevo.');}
  else {location.reload();return;}
- selected='';render();say('Edición recuperada.');
+ bankDraft=null;selected='';render();say('Edición recuperada.');
 }
 window.addEventListener('storage',e=>{if(e.key===M.KEY||e.key===null)workspace.observe();});
 window.addEventListener('pagehide',()=>workspace.close());
@@ -66,17 +66,27 @@ async function refreshNotebookUsed(){notebookUsed=await withNotebooks(s=>s.useIn
 function academicUseCount(t){return M.usesOf(state,t).length+N.notebookUseIds(notebookUsed,t).length;}
 const unique=a=>[...new Set(a.filter(Boolean))].sort((a,b)=>String(a).localeCompare(String(b),'es'));
 function setFilter(k,v){filters[k]=v;renderBankList();}
-let bankList,bankDetail,bankWitnesses;
+let bankList,bankDetail,bankWitnesses,bankDraft=null;
+function bankDraftDirty(){return !!bankDraft&&JSON.stringify(bankDraft.value)!==bankDraft.initial;}
+function selectBank(id){
+ if(bankDraft&&bankDraft.key!==id){
+  if(bankDraftDirty()&&!confirm('Hay cambios sin guardar en la ficha. ¿Descartarlos y cambiar de ficha?'))return false;
+  bankDraft=null;
+ }
+ selected=id;return true;
+}
+function bankInput(value,fn,attrs={}){return input(value,fn,{...attrs,oninput:e=>fn(e.target.value)});}
+function bankArea(value,fn,attrs={}){return textarea(value,fn,{...attrs,oninput:e=>fn(e.target.value)});}
 function renderBank(){
  const fields=[field('Buscar',el('input',{type:'search',placeholder:'Autor, griego, título…',value:filters.query,oninput:e=>{filters.query=e.target.value;renderBankList();}})),field('Autor',select([['','Todos'],...unique(state.texts.map(t=>t.author)).map(x=>[x,x])],filters.author,v=>setFilter('author',v))),field('Procedencia',select([['','Todas'],...Object.entries(tagLabel)],filters.origin,v=>setFilter('origin',v))),field('Gramática',select([['','Todas'],...M.TAGS.map(t=>[t,t])],filters.tag,v=>setFilter('tag',v))),field('Dificultad',select([['','Todas'],['?','Sin revisar'],['B','Básica'],['M','Media'],['A','Alta']],filters.difficulty,v=>setFilter('difficulty',v))),field('Comunidad PAU',select([['','Todas'],...unique(state.texts.map(t=>t.pau?.region)).map(x=>[x,x])],filters.region,v=>setFilter('region',v))),field('Año PAU',select([['','Todos'],...unique(state.texts.map(t=>t.pau?.year?.toString())).map(x=>[x,x])],filters.year,v=>setFilter('year',v))),field('Convocatoria PAU',select([['','Todas'],...unique(state.texts.map(t=>t.pau?.session)).map(x=>[x,x])],filters.session,v=>setFilter('session',v))),field('Colección',select([['','Todas'],...state.collections.map(c=>[c.id,c.title])],filters.collection,v=>setFilter('collection',v)))];
  bankList=div('list');bankDetail=div('stack');
- app.append(div('section-heading',h(1,'Banco de textos'),row(btn('Nuevo texto',()=>{selected='new';renderBankDetail();},'primary'),btn('Biblioteca',()=>nav('library')),btn('Crear colección',newCollection),btn('Buscador gramatical',()=>showGrammarSearch()),btn('Archivo PAU',()=>showPauArchive()),btn('Importar PAU',()=>pickFile(bundle=>{let r;mutate(s=>{r=M.importPauArchive(s,bundle);});say(r.documents+' documentos y '+r.passages+' pasajes incorporados; '+r.existing+' documentos ya presentes.');})),btn('Importar lecturas docentes',()=>pickFile(bundle=>{let r;mutate(s=>{r=M.importTeacherReadings(s,bundle);});say(r.added+' lecturas añadidas; '+r.existing+' ya presentes. Candidatos: '+r.candidates+'; contexto: '+r.context+'; mixtos: '+r.mixed+'.');})))),div('split',panel(div('filters',fields),bankList),bankDetail));
+ app.append(div('section-heading',h(1,'Banco de textos'),row(btn('Nuevo texto',()=>{if(selectBank('new'))renderBankDetail();},'primary'),btn('Biblioteca',()=>nav('library')),btn('Crear colección',newCollection),btn('Buscador gramatical',()=>showGrammarSearch()),btn('Archivo PAU',()=>showPauArchive()),btn('Importar PAU',()=>pickFile(bundle=>{let r;mutate(s=>{r=M.importPauArchive(s,bundle);});say(r.documents+' documentos y '+r.passages+' pasajes incorporados; '+r.existing+' documentos ya presentes.');})),btn('Importar lecturas docentes',()=>pickFile(bundle=>{let r;mutate(s=>{r=M.importTeacherReadings(s,bundle);});say(r.added+' lecturas añadidas; '+r.existing+' ya presentes. Candidatos: '+r.candidates+'; contexto: '+r.context+'; mixtos: '+r.mixed+'.');})))),div('split',panel(div('filters',fields),bankList),bankDetail));
  renderBankList();renderBankDetail();
 }
 function renderBankList(){
  let found=M.queryTexts(state.texts,filters).filter(t=>(!filters.region||t.pau?.region===filters.region)&&(!filters.year||String(t.pau?.year)===filters.year)&&(!filters.session||t.pau?.session===filters.session)&&(!filters.collection||state.collections.find(c=>c.id===filters.collection)?.members.includes(t.id)));
  bankWitnesses=M.witnessGroups(state.texts);bankList.replaceChildren(p(found.length+' de '+state.texts.length+' fichas','muted'));
- for(const t of found){const related=bankWitnesses.related(t);const n=div('item'+(selected===t.id?' selected':''),btn(t.title,()=>{selected=t.id;renderBankList();renderBankDetail();}),div('meta',chip(tagLabel[t.origin]),t.author,t.reference,chip(t.difficulty==='?'?'Sin revisar':t.difficulty),t.teacherReading?chip(teacherScopeLabel(t.teacherReading.scope)):null,related.literal.length?chip('Coincidencia literal'):null,related.variants.length?chip('Variante posible'):null,academicUseCount(t)?chip('Utilizado'):null),p(t.text,'greek'));bankList.append(n);}
+ for(const t of found){const related=bankWitnesses.related(t);const n=div('item'+(selected===t.id?' selected':''),btn(t.title,()=>{if(selectBank(t.id)){renderBankList();renderBankDetail();}}),div('meta',chip(tagLabel[t.origin]),t.author,t.reference,chip(t.difficulty==='?'?'Sin revisar':t.difficulty),t.teacherReading?chip(teacherScopeLabel(t.teacherReading.scope)):null,related.literal.length?chip('Coincidencia literal'):null,related.variants.length?chip('Variante posible'):null,academicUseCount(t)?chip('Utilizado'):null),p(t.text,'greek'));bankList.append(n);}
  if(!found.length)bankList.append(p('No hay coincidencias. Puedes importar desde la biblioteca o añadir un texto.','muted'));
 }
 function newCollection(){const title=prompt('Nombre de la colección');if(title===null)return;const normalized=normalizeCollectionTitle(title);if(state.collections.some(c=>M.searchKey(c.title)===M.searchKey(normalized)))throw Error('Ya existe una colección con ese nombre.');mutate(s=>s.collections.push({id:M.id(),title:normalized,members:[],recordedAt:new Date().toISOString()}));}
@@ -84,10 +94,14 @@ function renderBankDetail(){
  bankDetail.replaceChildren();
  const t=state.texts.find(x=>x.id===selected);
  if(!t&&selected!=='new'){bankDetail.append(panel(h(2,'Ficha'),p('Selecciona un pasaje para leerlo, etiquetarlo o copiarlo al examen.','muted')));return;}
- const d=t?M.clone(t):{title:'',text:'',author:'',work:'',reference:'',origin:'own',difficulty:'?',tags:[]};
+ if(!bankDraft||bankDraft.key!==selected||!bankDraftDirty()){
+  const value=t?M.clone(t):{title:'',text:'',author:'',work:'',reference:'',origin:'own',difficulty:'?',tags:[]};
+  bankDraft={key:selected,value,initial:JSON.stringify(value),original:t?JSON.stringify(t):null};
+ }
+ const draft=bankDraft,d=draft.value;
  const fixed=t&&t.origin!=='own';
  const set=(k,v)=>d[k]=v;
- const pau=div('stack');function pauFields(){pau.replaceChildren();if(d.origin==='pau'){d.pau??={region:'',year:2026,session:'',source:''};for(const [k,label] of [['region','Comunidad'],['year','Año'],['session','Convocatoria'],['source','Referencia del documento original']])pau.append(field(label,input(d.pau[k],v=>d.pau[k]=k==='year'?Number(v):v,{disabled:!!fixed,type:k==='year'?'number':'text'})));}}
+ const pau=div('stack');function pauFields(){pau.replaceChildren();if(d.origin==='pau'){d.pau??={region:'',year:2026,session:'',source:''};for(const [k,label] of [['region','Comunidad'],['year','Año'],['session','Convocatoria'],['source','Referencia del documento original']])pau.append(field(label,bankInput(d.pau[k],v=>d.pau[k]=k==='year'?Number(v):v,{disabled:!!fixed,type:k==='year'?'number':'text'})));}}
  pauFields();
  const tags=div('stack');let concept=M.TAGS[0],evidence='';
  function drawTags(){
@@ -106,9 +120,16 @@ function renderBankDetail(){
   }));
  }
  drawTags();
- const edit=panel(h(2,t?'Editar ficha':'Nuevo texto'),field('Título',input(d.title,v=>set('title',v))),row(field('Autor',input(d.author,v=>set('author',v),{disabled:!!fixed})),field('Obra',input(d.work,v=>set('work',v),{disabled:!!fixed})),field('Referencia',input(d.reference,v=>set('reference',v),{disabled:!!fixed}))),row(field('Procedencia',select(t?[[t.origin,tagLabel[t.origin]]]:[['own','Propio'],['pau','PAU documentado']],d.origin,v=>{d.origin=v;pauFields();})),field('Dificultad',select([['?','Sin revisar'],['B','Básica'],['M','Media'],['A','Alta']],d.difficulty,v=>set('difficulty',v)))),pau,field('Texto griego',textarea(d.text,v=>set('text',v),{class:'greek',lang:'grc',rows:8,disabled:!!fixed})),fixed?p('Original inmutable. Puedes crear una adaptación propia.','notice'):null,tags,btn('Guardar ficha',()=>{mutate(s=>{if(t)M.updateText(s,d);else{const fresh=M.makeText(d);M.addText(s,fresh);selected=fresh.id;}});},'primary'));
+ const edit=panel(h(2,t?'Editar ficha':'Nuevo texto'),field('Título',bankInput(d.title,v=>set('title',v))),row(field('Autor',bankInput(d.author,v=>set('author',v),{disabled:!!fixed})),field('Obra',bankInput(d.work,v=>set('work',v),{disabled:!!fixed})),field('Referencia',bankInput(d.reference,v=>set('reference',v),{disabled:!!fixed}))),row(field('Procedencia',select(t?[[t.origin,tagLabel[t.origin]]]:[['own','Propio'],['pau','PAU documentado']],d.origin,v=>{d.origin=v;pauFields();})),field('Dificultad',select([['?','Sin revisar'],['B','Básica'],['M','Media'],['A','Alta']],d.difficulty,v=>set('difficulty',v)))),pau,field('Texto griego',bankArea(d.text,v=>set('text',v),{class:'greek',lang:'grc',rows:8,disabled:!!fixed})),fixed?p('Original inmutable. Puedes crear una adaptación propia.','notice'):null,tags,btn('Guardar ficha',()=>{
+  let id=draft.key;
+  mutate(s=>{
+   if(t){const current=s.texts.find(x=>x.id===t.id);if(JSON.stringify(current)!==draft.original)throw Error('La ficha de origen ha cambiado. Conserva el borrador y vuelve a abrir la ficha.');M.updateText(s,d);}
+   else{const fresh=M.makeText(d);M.addText(s,fresh);id=fresh.id;}
+  },false);
+  bankDraft=null;selected=id;render();
+ },'primary'));
  bankDetail.append(edit);
- if(t){const related=bankWitnesses?.related(t)||{literal:[],variants:[]};if(related.literal.length||related.variants.length)bankDetail.append(panel(h(3,'Otros testimonios'),p('Se conservan las referencias originales; las variantes son candidatas, no fusiones.','muted'),...[[related.literal,'Coincidencia literal'],[related.variants,'Variante posible']].flatMap(([items,label])=>items.map(x=>row(chip(label),btn(x.title,()=>{selected=x.id;renderBankList();renderBankDetail();}),x.reference,x.pau?x.pau.year+' · '+x.pau.session:'')))));const uses=academicUseCount(t);bankDetail.prepend(panel(h(2,t.title),div('meta',chip(tagLabel[t.origin]),t.author,t.work,t.reference),p(t.text,'greek'),t.teacherReading?div('stack',p(teacherScopeLabel(t.teacherReading.scope),'notice'),p(t.teacherReading.document.filename+' · '+t.teacherReading.canonicalRef+' · '+t.teacherReading.canonicalUrn,'muted'),p('Testimonio docente privado; no es una delimitación oficial ni una ratificación filológica.','muted')):null,t.source?div('stack',p(t.source.edition,'muted'),el('a',{href:t.source.url,target:'_blank',rel:'noopener'},'Edición TEI · '+t.source.urn),p(sourceAttribution(t.source)+' · '+t.source.license,'muted')):null,uses?row(chip('Usos anteriores: '+uses),btn('Ver usos anteriores',()=>showAcademicUses(t))):null,row(M.isTranslationEligible(t)?btn('Usar como A',()=>toExam(t,'a'),'primary'):null,M.isTranslationEligible(t)?btn('Usar como B',()=>toExam(t,'b')):null,M.isLiterary(t)?btn('Usar como comentario',()=>toCommentary(t),'primary'):null,M.isTranslationEligible(t)?btn('Añadir a cuaderno',()=>addToNotebook(t)):null,t.pau?.documentId?btn('Ver examen original',()=>showPauArchive(t.pau.documentId)):null,btn('Crear adaptación',()=>{const x=M.clone(t);delete x.id;delete x.source;delete x.pau;x.origin='own';x.title=t.title+' · adaptación';selected='new';renderBankDetail();const fields=bankDetail.querySelectorAll('input,textarea');const editors=Array.from(fields);const title=editors[0],author=editors[1],work=editors[2],reference=editors[3],text=bankDetail.querySelector('textarea');for(const [n,v] of [[title,x.title],[author,x.author],[work,x.work],[reference,x.reference],[text,x.text]])if(n){n.value=v;n.dispatchEvent(new Event('change'));}})),state.collections.length?div('stack',h(3,'Colecciones'),state.collections.map(c=>el('label',{class:'row'},el('input',{type:'checkbox',style:'width:auto',checked:c.members.includes(t.id),onchange:e=>safe(()=>mutate(s=>{const dest=s.collections.find(x=>x.id===c.id),r=changeCollectionMembership({title:dest.title,members:dest.members,recordedAt:dest.recordedAt},t,[],e.target.checked,new Date().toISOString());Object.assign(dest,r);} ))}),c.title))):null));
+ if(t){const related=bankWitnesses?.related(t)||{literal:[],variants:[]};if(related.literal.length||related.variants.length)bankDetail.append(panel(h(3,'Otros testimonios'),p('Se conservan las referencias originales; las variantes son candidatas, no fusiones.','muted'),...[[related.literal,'Coincidencia literal'],[related.variants,'Variante posible']].flatMap(([items,label])=>items.map(x=>row(chip(label),btn(x.title,()=>{if(selectBank(x.id)){renderBankList();renderBankDetail();}}),x.reference,x.pau?x.pau.year+' · '+x.pau.session:'')))));const uses=academicUseCount(t);bankDetail.prepend(panel(h(2,t.title),div('meta',chip(tagLabel[t.origin]),t.author,t.work,t.reference),p(t.text,'greek'),t.teacherReading?div('stack',p(teacherScopeLabel(t.teacherReading.scope),'notice'),p(t.teacherReading.document.filename+' · '+t.teacherReading.canonicalRef+' · '+t.teacherReading.canonicalUrn,'muted'),p('Testimonio docente privado; no es una delimitación oficial ni una ratificación filológica.','muted')):null,t.source?div('stack',p(t.source.edition,'muted'),el('a',{href:t.source.url,target:'_blank',rel:'noopener'},'Edición TEI · '+t.source.urn),p(sourceAttribution(t.source)+' · '+t.source.license,'muted')):null,uses?row(chip('Usos anteriores: '+uses),btn('Ver usos anteriores',()=>showAcademicUses(t))):null,row(M.isTranslationEligible(t)?btn('Usar como A',()=>toExam(t,'a'),'primary'):null,M.isTranslationEligible(t)?btn('Usar como B',()=>toExam(t,'b')):null,M.isLiterary(t)?btn('Usar como comentario',()=>toCommentary(t),'primary'):null,M.isTranslationEligible(t)?btn('Añadir a cuaderno',()=>addToNotebook(t)):null,t.pau?.documentId?btn('Ver examen original',()=>showPauArchive(t.pau.documentId)):null,btn('Crear adaptación',()=>{const x=M.clone(t);delete x.id;delete x.source;delete x.pau;x.origin='own';x.title=t.title+' · adaptación';if(!selectBank('new'))return;renderBankDetail();const fields=bankDetail.querySelectorAll('input,textarea');const editors=Array.from(fields);const title=editors[0],author=editors[1],work=editors[2],reference=editors[3],text=bankDetail.querySelector('textarea');for(const [n,v] of [[title,x.title],[author,x.author],[work,x.work],[reference,x.reference],[text,x.text]])if(n){n.value=v;n.dispatchEvent(new Event('change'));}})),state.collections.length?div('stack',h(3,'Colecciones'),state.collections.map(c=>el('label',{class:'row'},el('input',{type:'checkbox',style:'width:auto',checked:c.members.includes(t.id),onchange:e=>safe(()=>mutate(s=>{const dest=s.collections.find(x=>x.id===c.id),r=changeCollectionMembership({title:dest.title,members:dest.members,recordedAt:dest.recordedAt},t,[],e.target.checked,new Date().toISOString());Object.assign(dest,r);} ))}),c.title))):null));
  }
 }
 async function toExam(t,slot){
@@ -282,7 +303,7 @@ async function showGrammarSearch(options={}){
    close();await toExam(t,slot);
   };
   detail.replaceChildren(panel(h(2,r.title),div('meta',r.author,r.work,r.reference,chip(r.kind==='corpus'?'Corpus anotado':tagLabel[r.origin])),grammarMarkedText(r.text,r.evidence),
-   row(r.kind==='bank'?btn('Abrir ficha',()=>{selected=r.id;close();nav('bank');}):btn('Guardar en banco',async()=>{const t=await saveGrammarCorpus(r);say('Ficha guardada sin confirmar propuestas.');selected=t.id;close();nav('bank');}),
+   row(r.kind==='bank'?btn('Abrir ficha',()=>{if(selectBank(r.id)){close();nav('bank');}}):btn('Guardar en banco',async()=>{const t=await saveGrammarCorpus(r);say('Ficha guardada sin confirmar propuestas.');if(selectBank(t.id)){close();nav('bank');}}),
     eligible?btn('Usar como A',()=>open('a'),'primary'):null,eligible?btn('Usar como B',()=>open('b')):null,eligible?btn('Añadir a cuaderno',async()=>{const t=await grammarResultPassage(r);close();await addToNotebook(t);}):null)),
    panel(h(3,'Evidencias ('+r.evidence.length+')'),p('Las marcas muestran posiciones literales. Una propuesta no es una ratificación.','muted'),...r.evidence.map(e=>div('item',row(chip(e.concept),chip(stateLabel(e.status)),e.sourceId?chip(e.sourceId):null),p(e.ranges.length?e.ranges.map(x=>x.text).join(' … '):e.evidence||'Sin posición inequívoca','greek grammar-result-text'),e.ranges.length?div('meta',e.ranges.map(x=>(x.start+1)+'–'+x.end).join(' · ')):p('Sin ancla inequívoca','muted'),e.rule?p(e.rule+' · '+(e.sourceAnalysis||'')+' · '+(e.ruleRevision||''),'muted'):null,e.sourceSemantic?p('Etiqueta SG original: '+e.sourceSemantic,'muted'):null,e.sourceUrl?el('a',{href:e.sourceUrl,target:'_blank',rel:'noopener'},'Fuente de la propuesta'):null,
     r.kind==='corpus'&&e.status==='external'?btn('Confirmar esta etiqueta',async()=>{if(!confirm('¿Ratificar únicamente esta evidencia y guardarla en la ficha del banco? La anotación de origen se conserva.'))return;const t=await saveGrammarCorpus(r,e);say('Etiqueta ratificada en '+t.title+'.');}):null))));
@@ -361,7 +382,7 @@ function drawLibrary(){
  const selectedParts=workData.parts.slice(range[0],range[1]+1);
  const crosses=canonical&&selectedParts.some((p,i)=>i>0&&p.canonicalOrdinal!==selectedParts[i-1].canonicalOrdinal+1);
  const annotations=canonical?selectedParts.map(p=>canonical.units[p.canonicalOrdinal]).filter(u=>u.editorial.length):[];
- libPreview.append(panel(h(2,'Pasaje seleccionado'),p(selectedParts.length+' secciones · '+selectedParts[0].label+' – '+selectedParts.at(-1).label,'muted'),p(selectedParts.map(x=>x.text).join('\n'),'greek'),crosses?p('La selección salta referencias editoriales. Elige un tramo consecutivo.','notice'):null,btn('Guardar en el banco',()=>{const t=libraryPassage(workData.source,selectedParts,workData.license);mutate(s=>{M.addText(s,t);selected=t.id;},false);nav('bank');},'primary',{disabled:!!crosses}),el('a',{href:workData.source.local||workData.source.url,target:'_blank',rel:'noopener'},'Original TEI'),workData.source.local?el('a',{href:workData.source.url,target:'_blank',rel:'noopener'},'Fuente de la edición'):null,p(providerLabel(workData.source)+' · '+workData.source.edition+' · '+workData.license,'muted')));
+ libPreview.append(panel(h(2,'Pasaje seleccionado'),p(selectedParts.length+' secciones · '+selectedParts[0].label+' – '+selectedParts.at(-1).label,'muted'),p(selectedParts.map(x=>x.text).join('\n'),'greek'),crosses?p('La selección salta referencias editoriales. Elige un tramo consecutivo.','notice'):null,btn('Guardar en el banco',()=>{const t=libraryPassage(workData.source,selectedParts,workData.license);mutate(s=>{M.addText(s,t);},false);if(selectBank(t.id))nav('bank');},'primary',{disabled:!!crosses}),el('a',{href:workData.source.local||workData.source.url,target:'_blank',rel:'noopener'},'Original TEI'),workData.source.local?el('a',{href:workData.source.url,target:'_blank',rel:'noopener'},'Fuente de la edición'):null,p(providerLabel(workData.source)+' · '+workData.source.edition+' · '+workData.license,'muted')));
  if(annotations.length)libPreview.append(el('details',{},el('summary',{},'Aparato editorial de la selección'),...annotations.map(showEditorial)));
  if(canonical&&selectedParts.length===1){const target=div('stack'),part=selectedParts[0],source=workData.source;libPreview.append(btn('Consultar anotaciones guardadas',()=>showExternalComparison(source,part,target)),target);}
 }
@@ -626,10 +647,11 @@ function notebookUsesPanel(){
  safe(async()=>{const uses=await withNotebooks(s=>s.uses());list.replaceChildren(...(uses.length?uses.map(u=>div('item',row(el('strong',{},u.content.title),chip(u.createdAt.slice(0,10))),p(u.content.entries.length+' tarjetas','muted'),btn('Ver cuaderno exacto',()=>{const d=el('dialog',{class:'panel',style:'width:min(800px,95vw);max-height:90vh;overflow:auto'},btn('Cerrar',()=>d.close()),notebookSheet(u.content));d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();}))):[p('No hay usos de cuadernos registrados.','muted')]));});
  return panel(h(2,'Usos de cuadernos'),list);
 }
-window.addEventListener('beforeunload',e=>{if(notebookDirty||workspace.status().hasRejected||academicOperation){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(bankDraftDirty()||notebookDirty||workspace.status().hasRejected||academicOperation){e.preventDefault();e.returnValue='';}});
 
 let academicOperation=false;
 function requireSavedAcademic(){
+ if(bankDraftDirty())throw Error('Guarda la ficha del banco antes de preparar o restaurar una copia académica.');
  if(notebookDirty||notebookSaving)throw Error('Guarda el cuaderno abierto antes de preparar o restaurar una copia académica.');
  if(workspace.status().hasRejected)throw Error('Descarga o resuelve el intento de guardado pendiente antes de continuar.');
 }
@@ -638,9 +660,9 @@ async function captureAcademic(){
  const raw=localStorage.getItem(M.KEY);
  if(raw===null)throw Error('No hay banco guardado.');
  const saved=M.validateState(JSON.parse(raw)),notebooks=await withNotebooks(db=>db.exportAll());
- if(localStorage.getItem(M.KEY)!==raw||notebookDirty||notebookSaving)throw Error('Los datos han cambiado mientras se preparaba la copia. Repite la operación.');
+ if(localStorage.getItem(M.KEY)!==raw||bankDraftDirty()||notebookDirty||notebookSaving)throw Error('Los datos han cambiado mientras se preparaba la copia. Repite la operación.');
  const archive=await makeAcademicArchive(saved,notebooks);
- if(localStorage.getItem(M.KEY)!==raw||notebookDirty||notebookSaving)throw Error('El banco o el borrador ha cambiado mientras se preparaba la copia.');
+ if(localStorage.getItem(M.KEY)!==raw||bankDraftDirty()||notebookDirty||notebookSaving)throw Error('El banco o el borrador ha cambiado mientras se preparaba la copia.');
  return {raw,saved,notebooks,...archive};
 }
 function academicCounts(saved,notebooks){
@@ -688,7 +710,7 @@ function showAcademicRestore(incoming,current){
    if(localStorage.getItem(M.KEY)!==current.raw)throw Error('El banco ha cambiado durante la restauración.');
    store(M.clone(incoming.workspace));workspaceApplied=true;
    notebookDraft=null;notebookRevision=null;notebookEntryId='';notebookDirty=false;notebookEpoch++;
-   selected='';
+   bankDraft=null;selected='';
    try{await refreshNotebookUsed();}catch(e){console.warn('Índice de usos pendiente de recarga',e);}
    d.close();render();say('Copia académica restaurada · '+report.notebooks+' diarios comprobados.');
   }catch(e){const message=(workspaceApplied?'La copia se ha restaurado, pero ha fallado la actualización de la interfaz. Recarga Kibotos. ':merged?'Los diarios ya se han fusionado sin borrar revisiones; el banco no se ha sustituido. Puedes repetir la restauración. ':'No se ha aplicado el lote de cuadernos ni se ha sustituido el banco. ')+(e.message||String(e));if(workspaceApplied)say(message,true);else{progress.textContent=message;progress.className='status-error';}}
@@ -748,7 +770,7 @@ function renderHistory(){
  };
  const choose=(label,key,options)=>field(label,select(options,historyPrefs[key],v=>{historyPrefs[key]=v;draw();}));
  const dates=(label,key)=>field(label,input(historyPrefs[key],v=>{historyPrefs[key]=v;draw();},{type:'date'}));
- app.append(div('section-heading',h(1,'Historial académico'),row(btn('Exportar copia JSON',()=>download('Kibotos-copia-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(state,null,2))),btn('Importar copia JSON',()=>pickFile(raw=>{M.validateState(raw);if(!confirm('La importación sustituirá el espacio local. Se descargará una copia del actual antes de continuar.'))return;download('Kibotos-anterior.json',JSON.stringify(state,null,2));store(M.clone(raw));selected='';render();})))),
+ app.append(div('section-heading',h(1,'Historial académico'),row(btn('Exportar copia JSON',()=>download('Kibotos-copia-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(state,null,2))),btn('Importar copia JSON',()=>pickFile(raw=>{requireSavedAcademic();workspace.assertWritable();M.validateState(raw);if(!confirm('La importación sustituirá el espacio local. Se descargará una copia del actual antes de continuar.'))return;download('Kibotos-anterior.json',JSON.stringify(state,null,2));store(M.clone(raw));bankDraft=null;selected='';render();})))),
  panel(field('Buscar en historial',el('input',{type:'search',value:historyPrefs.query,placeholder:'Título, autor, texto A o B',oninput:e=>{historyPrefs.query=e.target.value;draw();}})),row(choose('Asignatura','course',[['','Todas'],['greek1','Griego I'],['greek2','Griego II']]),choose('Tipo','type',[['','Todos'],...Object.entries(typeLabel)]),dates('Desde','dateFrom'),dates('Hasta','dateTo')),el('label',{class:'row'},el('input',{type:'checkbox',style:'width:auto',checked:historyPrefs.showUsedVersions,onchange:e=>{historyPrefs.showUsedVersions=e.target.checked;draw();}}),'Mostrar versiones ya registradas'),counts),
  div('split',panel(h(2,'Usos académicos'),p('Exámenes o repasos registrados expresamente.','muted'),uses),panel(h(2,'Versiones de borradores'),p('Recuperar crea un borrador independiente. Las versiones ya registradas se ocultan, no se borran.','muted'),versions)));
  draw();app.append(notebookUsesPanel(),academicBackupPanel(),analysisBackupPanel());
@@ -766,9 +788,36 @@ $('theme').onclick=()=>{const a=['light','dark','oled'];let next=a[(a.indexOf(do
 $('zoom').onclick=()=>{const a=['1','1.1','1.2','0.9'];const next=a[(a.indexOf(preference('zoom','1'))+1)%a.length];document.documentElement.style.setProperty('--zoom',next);setPref('zoom',next);};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('install').hidden=false;});
 $('install').onclick=()=>safe(async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;}else say('En iPad o iPhone: menú Compartir → Añadir a pantalla de inicio.');});
-$('update').onclick=()=>safe(async()=>{if(notebookDirty||notebookSaving||workspace.status().hasRejected||academicOperation)throw Error('Guarda el cuaderno, resuelve los intentos pendientes y termina las copias antes de actualizar.');const registration=await navigator.serviceWorker?.getRegistration();if(registration)await registration.update();if(registration?.waiting)registration.waiting.postMessage('SKIP_WAITING');else say('No hay una actualización en espera.');});
+function pendingReload(){
+ return bankDraftDirty()||notebookDirty||notebookSaving||workspace.status().hasRejected||academicOperation||!!document.querySelector('dialog[open]')||!!document.activeElement?.matches('input:not([type=button]),textarea,select');
+}
+async function requestWorkerActivation(worker){
+ const channel=new MessageChannel();
+ try{return await new Promise(resolve=>{
+  const timeout=setTimeout(()=>resolve({ok:false,reason:'La versión en espera no ha confirmado la activación. Cierra las demás pestañas y vuelve a abrir Kibotos.'}),5000);
+  channel.port1.onmessage=e=>{clearTimeout(timeout);resolve(e.data);};
+  worker.postMessage({type:'ACTIVATE_IF_SOLE_CLIENT'},[channel.port2]);
+ });}finally{channel.port1.close();}
+}
+$('update').onclick=()=>safe(async()=>{
+ if(pendingReload())throw Error('Guarda la ficha y el cuaderno, resuelve los intentos pendientes y termina las copias antes de actualizar.');
+ const registration=await navigator.serviceWorker?.getRegistration();
+ if(!registration){say('No hay una instalación PWA disponible.');return;}
+ await registration.update();
+ if(registration.waiting){
+  const result=await requestWorkerActivation(registration.waiting);
+  if(!result?.ok)say(result?.reason||'La actualización permanece en espera.',true);
+  else say('Actualización verificada; recargando…');
+ }else if(registration.installing)say('La actualización se está preparando. Pulsa Actualizar cuando esté instalada.');
+ else say('No hay una actualización en espera.');
+});
 let hasController=Boolean(navigator.serviceWorker?.controller);
-navigator.serviceWorker?.addEventListener('controllerchange',()=>{if(hasController){if(notebookDirty||notebookSaving||workspace.status().hasRejected||academicOperation){say('Actualización instalada. Guarda el cuaderno y recupera los intentos pendientes antes de recargar.',true);return;}location.reload();}else hasController=true;});
+navigator.serviceWorker?.addEventListener('controllerchange',()=>{
+ if(hasController){
+  if(pendingReload()){say('Actualización instalada. Guarda los cambios pendientes antes de recargar.',true);return;}
+  location.reload();
+ }else hasController=true;
+});
 async function start(){
  try{const [a,b]=await Promise.all([fetch('data/lexicon.json'),fetch('data/catalog.json')]);if(!a.ok||!b.ok)throw Error('No se pudieron cargar los datos de fábrica.');lex=await a.json();catalog=await b.json();await workspace.acquire();const raw=workspace.read();if(raw!==null){state=raw;}else{state=M.emptyState();let failed=false;for(const w of catalog.filter(x=>x.local&&x.seed!==false)){try{const data=await loadWork(w);for(const part of data.parts.slice(0,2))M.addText(state,libraryPassage(w,[part],data.license));}catch(e){failed=true;console.warn(e);}}if(workspace.status().editable)store(state);if(failed)say('Alguna edición inicial requiere revisión; puedes abrirla en Biblioteca.',true);}
  try{await refreshNotebookUsed();}catch(e){console.warn('Historial de cuadernos no disponible',e);}
