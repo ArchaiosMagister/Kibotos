@@ -153,3 +153,5 @@ Las propuestas académicas de K01 son deliberadamente manuales y no deben confun
 ## K04.3a · Cuadernos: primera fase editorial
 
 - Implementados Cuadernos con copia editorial independiente del banco, tarjetas ordenables y descartes recuperables, incorporación múltiple, preguntas y vocabulario manual, subrayado, sintaxis, vista previa y exportación Word/impresión PDF reutilizando formato existente. Programación editable fondo/progresivo/excluido sin generador todavía; no anticipar contenidos. Diario IndexedDB, comparación de cabecera entre pestañas, recuperación no destructiva, copia individual JSON y uso explícito por revisión exacta en Historial. Pruebas unitarias/navegador añadidas. Limitaciones y fases pendientes en [CUADERNOS.md](CUADERNOS.md). No publicar ni activar Lexicon.
+
+- Ajustes de seguridad del editor: el guardado captura un borrador y su cabecera al iniciar; los cambios posteriores permanecen sin guardar, no se sustituyen por la respuesta anterior. Se bloquean cambios de cuaderno durante guardado y se aíslan operaciones estructurales. Las copias ZIP han pasado CI 49384733674; Cuadernos en validación.

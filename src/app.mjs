@@ -341,17 +341,24 @@ function refreshPreview(){if(!preview||page!=='exam')return;preview.replaceChild
 function printExam(){M.assertExportReady(state.exam);$('print').replaceChildren(sheet(state.exam));window.print();}
 function renderLexicon(){const list=div('list');function redraw(){const data=lexMode==='general'?lex.general:lexMode==='required'?M.requiredAt(lex.required,lexUnit):lex.etymology.flatMap((rows,i)=>rows.map(([entry,meaning])=>({entry,meaning,unit:'UD'+(i+1)})));const found=lexQuery?M.lookupLexicon(data,lexQuery):data;list.replaceChildren(p(found.length+' registros · primeros 160','muted'));for(const x of found.slice(0,160))list.append(div('item',el('strong',{lang:'grc',class:'greek'},x.entry),p(x.meaning||'Sin glosa'),div('meta',x.unit||'')));}app.append(h(1,'Léxico de GeneradorExamenes'),panel(row(field('Repertorio',select([['general','Vocabulario general'],['required','Lista exigible ratificada'],['etym','Etimología por unidad']],lexMode,v=>{lexMode=v;render();})),lexMode==='required'?field('Hasta la unidad',select(Array.from({length:15},(_,i)=>['UD'+(i+1),'UD'+(i+1)]),lexUnit,v=>{lexUnit=v;redraw();})):null,field('Buscar',el('input',{type:'search',value:lexQuery,oninput:e=>{lexQuery=e.target.value;redraw();}}))),p('Listas de origen: 11/12/2026. Las unidades históricas deben cotejarse con la programación vigente. No se confunde el banco general con el exigible.','notice'),list));redraw();}
 // Cuadernos uses immutable bank copies and one independent revision journal.
-let notebookDraft=null,notebookRevision=null,notebookEntryId='',notebookDirty=false,notebookEpoch=0,notebookPreview=null,notebookList=null;
+let notebookDraft=null,notebookRevision=null,notebookEntryId='',notebookDirty=false,notebookSaving=false,notebookEpoch=0,notebookPreview=null,notebookList=null;
 async function withNotebooks(fn){const s=await openNotebooks();try{return await fn(s);}finally{s.close();}}
 function notebookSet(r){notebookRevision=r.id;notebookDraft=M.clone(r.content);notebookEntryId=notebookDraft.entries[0]?.id||'';notebookDirty=false;}
 async function notebookSave(){
- if(!notebookDraft)throw Error('Abre un cuaderno.');
- const r=await withNotebooks(s=>s.save(notebookDraft,notebookRevision));
- notebookRevision=r.id;notebookDraft=M.clone(r.content);notebookDirty=false;say('Revisión del cuaderno guardada.');return r;
+ if(!notebookDraft||notebookSaving)throw Error('Abre un cuaderno o termina el guardado actual.');
+ const snapshot=M.clone(notebookDraft),expected=notebookRevision;notebookSaving=true;
+ try{
+  const r=await withNotebooks(s=>s.save(snapshot,expected));
+  if(notebookDraft?.id===snapshot.id&&notebookRevision===expected){
+   notebookRevision=r.id;notebookDirty=JSON.stringify(notebookDraft)!==JSON.stringify(snapshot);
+   notebookRefresh();
+  }
+  say(notebookDirty?'Revisión guardada; quedan cambios posteriores sin guardar.':'Revisión del cuaderno guardada.');return r;
+ }finally{notebookSaving=false;}
 }
-function notebookCanSwitch(){return !notebookDirty||confirm('Hay cambios sin guardar en el cuaderno. ¿Descartarlos y cambiar de cuaderno?');}
+function notebookCanSwitch(){if(notebookSaving){say('Termina el guardado actual.',true);return false;}return !notebookDirty||confirm('Hay cambios sin guardar en el cuaderno. ¿Descartarlos y cambiar de cuaderno?');}
 async function notebookOpen(key){
- if(!notebookCanSwitch())return;
+ if(!notebookCanSwitch()){if(page==='notebooks')render();return;}
  const r=await withNotebooks(s=>s.get(key));if(!r)throw Error('Cuaderno no encontrado.');notebookSet(r);nav('notebooks');
 }
 async function notebookCreate(){
@@ -370,7 +377,7 @@ async function addToNotebook(t){
  }
  const previous=notebookDraft.entries.some(e=>M.exactKey(e.passage.text)===M.exactKey(t.text));
  if(previous&&!confirm('Este texto ya aparece en el cuaderno. ¿Añadir otra copia editorial?'))return;
- const e=N.addNotebookEntry(notebookDraft,t);notebookEntryId=e.id;notebookDirty=true;
+ if(notebookSaving)throw Error('Termina el guardado actual.');const e=N.addNotebookEntry(notebookDraft,t);notebookEntryId=e.id;notebookDirty=true;
  nav('notebooks');say('Texto añadido al borrador del cuaderno. Guarda los cambios.');
 }
 function notebookSheet(n){
@@ -385,7 +392,7 @@ function notebookSheet(n){
 }
 function notebookRefresh(){if(notebookPreview&&notebookDraft)notebookPreview.replaceChildren(notebookSheet(notebookDraft));const badge=$('notebook-save-state');if(badge)badge.textContent=notebookDirty?'Sin guardar':'Guardado';}
 function notebookChange(fn,redraw=false){
- fn(notebookDraft);notebookDirty=true;
+ if(redraw){const copy=M.clone(notebookDraft);fn(copy);notebookDraft=copy;}else fn(notebookDraft);notebookDirty=true;
  if(redraw)render();else notebookRefresh();
 }
 const liveInput=(value,fn,attrs={})=>el('input',{...attrs,value,oninput:e=>fn(e.target.value)});
@@ -393,7 +400,7 @@ const liveArea=(value,fn,attrs={})=>el('textarea',{...attrs,oninput:e=>fn(e.targ
 async function notebookHistory(){
  if(!notebookDraft)return;const id=notebookDraft.id,revisions=await withNotebooks(s=>s.history(id));
  const d=el('dialog',{class:'panel',style:'width:min(800px,95vw);max-height:90vh;overflow:auto'});
- d.append(row(h(2,'Diario del cuaderno'),btn('Cerrar',()=>d.close())),p('Recuperar crea una revisión nueva; no elimina las posteriores.','muted'),...revisions.slice().reverse().map(r=>div('item',row(el('strong',{},r.content.title),chip(r.id===notebookRevision?'Actual':r.createdAt.replace('T',' ').slice(0,16))),p(r.content.entries.length+' tarjetas · '+r.content.discarded.length+' descartes','muted'),row(btn('Ver revisión',()=>{const v=el('dialog',{class:'panel',style:'width:min(780px,95vw);max-height:90vh;overflow:auto'},btn('Cerrar',()=>v.close()),notebookSheet(r.content));v.addEventListener('close',()=>v.remove(),{once:true});document.body.append(v);v.showModal();}),r.id!==notebookRevision?btn('Recuperar',async()=>{if(notebookDirty){say('Guarda el borrador antes de recuperar una revisión.',true);return;}if(!confirm('¿Recuperar esta revisión sin borrar las posteriores?'))return;notebookSet(await withNotebooks(s=>s.restore(id,r.id,notebookRevision)));d.close();render();},'primary'):null)))));
+ d.append(row(h(2,'Diario del cuaderno'),btn('Cerrar',()=>d.close())),p('Recuperar crea una revisión nueva; no elimina las posteriores.','muted'),...revisions.slice().reverse().map(r=>div('item',row(el('strong',{},r.content.title),chip(r.id===notebookRevision?'Actual':r.createdAt.replace('T',' ').slice(0,16))),p(r.content.entries.length+' tarjetas · '+r.content.discarded.length+' descartes','muted'),row(btn('Ver revisión',()=>{const v=el('dialog',{class:'panel',style:'width:min(780px,95vw);max-height:90vh;overflow:auto'},btn('Cerrar',()=>v.close()),notebookSheet(r.content));v.addEventListener('close',()=>v.remove(),{once:true});document.body.append(v);v.showModal();}),r.id!==notebookRevision?btn('Recuperar',async()=>{if(notebookDirty||notebookSaving){say('Guarda el borrador antes de recuperar una revisión.',true);return;}if(!confirm('¿Recuperar esta revisión sin borrar las posteriores?'))return;notebookSet(await withNotebooks(s=>s.restore(id,r.id,notebookRevision)));d.close();render();},'primary'):null)))));
  d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();
 }
 async function notebookBankPicker(){
@@ -439,7 +446,7 @@ function renderNotebookEditor(){
 function renderNotebooks(){
  const epoch=++notebookEpoch;notebookList=div('stack',p('Cargando cuadernos…','muted'));
  app.append(row(h(1,'Cuadernos'),btn('Nuevo cuaderno',notebookCreate,'primary'),btn('Importar cuaderno',()=>pickFile(async b=>{
-  if(notebookDirty){say('Guarda el borrador antes de importar.',true);return;}
+  if(notebookDirty||notebookSaving){say('Guarda el borrador antes de importar.',true);return;}
   if(!confirm('¿Incorporar el diario del cuaderno sin sobrescribir versiones divergentes?'))return;
   await withNotebooks(s=>s.import(b));const r=await withNotebooks(s=>s.get(b.notebookId));notebookSet(r);render();
  }))),notebookList);
@@ -447,7 +454,7 @@ function renderNotebooks(){
   notebookList.replaceChildren(panel(row(field('Mis cuadernos',select([['','Selecciona un cuaderno'],...rows.map(r=>[r.id,r.title])],notebookDraft?.id||'',v=>v?notebookOpen(v):null)),notebookDraft?el('span',{id:'notebook-save-state',class:'chip'},notebookDirty?'Sin guardar':'Guardado'):null)));
  });
  if(!notebookDraft){app.append(panel(p('Crea o abre un cuaderno, o añade un pasaje desde Banco.','muted')));return;}
- app.append(panel(row(btn('Guardar cuaderno',async()=>{await notebookSave();render();},'primary'),btn('Diario',notebookHistory),btn('Exportar cuaderno JSON',async()=>{if(notebookDirty)await notebookSave();const b=await withNotebooks(s=>s.export(notebookDraft.id));download('Kibotos-cuaderno-'+notebookDraft.id+'.json',JSON.stringify(b));}),btn('Word',async()=>{N.validateNotebook(notebookDraft);download('Kibotos-cuaderno-'+notebookDraft.id+'.docx',await makeNotebookDocx(notebookDraft),'application/vnd.openxmlformats-officedocument.wordprocessingml.document');}),btn('Imprimir / PDF',()=>{N.validateNotebook(notebookDraft);if(!notebookDraft.entries.length)throw Error('El cuaderno está vacío.');$('print').replaceChildren(notebookSheet(notebookDraft));window.print();}),btn('Registrar uso',async()=>{if(notebookDirty)throw Error('Guarda los cambios antes de registrar el uso.');if(confirm('¿Registrar esta revisión exacta como utilizada?')){await withNotebooks(s=>s.registerUse(notebookDraft.id,notebookRevision));say('Uso del cuaderno registrado.');}}))),renderNotebookEditor());
+ app.append(panel(row(btn('Guardar cuaderno',async()=>{await notebookSave();render();},'primary'),btn('Diario',notebookHistory),btn('Exportar cuaderno JSON',async()=>{if(notebookDirty)await notebookSave();if(notebookDirty)throw Error('Hay cambios posteriores sin guardar.');const b=await withNotebooks(s=>s.export(notebookDraft.id));download('Kibotos-cuaderno-'+notebookDraft.id+'.json',JSON.stringify(b));}),btn('Word',async()=>{N.validateNotebook(notebookDraft);download('Kibotos-cuaderno-'+notebookDraft.id+'.docx',await makeNotebookDocx(notebookDraft),'application/vnd.openxmlformats-officedocument.wordprocessingml.document');}),btn('Imprimir / PDF',()=>{N.validateNotebook(notebookDraft);if(!notebookDraft.entries.length)throw Error('El cuaderno está vacío.');$('print').replaceChildren(notebookSheet(notebookDraft));window.print();}),btn('Registrar uso',async()=>{if(notebookDirty||notebookSaving)throw Error('Guarda los cambios antes de registrar el uso.');if(confirm('¿Registrar esta revisión exacta como utilizada?')){await withNotebooks(s=>s.registerUse(notebookDraft.id,notebookRevision));say('Uso del cuaderno registrado.');}}))),renderNotebookEditor());
 }
 function notebookUsesPanel(){
  const list=div('stack',p('Consultando cuadernos…','muted'));

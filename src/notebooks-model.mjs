@@ -28,7 +28,7 @@ export function notebookEntry(t){
  return {id:id(),title:t.title,passage:passage(t),questions:[],notes:''};
 }
 export function addNotebookEntry(n,t){
- const e=notebookEntry(t);n.entries.push(e);validateNotebook(n);return e;
+ const e=notebookEntry(t);validateNotebook({...n,entries:[...n.entries,e]});n.entries.push(e);return e;
 }
 export function reorderEntry(n,entryId,delta){
  const i=n.entries.findIndex(e=>e.id===entryId);ensure(i>=0&&[-1,1].includes(delta),'Tarjeta no encontrada.');
