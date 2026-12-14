@@ -3,6 +3,7 @@
 import {validateCorpusUnit,prepareAnalysisJob,automaticRecord,reviewRecord} from './analysis-records.mjs';
 import {makeExternalBackup} from './external-annotations.mjs';
 import {BACKUP_SCHEMA,BACKUP_STORES,portableJob,validateAnalysisBackup,planAnalysisMerge,equalRecords} from './analysis-backup.mjs';
+import {createPartCollector} from './analysis-archive.mjs';
 export const ANALYSIS_DB='kibotos-analysis-v1';
 const req=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
 const completed=t=>new Promise((resolve,reject)=>{t.oncomplete=()=>resolve();t.onabort=()=>reject(t.error||Error('Transacción abortada.'));});
@@ -128,6 +129,20 @@ export async function openAnalysisStore(){
     });
    });
   },
+  async exportBackupParts(now=Date.now(),options={}){
+   time(now);const collector=createPartCollector(now,options);
+   return tx(stores,'readonly',async(s)=>{
+    // The full snapshot shares one read transaction, without getAll() of runs.
+    const keys=await req(s.units.getAllKeys());
+    for(const id of keys){
+     const u=await req(s.units.get(id));
+     const jobs=await req(s.jobs.index('byUnit').getAll(id)),runs=await req(s.runs.index('byUnit').getAll(id)),reviews=[];
+     for(const r of runs)reviews.push(...await req(s.reviews.index('byRun').getAll(r.key)));
+     collector.add({units:[u],jobs,runs,reviews});
+    }
+    return collector.finish();
+   });
+  },
   async exportBackup(now=Date.now()){
    time(now);return tx(stores,'readonly',async(s)=>{
     const data={schema:BACKUP_SCHEMA,createdAt:now};
@@ -165,7 +180,21 @@ export async function openAnalysisStore(){
   async importBackup(raw,options={}){
    const bundle=await validateAnalysisBackup(raw);
    return tx(stores,'readwrite',async(s)=>{
-    const current={};for(const k of BACKUP_STORES)current[k]=await req(s[k].getAll());
+    const current={units:[],jobs:[],runs:[],reviews:[]};
+    // Scoped reads: all local records for imported unit IDs (including review
+    // chains) and any colliding review ID elsewhere; no full database clone.
+    const knownReviews=new Set();
+    for(const u of bundle.units){
+     const old=await req(s.units.get(u.id));if(!old)continue;
+     current.units.push(old);
+     current.jobs.push(...await req(s.jobs.index('byUnit').getAll(u.id)));
+     const runs=await req(s.runs.index('byUnit').getAll(u.id));current.runs.push(...runs);
+     for(const r of runs)for(const v of await req(s.reviews.index('byRun').getAll(r.key))){current.reviews.push(v);knownReviews.add(v.id);}
+    }
+    for(const r of bundle.reviews)if(!knownReviews.has(r.id)){
+     const old=await req(s.reviews.get(r.id));
+     ensure(!old,'Identidad de revisión ya vinculada a otra unidad.');
+    }
     const plan=planAnalysisMerge(current,bundle,options);
     for(const k of BACKUP_STORES)for(const r of plan.additions[k])await req(s[k].add(r));
     for(const j of plan.updates)await req(s.jobs.put(j));
