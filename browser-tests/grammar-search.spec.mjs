@@ -18,12 +18,13 @@ test('shared grammar picker separates bank and external evidence and ratifies on
  await page.reload();await page.getByRole('button',{name:'Buscador gramatical',exact:true}).click();
  const d=page.getByRole('dialog');
  await d.getByLabel('Buscar concepto',{exact:true}).fill('articulo');
- await d.getByLabel('Concepto',{exact:true}).selectOption('Artículo');
+ await expect(d.getByRole('combobox',{name:'Concepto',exact:true})).toBeVisible();
+ await d.getByRole('combobox',{name:'Concepto',exact:true}).selectOption('Artículo',{timeout:5000});
  await d.getByRole('button',{name:'Buscar evidencias',exact:true}).click();
  await expect(d.getByText('1 resultados · 1 del banco · 0 del corpus anotado',{exact:true})).toBeVisible();
  await d.getByRole('button',{name:'Ficha gramatical de prueba',exact:true}).click();
  await expect(d.locator('mark')).toHaveText('ὁ');
- await d.getByLabel('Ámbito',{exact:true}).selectOption('corpus');
+ await d.getByRole('combobox',{name:'Ámbito',exact:true}).selectOption('corpus',{timeout:5000});
  await d.getByRole('button',{name:'Buscar evidencias',exact:true}).click();
  await expect(d.getByText(/0 resultados.*activa propuestas/)).toBeVisible();
  await d.getByLabel('Incluir propuestas pendientes',{exact:true}).check();

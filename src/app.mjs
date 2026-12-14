@@ -164,16 +164,17 @@ async function showGrammarSearch(options={}){
  const chosen=div('row'),list=div('list grammar-results'),detail=div('stack'),summary=p('Elige al menos un concepto.','muted');
  const conceptSearch=el('input',{type:'search',placeholder:'Ej.: absoluto genitivo',oninput:()=>drawConcepts()});
  const conceptPicker=el('select',{onchange:()=>safe(()=>{const v=conceptPicker.value;if(v&&!prefs.concepts.includes(v))prefs.concepts.push(v);drawConcepts();})});
+ const gfield=(label,node)=>{node.setAttribute('aria-label',label);return field(label,node);};
  const metadata=()=>[...state.texts,...catalog.map(w=>({author:w.author,work:w.work}))];
- const combo=(key,label,values)=>field(label,select([['','Todos'],...unique(values).map(x=>[x,x])],prefs[key]||'',v=>prefs[key]=v));
+ const combo=(key,label,values)=>gfield(label,select([['','Todos'],...unique(values).map(x=>[x,x])],prefs[key]||'',v=>prefs[key]=v));
  function drawConcepts(){
   chosen.replaceChildren(...prefs.concepts.map(c=>row(chip(c),btn('Quitar '+c,()=>{prefs.concepts=prefs.concepts.filter(x=>x!==c);drawConcepts();},'grammar-remove'))));
   conceptPicker.replaceChildren(el('option',{value:''},'Añadir concepto'),...filterConcepts(taxonomy,conceptSearch.value).map(g=>el('optgroup',{label:g.group},...g.concepts.filter(c=>!prefs.concepts.includes(c)).map(c=>el('option',{value:c},c)))).filter(g=>g.children.length));
   conceptPicker.value='';
  }
- const pending=el('input',{type:'checkbox',checked:prefs.includePending,onchange:e=>prefs.includePending=e.target.checked});
- const trans=el('input',{type:'checkbox',checked:!!prefs.translationOnly,onchange:e=>prefs.translationOnly=e.target.checked});
- const used=el('input',{type:'checkbox',checked:!!prefs.unusedOnly,onchange:e=>prefs.unusedOnly=e.target.checked});
+ const pending=el('input',{type:'checkbox','aria-label':'Incluir propuestas pendientes',checked:prefs.includePending,onchange:e=>prefs.includePending=e.target.checked});
+ const trans=el('input',{type:'checkbox','aria-label':'Solo traducción',checked:!!prefs.translationOnly,onchange:e=>prefs.translationOnly=e.target.checked});
+ const used=el('input',{type:'checkbox','aria-label':'Excluir usados',checked:!!prefs.unusedOnly,onchange:e=>prefs.unusedOnly=e.target.checked});
  const searchButton=btn('Buscar evidencias',runSearch,'primary');
  let results=[],offset=0,busy=false;
  const close=()=>d.close();
@@ -216,10 +217,10 @@ async function showGrammarSearch(options={}){
     r.kind==='corpus'&&e.status==='external'?btn('Confirmar esta etiqueta',async()=>{if(!confirm('¿Ratificar únicamente esta evidencia y guardarla en la ficha del banco? La anotación de origen se conserva.'))return;const t=await saveGrammarCorpus(r,e);say('Etiqueta ratificada en '+t.title+'.');}):null))));
  }
  d.append(row(h(2,'Buscador gramatical'),btn('Cerrar',close)),
-  panel(row(field('Buscar concepto',conceptSearch),field('Concepto',conceptPicker),field('Coincidencia',select([['all','Todos los conceptos'],['any','Alguno de los conceptos']],prefs.mode,v=>prefs.mode=v))),chosen,
-   row(field('Ámbito',select([['bank','Banco docente'],['corpus','Corpus anotado'],['both','Banco y corpus']],prefs.scope,v=>prefs.scope=v)),el('label',{class:'row'},pending,'Incluir propuestas pendientes'),el('label',{class:'row'},trans,'Solo traducción'),el('label',{class:'row'},used,'Excluir usados')),
-   row(field('Buscar texto o referencia',input(prefs.query,v=>prefs.query=v,{type:'search'})),combo('author','Autor',metadata().map(t=>t.author)),combo('work','Obra',metadata().map(t=>t.work)),field('Procedencia',select([['','Todas'],...Object.entries(tagLabel)],prefs.origin,v=>prefs.origin=v))),
-   el('details',{},el('summary',{},'Filtros PAU y dificultad'),row(combo('region','Comunidad',state.texts.map(t=>t.pau?.region)),combo('year','Año',state.texts.map(t=>t.pau?.year?.toString())),combo('session','Convocatoria',state.texts.map(t=>t.pau?.session)),field('Dificultad',select([['','Todas'],['?','Sin revisar'],['B','Básica'],['M','Media'],['A','Alta']],prefs.difficulty,v=>prefs.difficulty=v)))),
+  panel(row(gfield('Buscar concepto',conceptSearch),gfield('Concepto',conceptPicker),gfield('Coincidencia',select([['all','Todos los conceptos'],['any','Alguno de los conceptos']],prefs.mode,v=>prefs.mode=v))),chosen,
+   row(gfield('Ámbito',select([['bank','Banco docente'],['corpus','Corpus anotado'],['both','Banco y corpus']],prefs.scope,v=>prefs.scope=v)),el('label',{class:'row'},pending,'Incluir propuestas pendientes'),el('label',{class:'row'},trans,'Solo traducción'),el('label',{class:'row'},used,'Excluir usados')),
+   row(gfield('Buscar texto o referencia',input(prefs.query,v=>prefs.query=v,{type:'search'})),combo('author','Autor',metadata().map(t=>t.author)),combo('work','Obra',metadata().map(t=>t.work)),gfield('Procedencia',select([['','Todas'],...Object.entries(tagLabel)],prefs.origin,v=>prefs.origin=v))),
+   el('details',{},el('summary',{},'Filtros PAU y dificultad'),row(combo('region','Comunidad',state.texts.map(t=>t.pau?.region)),combo('year','Año',state.texts.map(t=>t.pau?.year?.toString())),combo('session','Convocatoria',state.texts.map(t=>t.pau?.session)),gfield('Dificultad',select([['','Todas'],['?','Sin revisar'],['B','Básica'],['M','Media'],['A','Alta']],prefs.difficulty,v=>prefs.difficulty=v)))),
    row(searchButton,summary)),div('split',panel(list),detail));
  d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);drawConcepts();d.showModal();
 }
