@@ -157,3 +157,8 @@ Las propuestas académicas de K01 son deliberadamente manuales y no deben confun
 - Ajustes de seguridad del editor: el guardado captura un borrador y su cabecera al iniciar; los cambios posteriores permanecen sin guardar, no se sustituyen por la respuesta anterior. Se bloquean cambios de cuaderno durante guardado y se aíslan operaciones estructurales. Las copias ZIP han pasado CI 49384733674; Cuadernos en validación.
 
 - K04.3a CI 49385283735: 35 unitarias superadas, comprobación sintáctica fallida por un paréntesis sobrante del diálogo del diario. Corregido; análisis sintáctico directo de app.mjs superado. Nueva CI pendiente.
+
+## K04.3d · Historial compartido y prueba de copia real
+
+- Usos de cuadernos integrados en las marcas del banco, consulta de usos exactos, advertencia de reutilización y filtro excluir usados del buscador. Se conservan las copias editoriales y el historial de revisión; no se mezclan formatos de examen/cuaderno.
+- Ampliada la auditoría de corpus a respaldo ZIP completo y restauración en una base aislada vacía, con recuento y consulta real de dual tras recuperar; prueba aún pendiente. No se toca el almacén del profesor. Corrección sintáctica del editor realizada en K04.3c; nueva CI pendiente. Lexicon en pausa.

@@ -1,5 +1,5 @@
 import {clone,id} from './model.mjs';
-import {newRevision,validateNotebook,validateRevision,notebookHead,validateNotebookBackup,NOTEBOOK_BACKUP} from './notebooks-model.mjs';
+import {newRevision,validateNotebook,validateRevision,notebookHead,validateNotebookBackup,NOTEBOOK_BACKUP,notebookUseIndex} from './notebooks-model.mjs';
 export const NOTEBOOK_DB='kibotos-notebooks-v1';
 const ensure=(v,m)=>{if(!v)throw Error(m);},req=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -50,6 +50,10 @@ export async function openNotebooks(){
     const u={id:id(),notebookId,revisionId,createdAt:new Date().toISOString()};await req(s.uses.add(u));return u;
    });
   },
+  async useIndex(){return tx(['uses','revisions'],'readonly',async(s)=>{
+   const rows=[];for(const u of await req(s.uses.getAll())){const r=await req(s.revisions.get(u.revisionId));if(r)rows.push({id:u.id,content:{entries:r.content.entries.map(e=>({passage:{source:{id:e.passage.source.id},text:e.passage.text}}))}});}
+   return notebookUseIndex(rows);
+  });},
   async uses(){return tx(['uses','revisions'],'readonly',async(s)=>{
    const rows=[];for(const u of await req(s.uses.getAll())){const r=await req(s.revisions.get(u.revisionId));if(r)rows.push({...u,content:r.content});}
    return rows.sort((a,b)=>b.createdAt.localeCompare(a.createdAt));

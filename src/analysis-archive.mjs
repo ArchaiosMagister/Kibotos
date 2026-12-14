@@ -45,10 +45,10 @@ export async function makeAnalysisArchive(parts,createdAt){
  for(const p of parts){
   ensure(size(p.json)===p.bytes,'Fragmento alterado.');
   rows.push({path:p.path,bytes:p.bytes,counts:p.counts,sha256:await sha256Text(p.json)});
-  z.file(p.path,p.json);
+  z.file(p.path,p.json,{date:new Date(createdAt)});
  }
  const manifest=validateArchiveManifest({schema:ARCHIVE_SCHEMA,createdAt,parts:rows,totalBytes:rows.reduce((n,r)=>n+r.bytes,0),counts:totalCounts(rows)});
- z.file('manifest.json',JSON.stringify(manifest,null,2));
+ z.file('manifest.json',JSON.stringify(manifest,null,2),{date:new Date(createdAt)});
  const blob=await z.generateAsync({type:'blob',mimeType:'application/zip',compression:'DEFLATE',compressionOptions:{level:3},streamFiles:true});
  ensure(blob.size<=ARCHIVE_MAX,'ZIP demasiado grande.');
  return {blob,manifest};

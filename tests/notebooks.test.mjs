@@ -22,3 +22,11 @@ test('one continuous journal; recovery retains earlier and later versions',()=>{
  assert.throws(()=>N.validateNotebookBackup({...b,revisions:[r1,r3]}));
  assert.throws(()=>N.validateNotebookBackup({...b,headId:r1.id}));
 });
+
+test('registered notebook uses count once per exact revision, by source id or literal copy',()=>{
+ const t=a(),n=N.newNotebook('Test');N.addNotebookEntry(n,t);N.addNotebookEntry(n,t);
+ const ix=N.notebookUseIndex([{id:'u1',content:n},{id:'u2',content:n}]);
+ assert.deepEqual(N.notebookUseIds(ix,t),['u1','u2']);
+ assert.deepEqual(N.notebookUseIds(ix,{id:'different',text:t.text}),['u1','u2']);
+ assert.equal(N.notebookUseIds(ix,{id:'other',text:'ἡ γῆ.'}).length,0);
+});

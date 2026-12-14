@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {readFile,writeFile} from 'node:fs/promises';
 test('reference-local comparison of fixed external annotations',async({page},info)=>{
- test.setTimeout(420000);
+ test.setTimeout(600000);
  const catalog=JSON.parse(await readFile('data/catalog.json','utf8')),manifest=JSON.parse(await readFile('audit-annotations/manifest.json','utf8'));
  await page.goto('/');
  const result=await page.evaluate(async({catalog,manifest})=>{
@@ -47,8 +47,22 @@ test('reference-local comparison of fixed external annotations',async({page},inf
   if(!dual.length||dual.some(r=>r.evidence.some(e=>e.status!=='external')))throw Error('Production search failed');
   const absent=await searchExternalGrammar(store,catalog,['Genitivo absoluto'],{includePending:true});
   if(absent.length)throw Error('Unsupported syntax was inferred');
+  // Full-size backup round trip in the isolated audit browser.
+  const {makeAnalysisArchive,restoreAnalysisArchive}=await import('/src/analysis-archive.mjs');
+  const snapshotAt=1700000000000,parts=await store.exportBackupParts(snapshotAt);
+  const archive=await makeAnalysisArchive(parts,snapshotAt);
   store.close();
-  return {alignmentRevision:ALIGNMENT_REVISION,sources:results,comparison:compareAligned(comparison.get('glaux-library'),comparison.get('agdt-library')),production:{stats,grammar,payloadBytes,dualResults:dual.length,unsupportedGenitiveAbsolute:absent.length}};
+  await new Promise((resolve,reject)=>{const d=indexedDB.deleteDatabase('kibotos-analysis-v1');d.onsuccess=resolve;d.onerror=()=>reject(d.error);d.onblocked=()=>reject(Error('Audit database deletion blocked'));});
+  const restored=await openAnalysisStore();
+  let restoredStats,restoredDual;
+  try{
+   const imported=await restoreAnalysisArchive(restored,archive.blob);
+   restoredStats=await restored.stats();
+   restoredDual=(await searchExternalGrammar(restored,catalog,['Dual'],{includePending:true})).length;
+   if(imported.stats.runs!==stats.runs||JSON.stringify(restoredStats)!==JSON.stringify(stats)||restoredDual!==dual.length)throw Error('Production backup round trip failed');
+  }finally{restored.close();}
+  const archiveAudit={parts:archive.manifest.parts.length,jsonBytes:archive.manifest.totalBytes,counts:archive.manifest.counts,restoredStats,restoredDual};
+  return {alignmentRevision:ALIGNMENT_REVISION,sources:results,comparison:compareAligned(comparison.get('glaux-library'),comparison.get('agdt-library')),production:{stats,grammar,payloadBytes,dualResults:dual.length,unsupportedGenitiveAbsolute:absent.length,archive:archiveAudit}};
  },{catalog,manifest});
  await writeFile('audit-annotations/results-'+info.project.name+'.json',JSON.stringify(result,null,2));
  console.log('SUMMARY '+JSON.stringify({alignmentRevision:result.alignmentRevision,sources:result.sources.map(({references,...x})=>x),comparison:result.comparison,production:result.production}));

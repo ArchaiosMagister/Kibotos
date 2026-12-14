@@ -1,5 +1,5 @@
 // An editorial copy never changes its bank witness.
-import {clone,id,passage,validatePassage,isTranslationEligible,grammarTagState,TAGS,words} from './model.mjs';
+import {clone,id,passage,validatePassage,isTranslationEligible,grammarTagState,TAGS,words,exactKey} from './model.mjs';
 export const NOTEBOOK_SCHEMA='kibotos/notebook/v1',NOTEBOOK_BACKUP='kibotos/notebook-backup/v1';
 const ensure=(ok,m)=>{if(!ok)throw Error(m);};
 const string=(v,n)=>typeof v==='string'&&v.length<=n;
@@ -85,4 +85,16 @@ export function validateNotebookBackup(b){
   ensure(u&&ident(u.id)&&u.notebookId===b.notebookId&&seen.has(u.revisionId)&&date(u.createdAt)&&!uses.has(u.id),'Registro de uso inválido.');uses.add(u.id);
  }
  return b;
+}
+
+export function notebookUseIndex(rows){
+ const byId=new Map(),byText=new Map();
+ const put=(map,key,id)=>{if(!key)return;if(!map.has(key))map.set(key,new Set());map.get(key).add(id);};
+ for(const u of rows)for(const e of u.content.entries){
+  put(byId,e.passage.source.id,u.id);put(byText,exactKey(e.passage.text),u.id);
+ }
+ return {byId,byText};
+}
+export function notebookUseIds(index,t){
+ return [...new Set([...(index.byId.get(t.id)||[]),...(index.byText.get(exactKey(t.text))||[])])];
 }
