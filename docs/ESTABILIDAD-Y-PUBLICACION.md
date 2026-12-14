@@ -1,0 +1,21 @@
+# Primera publicación funcional y estable · alcance propuesto
+
+Estado al cierre de K04.10c. Desarrollo en `develop/k01-base-griega`, PR #1 en borrador. Sin autorización de publicación.
+
+## Alcance local de 1.0
+
+- Banco y biblioteca con 37 ediciones, seis incluidas sin conexión; corpus prioritarios completos, ediciones/procedencias separadas.
+- Buscador gramatical con etiquetas docentes y propuestas contrastadas explícitamente diferenciadas.
+- Δοκιμαστής: plantillas editables, perfil docente y PAU CV 2027, A/B, selección de banco, edición/glosario, regeneración limitada a evidencias revisadas, bloqueos y exportación. No se certifica una programación completa ni el modelo futuro PAU 2028.
+- Cuadernos: tarjetas, diario, revisión acumulativa asistida, usos, importaciones y exportaciones.
+- Historial académico separado, copias de documentos exactos, respaldo y restauración académica conjunta, ZIP independiente de análisis. Sin soluciones ni autocorrección.
+
+Quedan aplazados por decisión docente el archivo nacional PAU y Lexicon. No añadir nuevos corpus ni funcionalidades de análisis antes del cierre. Se propone que Dropbox sea una fase separada si el profesor acepta una primera versión local. Si exige sincronización antes de publicar, es un criterio adicional y no se debe llamar estable entre dispositivos hasta validarla. No reutilizar credenciales o espacio de Scrinium sin autorización.
+
+## Tres paquetes de cierre, no estimación temporal
+
+1. **Datos y recuperación**: validar el bloqueo entre pestañas, las copias académicas, restauración completa en perfil limpio, conflictos, cuota, fallos y actualización PWA. El ZIP académico agrupa el JSON del espacio y los diarios. Los análisis grandes se respaldan por separado; los originales PDF y cachés TEI no se incluyen. Restauración de cuadernos transaccional y aditiva; sustitución explícita del JSON con copia previa. No existe una transacción global entre IndexedDB y localStorage. Si falla el segundo paso, los diarios incorporados permanecen y la restauración es reintentable.
+2. **Cierre académico/documental y visual**: recorrer todos los menús y perfiles en Chromium/WebKit, escritorio, iPad vertical/horizontal y móvil, tres temas y zoom; corregir desbordamientos. Comprobar Word y PDF en casos A/B, cuaderno extenso, griego politónico, saltos y márgenes; distinguir prueba automatizada de Word/Pages/Safari en un dispositivo real. Resolver errores críticos; no inventar repertorios ni ratificaciones. La programación de Griego I sigue siendo editable/provisional.
+3. **Candidato de publicación**: README y versión coherentes, inventario de limitaciones visibles, revisión de licencias/privacidad, matriz completa CI y offline, prueba de actualización desde versión anterior con datos, prueba docente local en iPad/Mac y copia recuperable. Sólo publicar con autorización.
+
+Estado orientativo: funcionalidad local ampliamente implementada; cierre de calidad y recuperación todavía en curso. El porcentaje de avance es una apreciación, no una métrica de pruebas ni una estimación temporal. Las pruebas deben aprobarse sobre la versión candidata exacta. La estabilidad física en iPad requiere prueba real.

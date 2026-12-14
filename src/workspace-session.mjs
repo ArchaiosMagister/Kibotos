@@ -32,13 +32,16 @@ export function createWorkspaceSession(storage,locks,onChange=()=>{}){
   const raw=storage.getItem(KEY),value=raw===null?null:validateState(JSON.parse(raw));
   baseline=raw;conflict=false;notify();return value;
  }
+ function assertWritable(){
+  if(!owned||conflict)throw Error('Esta pestaña no tiene permiso de edición. Recupera la edición antes de guardar.');
+  if(storage.getItem(KEY)!==baseline){conflict=true;notify();throw Error('Los datos del banco han cambiado en otra pestaña o versión. No se ha sobrescrito nada.');}
+ }
  function write(value){
   validateState(value);
   const raw=JSON.stringify(value);
   // Keep the attempted valid snapshot available for explicit recovery.
   try{
-   if(!owned||conflict)throw Error('Esta pestaña no tiene permiso de edición. Conserva el intento y recupera la edición antes de guardar.');
-   if(storage.getItem(KEY)!==baseline){conflict=true;throw Error('Los datos del banco han cambiado en otra pestaña o versión. No se ha sobrescrito nada.');}
+   assertWritable();
    storage.setItem(KEY,raw);
    baseline=raw;notify();
   }catch(e){if(rejected===null)rejected=raw;notify();throw e;}
@@ -47,5 +50,5 @@ export function createWorkspaceSession(storage,locks,onChange=()=>{}){
  function observe(){
   if(storage.getItem(KEY)!==baseline){conflict=true;notify();}
  }
- return {status,acquire,close,read,write,observe,rejected:()=>rejected,clearRejected(){rejected=null;notify();}};
+ return {status,acquire,close,read,write,observe,assertWritable,rejected:()=>rejected,clearRejected(){rejected=null;notify();}};
 }
