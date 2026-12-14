@@ -9,7 +9,7 @@ test('bank, TEI, A/B, vocabulary, DOCX and history',async({page})=>{
  await page.locator('.word').first().click();await expect(page.locator('.preview u')).toHaveCount(1);
  await page.getByLabel('Buscar lema o traducción en GeneradorExamenes').fill('λογος');
  await page.getByRole('button',{name:'Añadir',exact:true}).first().click();
- await expect(page.locator('.preview .gloss').first()).toContainText('λόγ');
+ await expect(page.locator('.preview .gloss').first()).toContainText(/λ[όό]γ/);
  await page.getByRole('button',{name:'Guardar versión',exact:true}).click();
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Registrar uso',exact:true}).click();
  const dl=page.waitForEvent('download');await page.getByRole('button',{name:'Word',exact:true}).click();expect((await dl).suggestedFilename()).toMatch(/\.docx$/);

@@ -17,7 +17,7 @@ function stephanusSegments(el){
  const marks=all(el,'milestone').filter(n=>n.getAttribute('unit')==='section'&&n.getAttribute('resp')==='Stephanus'&&/^\d+[a-e]$/i.test(n.getAttribute('n')||''));
  if(!marks.length)return null;
  const out=[];let ref='',buffer='';
- const flush=()=>{const text=buffer.replace(/\s+/gu,' ').trim();if(ref&&words(text).length)out.push({ref,text});buffer='';};
+ const flush=()=>{const text=buffer.replace(/\s+/gu,' ').trim();if(words(text).length)out.push({ref,text});buffer='';};
  function walk(n){
   if(n.nodeType===3||n.nodeType===4){buffer+=n.nodeValue;return;}
   if(n.nodeType!==1)return;
@@ -49,8 +49,10 @@ export function parseTEI(xml,work){
  const divs=all(root,'div').filter(n=>n.hasAttribute('n')&&!all(n,'div').some(d=>d.hasAttribute('n')));
  const elements=divs.length?divs:all(root,'p');
  const parts=[];const counts=new Map();
+ const stephanus=stephanusSegments(root);
+ if(stephanus){for(const {ref,text} of stephanus)parts.push({ref:ref||'sin referencia CTS',label:ref||'Preliminar sin referencia',text});return {parts,license:license.getAttribute('target'),source:work};}
  for(const el of elements){
-  const fragments=stephanusSegments(el)||[{ref:cite(el,root),text:extract(el).replace(/\s+/gu,' ').trim()}];
+  const fragments=[{ref:cite(el,root),text:extract(el).replace(/\s+/gu,' ').trim()}];
   for(const {ref,text} of fragments){
    if(!words(text).length)continue;
    const c=(counts.get(ref)||0)+1;counts.set(ref,c);

@@ -107,7 +107,8 @@ $('zoom').onclick=()=>{const a=['1','1.1','1.2','0.9'];const next=a[(a.indexOf(p
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('install').hidden=false;});
 $('install').onclick=()=>safe(async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;}else say('En iPad o iPhone: menú Compartir → Añadir a pantalla de inicio.');});
 $('update').onclick=()=>safe(async()=>{const registration=await navigator.serviceWorker?.getRegistration();if(registration)await registration.update();if(registration?.waiting)registration.waiting.postMessage('SKIP_WAITING');else say('No hay una actualización en espera.');});
-navigator.serviceWorker?.addEventListener('controllerchange',()=>location.reload());
+let hasController=Boolean(navigator.serviceWorker?.controller);
+navigator.serviceWorker?.addEventListener('controllerchange',()=>{if(hasController)location.reload();else hasController=true;});
 async function start(){
  try{const [a,b]=await Promise.all([fetch('data/lexicon.json'),fetch('data/catalog.json')]);if(!a.ok||!b.ok)throw Error('No se pudieron cargar los datos de fábrica.');lex=await a.json();catalog=await b.json();const raw=localStorage.getItem(M.KEY);if(raw!==null){state=M.validateState(JSON.parse(raw));}else{state=M.emptyState();let failed=false;for(const w of catalog.filter(x=>x.local)){try{const data=await loadWork(w);for(const part of data.parts.slice(0,2))M.addText(state,libraryPassage(w,[part],data.license));}catch(e){failed=true;console.warn(e);}}store(state);if(failed)say('Alguna edición inicial requiere revisión; puedes abrirla en Biblioteca.',true);}
  page=['bank','library','exam','lexicon','history'].includes(location.hash.slice(1))?location.hash.slice(1):'bank';render();
