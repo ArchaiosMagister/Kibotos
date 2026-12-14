@@ -1,0 +1,446 @@
+{
+  "schema": "kibotos/grammar-production-audit/v1",
+  "commit": "2cc00eed103567e91ee569f4c69c578e4ac5e486",
+  "workflow": 49382868514,
+  "job": 151985940855,
+  "engines": [
+    "chromium",
+    "webkit"
+  ],
+  "identical": true,
+  "ruleRevision": "agdt-explicit-1",
+  "alignmentRevision": "ref-lcs-forced-v2",
+  "sources": [
+    {
+      "id": "glaux-anabasis",
+      "sha256": "19588704269e06a28c9ef353266a4886266cf14578a8adee1ef1ebfc0fba3244",
+      "blob": "ad9a1c7745d3c14cfa3f14882dec2477bf300c13",
+      "bytes": 11691277,
+      "expectedNodes": 65201,
+      "counts": {
+        "local": 56504,
+        "remote": 56867,
+        "matched": 56209,
+        "literal": 1086,
+        "normalized": 55123,
+        "caseVariant": 0,
+        "unmatchedLocal": 295,
+        "unmatchedRemote": 658,
+        "statusCounts": {
+          "complete": 1212,
+          "partial": 245
+        },
+        "referenceCoverage": {
+          "main": 1457,
+          "covered": 1457,
+          "sourceAddressed": 1457,
+          "rangeBlocks": 0
+        },
+        "matchedByAnalysis": {
+          "auto": 56209
+        },
+        "dependencyEndpoints": {
+          "root": 3624,
+          "anchored": 51178,
+          "unresolved": 1407,
+          "caseVariant": 0
+        },
+        "sourceLexical": 56958,
+        "unreferenced": 0,
+        "editorialOnly": 91,
+        "outside": 0,
+        "outsideRefs": [],
+        "sourceNodes": 65763,
+        "sourceSentences": 3837,
+        "sourceAnalysisCounts": {
+          "auto": 3837
+        },
+        "sourceNodeCounts": {
+          "auto": 65763
+        },
+        "missingSourceHeads": 0
+      },
+      "storedRuns": 1457
+    },
+    {
+      "id": "glaux-library",
+      "sha256": "4eb8e5045e73947410cae14b24836a3895dfdd36c271acb8e4239a773f69775b",
+      "blob": "1ebc803049efe0ef8f002da4fc74b3391427a5df",
+      "bytes": 5752959,
+      "expectedNodes": 31359,
+      "counts": {
+        "local": 26973,
+        "remote": 27316,
+        "matched": 26935,
+        "literal": 177,
+        "normalized": 26754,
+        "caseVariant": 4,
+        "unmatchedLocal": 38,
+        "unmatchedRemote": 381,
+        "statusCounts": {
+          "complete": 143,
+          "partial": 66
+        },
+        "referenceCoverage": {
+          "main": 209,
+          "covered": 209,
+          "sourceAddressed": 209,
+          "rangeBlocks": 0
+        },
+        "matchedByAnalysis": {
+          "manual": 1062,
+          "auto": 25873
+        },
+        "dependencyEndpoints": {
+          "root": 1590,
+          "anchored": 24621,
+          "unresolved": 720,
+          "caseVariant": 4
+        },
+        "sourceLexical": 27316,
+        "unreferenced": 0,
+        "editorialOnly": 0,
+        "outside": 0,
+        "outsideRefs": [],
+        "sourceNodes": 31627,
+        "sourceSentences": 1686,
+        "sourceAnalysisCounts": {
+          "manual": 51,
+          "auto": 1635
+        },
+        "sourceNodeCounts": {
+          "manual": 1265,
+          "auto": 30362
+        },
+        "missingSourceHeads": 0
+      },
+      "storedRuns": 209
+    },
+    {
+      "id": "glaux-epitome",
+      "sha256": "5ca8f31911ea17b791c7bd9fac51222600a3dfa8b8ad80aacd6bfa184b083928",
+      "blob": "7ebf8857c9eb0c3c0e288531ca2269d215358316",
+      "bytes": 1521771,
+      "expectedNodes": 9037,
+      "counts": {
+        "local": 7564,
+        "remote": 7617,
+        "matched": 7501,
+        "literal": 36,
+        "normalized": 7465,
+        "caseVariant": 0,
+        "unmatchedLocal": 63,
+        "unmatchedRemote": 116,
+        "statusCounts": {
+          "complete": 135,
+          "partial": 38
+        },
+        "referenceCoverage": {
+          "main": 173,
+          "covered": 173,
+          "sourceAddressed": 173,
+          "rangeBlocks": 0
+        },
+        "matchedByAnalysis": {
+          "auto": 7501
+        },
+        "dependencyEndpoints": {
+          "root": 451,
+          "anchored": 6835,
+          "unresolved": 215,
+          "caseVariant": 0
+        },
+        "sourceLexical": 7923,
+        "unreferenced": 0,
+        "editorialOnly": 306,
+        "outside": 0,
+        "outsideRefs": [],
+        "sourceNodes": 9130,
+        "sourceSentences": 522,
+        "sourceAnalysisCounts": {
+          "auto": 522
+        },
+        "sourceNodeCounts": {
+          "auto": 9130
+        },
+        "missingSourceHeads": 0
+      },
+      "storedRuns": 173
+    },
+    {
+      "id": "agdt-library",
+      "sha256": "7b6638bf7539949c62b2e20da59937daf6df3d7540d74a37366ae9c484793c51",
+      "blob": "2017d1f2edb5c921c5c65c7344e20346430c9a6b",
+      "bytes": 179939,
+      "expectedNodes": 1265,
+      "counts": {
+        "local": 26973,
+        "remote": 1011,
+        "matched": 997,
+        "literal": 997,
+        "normalized": 0,
+        "caseVariant": 0,
+        "unmatchedLocal": 25976,
+        "unmatchedRemote": 14,
+        "statusCounts": {
+          "complete": 8,
+          "partial": 10,
+          "absent": 189
+        },
+        "referenceCoverage": {
+          "main": 209,
+          "covered": 20,
+          "sourceAddressed": 20,
+          "rangeBlocks": 2
+        },
+        "matchedByAnalysis": {
+          "original-treebank": 997
+        },
+        "dependencyEndpoints": {
+          "root": 46,
+          "anchored": 806,
+          "unresolved": 145,
+          "caseVariant": 0
+        },
+        "sourceLexical": 1066,
+        "unreferenced": 55,
+        "editorialOnly": 0,
+        "outside": 0,
+        "outsideRefs": [],
+        "sourceNodes": 1265,
+        "sourceSentences": 51,
+        "sourceAnalysisCounts": {
+          "original-treebank": 51
+        },
+        "sourceNodeCounts": {
+          "original-treebank": 1265
+        },
+        "missingSourceHeads": 0
+      },
+      "storedRuns": 20
+    }
+  ],
+  "comparison": {
+    "overlap": 994,
+    "lemmaEqual": 943,
+    "postagEqual": 783,
+    "relationEqual": 921,
+    "headComparable": 844,
+    "headEqual": 776
+  },
+  "production": {
+    "stats": {
+      "units": 1839,
+      "runs": 1859,
+      "reviews": 0,
+      "queued": 0,
+      "leased": 0,
+      "failed": 0,
+      "done": 1859
+    },
+    "grammar": {
+      "glaux-anabasis": {
+        "units": 1457,
+        "evidences": 53617,
+        "concepts": {
+          "Nominativo sujeto": 3209,
+          "Artículo": 6368,
+          "Nominativo atributo": 726,
+          "Presente": 5783,
+          "Participio": 3248,
+          "Participio de presente": 1820,
+          "Imperfecto": 2561,
+          "Pronombres": 5893,
+          "Voz media": 3624,
+          "Preposición con genitivo": 947,
+          "Preposición con acusativo": 1275,
+          "Acusativo de objeto directo": 3406,
+          "Numeral": 480,
+          "Aoristo": 3648,
+          "Participio de aoristo": 1013,
+          "Infinitivo": 2301,
+          "Infinitivo de aoristo": 625,
+          "Subjuntivo": 441,
+          "Preposición con dativo": 691,
+          "Superlativo": 326,
+          "Infinitivo de presente": 1507,
+          "Futuro": 619,
+          "Participio de futuro": 115,
+          "Comparativo": 327,
+          "Dual": 50,
+          "Optativo": 757,
+          "Voz pasiva": 334,
+          "Aposición": 160,
+          "Perfecto": 510,
+          "Participio de perfecto": 300,
+          "Pluscuamperfecto": 91,
+          "Infinitivo de perfecto": 53,
+          "Infinitivo de futuro": 114,
+          "Imperativo": 160,
+          "Vocativo": 135
+        }
+      },
+      "glaux-library": {
+        "units": 209,
+        "evidences": 25122,
+        "concepts": {
+          "Comparativo": 81,
+          "Artículo": 3115,
+          "Aoristo": 3179,
+          "Participio": 2360,
+          "Participio de aoristo": 1454,
+          "Acusativo de objeto directo": 2233,
+          "Voz pasiva": 484,
+          "Aposición": 273,
+          "Pronombres": 1695,
+          "Nominativo sujeto": 1534,
+          "Nominativo atributo": 159,
+          "Pluscuamperfecto": 20,
+          "Numeral": 142,
+          "Presente": 1791,
+          "Participio de presente": 799,
+          "Preposición con acusativo": 817,
+          "Imperfecto": 636,
+          "Preposición con genitivo": 855,
+          "Superlativo": 25,
+          "Preposición con dativo": 250,
+          "Infinitivo": 713,
+          "Infinitivo de aoristo": 321,
+          "Voz media": 1327,
+          "Futuro": 107,
+          "Infinitivo de futuro": 75,
+          "Infinitivo de presente": 294,
+          "Subjuntivo": 85,
+          "Perfecto": 136,
+          "Participio de perfecto": 96,
+          "Participio de futuro": 11,
+          "Imperativo": 3,
+          "Vocativo": 3,
+          "Infinitivo de perfecto": 23,
+          "Optativo": 25,
+          "Dual": 1
+        }
+      },
+      "agdt-library": {
+        "units": 20,
+        "evidences": 780,
+        "concepts": {
+          "Nominativo sujeto": 59,
+          "Artículo": 75,
+          "Aoristo": 96,
+          "Participio": 64,
+          "Participio de aoristo": 42,
+          "Acusativo de objeto directo": 72,
+          "Voz pasiva": 22,
+          "Aposición": 38,
+          "Pronombres": 72,
+          "Nominativo atributo": 7,
+          "Pluscuamperfecto": 1,
+          "Numeral": 4,
+          "Presente": 56,
+          "Participio de presente": 21,
+          "Preposición con acusativo": 14,
+          "Imperfecto": 11,
+          "Preposición con genitivo": 30,
+          "Preposición con dativo": 13,
+          "Infinitivo": 15,
+          "Infinitivo de aoristo": 6,
+          "Voz medio-pasiva": 17,
+          "Voz media": 12,
+          "Futuro": 6,
+          "Infinitivo de futuro": 5,
+          "Infinitivo de presente": 4,
+          "Subjuntivo": 7,
+          "Perfecto": 3,
+          "Participio de perfecto": 1,
+          "Perfecto medio-pasivo": 2,
+          "Comparativo": 5
+        }
+      },
+      "glaux-epitome": {
+        "units": 173,
+        "evidences": 7196,
+        "concepts": {
+          "Presente": 659,
+          "Participio": 749,
+          "Participio de presente": 227,
+          "Voz media": 383,
+          "Nominativo sujeto": 375,
+          "Preposición con dativo": 99,
+          "Aoristo": 802,
+          "Infinitivo": 189,
+          "Infinitivo de aoristo": 75,
+          "Artículo": 891,
+          "Acusativo de objeto directo": 599,
+          "Preposición con genitivo": 236,
+          "Participio de aoristo": 493,
+          "Infinitivo de presente": 89,
+          "Pronombres": 429,
+          "Numeral": 46,
+          "Imperfecto": 177,
+          "Voz pasiva": 149,
+          "Pluscuamperfecto": 3,
+          "Preposición con acusativo": 278,
+          "Subjuntivo": 19,
+          "Futuro": 26,
+          "Infinitivo de futuro": 16,
+          "Perfecto": 34,
+          "Participio de perfecto": 24,
+          "Nominativo atributo": 31,
+          "Aposición": 45,
+          "Comparativo": 21,
+          "Participio de futuro": 5,
+          "Superlativo": 6,
+          "Optativo": 12,
+          "Infinitivo de perfecto": 9
+        }
+      }
+    },
+    "payloadBytes": 98689419,
+    "dualResults": 22,
+    "unsupportedGenitiveAbsolute": 0
+  },
+  "aggregate": {
+    "concepts": 37,
+    "evidences": 86715,
+    "counts": {
+      "Nominativo sujeto": 5177,
+      "Artículo": 10449,
+      "Nominativo atributo": 923,
+      "Presente": 8289,
+      "Participio": 6421,
+      "Participio de presente": 2867,
+      "Imperfecto": 3385,
+      "Pronombres": 8089,
+      "Voz media": 5346,
+      "Preposición con genitivo": 2068,
+      "Preposición con acusativo": 2384,
+      "Acusativo de objeto directo": 6310,
+      "Numeral": 672,
+      "Aoristo": 7725,
+      "Participio de aoristo": 3002,
+      "Infinitivo": 3218,
+      "Infinitivo de aoristo": 1027,
+      "Subjuntivo": 552,
+      "Preposición con dativo": 1053,
+      "Superlativo": 357,
+      "Infinitivo de presente": 1894,
+      "Futuro": 758,
+      "Participio de futuro": 131,
+      "Comparativo": 434,
+      "Dual": 51,
+      "Optativo": 794,
+      "Voz pasiva": 989,
+      "Aposición": 516,
+      "Perfecto": 683,
+      "Participio de perfecto": 421,
+      "Pluscuamperfecto": 115,
+      "Infinitivo de perfecto": 85,
+      "Infinitivo de futuro": 210,
+      "Imperativo": 163,
+      "Vocativo": 138,
+      "Voz medio-pasiva": 17,
+      "Perfecto medio-pasivo": 2
+    }
+  }
+}
