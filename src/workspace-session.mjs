@@ -3,7 +3,7 @@
 import {KEY,validateState} from './model.mjs';
 export const WORKSPACE_LOCK='kibotos:workspace:writer:v1';
 export function createWorkspaceSession(storage,locks,onChange=()=>{}){
- let owned=false,release=null,acquiring=null,baseline=null,conflict=false,rejected=null;
+ let owned=false,release=null,acquiring=null,baseline=null,conflict=false,rejected=null,finished=Promise.resolve();
  const supported=typeof locks?.request==='function';
  const notify=()=>onChange();
  const status=()=>({supported,owned,conflict,editable:owned&&!conflict,hasRejected:rejected!==null});
@@ -17,7 +17,7 @@ export function createWorkspaceSession(storage,locks,onChange=()=>{}){
   // The promise returned to the lock manager remains pending until this
   // document releases ownership. Other tabs can continue browsing.
   try{
-   locks.request(WORKSPACE_LOCK,{mode:'exclusive',ifAvailable:true},async lock=>{
+   finished=locks.request(WORKSPACE_LOCK,{mode:'exclusive',ifAvailable:true},async lock=>{
     if(!lock){acquiring=null;resolveReady(false);notify();return;}
     owned=true;const held=new Promise(resolve=>release=resolve);
     acquiring=null;resolveReady(true);notify();
@@ -27,7 +27,7 @@ export function createWorkspaceSession(storage,locks,onChange=()=>{}){
   }catch(error){acquiring=null;rejectReady(error);}
   return ready;
  }
- function close(){if(release){owned=false;const done=release;release=null;done();notify();}}
+ function close(){if(release){owned=false;const done=release;release=null;done();notify();}return finished;}
  function read(){
   const raw=storage.getItem(KEY),value=raw===null?null:validateState(JSON.parse(raw));
   baseline=raw;conflict=false;notify();return value;

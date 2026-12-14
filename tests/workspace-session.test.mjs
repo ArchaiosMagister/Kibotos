@@ -12,7 +12,7 @@ test('exclusive editor, external conflict, recovery and failed draft',async()=>{
  const rejected={...original,exam:{...original.exam,title:'Intento B'}};
  assert.throws(()=>b.write(rejected),/permiso de edición/);assert.deepEqual(JSON.parse(b.rejected()),rejected);
  a.write({...original,exam:{...original.exam,title:'Guardado A'}});
- b.observe();assert(b.status().conflict);a.close();await Promise.resolve();
+ b.observe();assert(b.status().conflict);await a.close();
  assert.equal(await b.acquire(),true);assert.throws(()=>b.write(rejected));const saved=b.read();assert.equal(saved.exam.title,'Guardado A');
  b.write({...saved,exam:{...saved.exam,title:'B actualizado'}});
  const other={...saved,exam:{...saved.exam,title:'Escritura externa'}};storage.setItem(KEY,JSON.stringify(other));

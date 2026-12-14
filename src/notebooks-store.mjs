@@ -21,6 +21,22 @@ export async function openNotebooks(){
   while(key){ensure(!seen.has(key),'Ciclo del diario.');seen.add(key);const r=await req(s.revisions.get(key));ensure(r?.notebookId===head.id,'Diario incompleto.');found.push(r);key=r.parentId;}
   return found.reverse();
  }
+ async function exportOne(s,head){
+  return validateNotebookBackup({schema:NOTEBOOK_BACKUP,notebookId:head.id,headId:head.revisionId,revisions:await chain(s,head),uses:await req(s.uses.index('byNotebook').getAll(head.id))});
+ }
+ async function mergeOne(s,b){
+    const head=await req(s.heads.get(b.notebookId));
+    if(head){
+     const local=await chain(s,head),n=Math.min(local.length,b.revisions.length);
+     ensure(local.slice(0,n).every((r,i)=>same(r,b.revisions[i])),'Los diarios divergen; no se ha sobrescrito ningún cuaderno.');
+    }
+    let added=0,uses=0;
+    for(const r of b.revisions){const old=await req(s.revisions.get(r.id));if(old)ensure(same(old,r),'Identidad de revisión en conflicto.');else{await req(s.revisions.add(r));added++;}}
+    for(const u of b.uses){const old=await req(s.uses.get(u.id));if(old)ensure(same(old,u),'Identidad de uso en conflicto.');else{await req(s.uses.add(u));uses++;}}
+    const last=b.revisions.at(-1),advance=!head||b.revisions.some(r=>r.id===head.revisionId)&&head.revisionId!==last.id;
+    if(advance)await req(s.heads.put(notebookHead(last)));
+    return {added,uses,advanced:advance};
+ }
  return {
   close:()=>db.close(),
   async list(){return tx(['heads'],'readonly',async({heads})=>(await req(heads.getAll())).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||a.title.localeCompare(b.title,'es')));},
@@ -51,7 +67,7 @@ export async function openNotebooks(){
    });
   },
   async useIndex(){return tx(['uses','revisions'],'readonly',async(s)=>{
-   const rows=[];for(const u of await req(s.uses.getAll())){const r=await req(s.revisions.get(u.revisionId));if(r)rows.push({id:u.id,content:{entries:r.content.entries.map(e=>({passage:{source:{id:e.passage.source.id},text:e.passage.text}}))}});}
+   const rows=[];for(const u of await req(s.uses.getAll())){const r=await req(s.revisions.get(u.revisionId));if(r)rows.push({id:u.id,content:{entries:r.content.entries.map(e=>({passage:{source:{id:e.passage.source.id,text:e.passage.source.text},text:e.passage.text}}))}});}
    return notebookUseIndex(rows);
   });},
   async uses(){return tx(['uses','revisions'],'readonly',async(s)=>{
@@ -62,20 +78,29 @@ export async function openNotebooks(){
    const head=await req(s.heads.get(notebookId));ensure(head,'Cuaderno no encontrado.');
    return validateNotebookBackup({schema:NOTEBOOK_BACKUP,notebookId,headId:head.revisionId,revisions:await chain(s,head),uses:await req(s.uses.index('byNotebook').getAll(notebookId))});
   });},
+  async exportAll(){
+   return tx(['heads','revisions','uses'],'readonly',async(s)=>{
+    const heads=await req(s.heads.getAll());ensure(heads.length<=1000,'Demasiados cuadernos para una copia conjunta.');
+    const backups=[];for(const head of heads.sort((a,b)=>a.id.localeCompare(b.id)))backups.push(await exportOne(s,head));
+    return backups;
+   });
+  },
   async import(raw){
    const b=validateNotebookBackup(clone(raw));
+   return tx(['heads','revisions','uses'],'readwrite',s=>mergeOne(s,b));
+  },
+  async importAll(raw){
+   ensure(Array.isArray(raw)&&raw.length<=1000,'Inventario de cuadernos inválido.');
+   const backups=raw.map(x=>validateNotebookBackup(clone(x))),notebooks=new Set(),revisions=new Set(),uses=new Set();
+   for(const b of backups){
+    ensure(!notebooks.has(b.notebookId),'Cuaderno repetido en la copia.');notebooks.add(b.notebookId);
+    for(const r of b.revisions){ensure(!revisions.has(r.id),'Identidad de revisión repetida en la copia.');revisions.add(r.id);}
+    for(const u of b.uses){ensure(!uses.has(u.id),'Identidad de uso repetida en la copia.');uses.add(u.id);}
+   }
    return tx(['heads','revisions','uses'],'readwrite',async(s)=>{
-    const head=await req(s.heads.get(b.notebookId));
-    if(head){
-     const local=await chain(s,head),n=Math.min(local.length,b.revisions.length);
-     ensure(local.slice(0,n).every((r,i)=>same(r,b.revisions[i])),'Los diarios divergen; no se ha sobrescrito ningún cuaderno.');
-    }
-    let added=0,uses=0;
-    for(const r of b.revisions){const old=await req(s.revisions.get(r.id));if(old)ensure(same(old,r),'Identidad de revisión en conflicto.');else{await req(s.revisions.add(r));added++;}}
-    for(const u of b.uses){const old=await req(s.uses.get(u.id));if(old)ensure(same(old,u),'Identidad de uso en conflicto.');else{await req(s.uses.add(u));uses++;}}
-    const last=b.revisions.at(-1),advance=!head||b.revisions.some(r=>r.id===head.revisionId)&&head.revisionId!==last.id;
-    if(advance)await req(s.heads.put(notebookHead(last)));
-    return {added,uses,advanced:advance};
+    const report={notebooks:backups.length,added:0,uses:0,advanced:0};
+    for(const b of backups){const result=await mergeOne(s,b);report.added+=result.added;report.uses+=result.uses;report.advanced+=Number(result.advanced);}
+    return report;
    });
   }
  };

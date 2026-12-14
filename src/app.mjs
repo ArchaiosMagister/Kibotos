@@ -625,7 +625,7 @@ function notebookUsesPanel(){
  safe(async()=>{const uses=await withNotebooks(s=>s.uses());list.replaceChildren(...(uses.length?uses.map(u=>div('item',row(el('strong',{},u.content.title),chip(u.createdAt.slice(0,10))),p(u.content.entries.length+' tarjetas','muted'),btn('Ver cuaderno exacto',()=>{const d=el('dialog',{class:'panel',style:'width:min(800px,95vw);max-height:90vh;overflow:auto'},btn('Cerrar',()=>d.close()),notebookSheet(u.content));d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();}))):[p('No hay usos de cuadernos registrados.','muted')]));});
  return panel(h(2,'Usos de cuadernos'),list);
 }
-window.addEventListener('beforeunload',e=>{if(notebookDirty){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(notebookDirty||workspace.status().hasRejected){e.preventDefault();e.returnValue='';}});
 
 function analysisBackupPanel(){
  const summary=p('Consultando almacenamiento…','muted');
@@ -686,7 +686,7 @@ $('theme').onclick=()=>{const a=['light','dark','oled'];let next=a[(a.indexOf(do
 $('zoom').onclick=()=>{const a=['1','1.1','1.2','0.9'];const next=a[(a.indexOf(preference('zoom','1'))+1)%a.length];document.documentElement.style.setProperty('--zoom',next);setPref('zoom',next);};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('install').hidden=false;});
 $('install').onclick=()=>safe(async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;}else say('En iPad o iPhone: menú Compartir → Añadir a pantalla de inicio.');});
-$('update').onclick=()=>safe(async()=>{const registration=await navigator.serviceWorker?.getRegistration();if(registration)await registration.update();if(registration?.waiting)registration.waiting.postMessage('SKIP_WAITING');else say('No hay una actualización en espera.');});
+$('update').onclick=()=>safe(async()=>{if(notebookDirty||notebookSaving||workspace.status().hasRejected)throw Error('Guarda el cuaderno y recupera o descarga los intentos pendientes antes de actualizar.');const registration=await navigator.serviceWorker?.getRegistration();if(registration)await registration.update();if(registration?.waiting)registration.waiting.postMessage('SKIP_WAITING');else say('No hay una actualización en espera.');});
 let hasController=Boolean(navigator.serviceWorker?.controller);
 navigator.serviceWorker?.addEventListener('controllerchange',()=>{if(hasController){if(notebookDirty||notebookSaving||workspace.status().hasRejected){say('Actualización instalada. Guarda el cuaderno y recupera los intentos pendientes antes de recargar.',true);return;}location.reload();}else hasController=true;});
 async function start(){
