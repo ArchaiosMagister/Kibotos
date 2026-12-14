@@ -18,6 +18,7 @@ jobs:
       - run: npm install --no-save --package-lock=false @playwright/test@1.56.1
       - run: npx playwright install --with-deps chromium webkit
       - run: npx playwright test --config library-audit/playwright.config.mjs
+      - run: python3 -c "import json; from pathlib import Path; a,b=[json.loads(Path('audit-library/results-'+n+'.json').read_text()) for n in ('chromium','webkit')]; assert a==b, 'Extraction differs between engines'"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

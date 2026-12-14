@@ -58,3 +58,10 @@ Las propuestas académicas de K01 son deliberadamente manuales y no deben confun
 
 - K02.3 confirmado: CI completa superada (49370516744). Se añade auditoría independiente de las 34 ediciones: descarga de originales fijados, SHA-256, licencia, URN, comparación byte a byte de las cuatro copias locales, extracción con el lector real en Chromium y WebKit, inventario de referencias repetidas y sin cita. Los resultados se conservan como artefacto de CI, sin publicar los XML descargados. No se considera ratificación filológica.
 - El lector rechaza una edición cuyo URN no coincida y separa bloques contiguos para evitar concatenaciones espurias. Pendiente comprobar resultados de ambas matrices y resolver incidencias antes de ampliar el corpus. First1KGreek y cotejo docente siguen pendientes.
+
+## K02.5 · Auditoría cerrada y First1KGreek
+
+- K02.4: auditoría 49371393556 satisfactoria en Chromium y WebKit. 34/34 ediciones; 33.129 unidades extraídas por motor; ninguna referencia duplicada ni sin cita; cuatro copias locales idénticas a los originales. Se conserva el inventario exacto de huellas y resultados en data/library-audit-k02-4.json. Los recuentos iguales no implican identidad de cada cadena: la nueva auditoría añade SHA-256 del contenido extraído.
+- Se incorporan tres ediciones con cabecera CC BY-SA 4.0 comprobada de First1KGreek, fijado en ed91552c52530c8f5a3ddf2dd767e899372a804c: Esopo Halm 1872 y Chambry 1925, Pseudo-Luciano Jacobitz 1913. 37 ediciones catalogadas; tres nuevas pendientes de auditoría integral. Las ediciones de Esopo se mantienen separadas; no se equiparan sus numeraciones.
+- Proveedor explícito y atribución correcta en ficha, biblioteca, vista previa y Word; compatibilidad con las fuentes Perseus de copias anteriores. Verificación SHA-256 del XML (también caché) para las 34 ediciones auditadas, sin reescribir los testimonios. Fuente First1KGreek restringida a URL fijada y URN concordante.
+- Repertorio y perfiles PAU intactos. Pendiente completar corpus histórico, cotejo docente y más fuentes con licencia; no se ha desplegado.

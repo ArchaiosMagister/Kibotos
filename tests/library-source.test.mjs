@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {sourceProvider,providerLabel,verifySourceBytes} from '../src/library-source.mjs';
+import {makeText,passage,blankExam} from '../src/model.mjs';
+import {libraryPassage} from '../src/library.mjs';
+import {documentXML} from '../src/export-docx.mjs';
+const catalog=JSON.parse(await readFile(new URL('../data/catalog.json',import.meta.url)));
+const first=catalog.find(w=>w.provider==='first1k');
+test('multi-provider provenance and strict pinned First1KGreek path',()=>{assert.equal(catalog.length,37);assert.equal(catalog.filter(w=>w.provider==='first1k').length,3);for(const w of catalog)assert.equal(sourceProvider(w),w.provider);assert.equal(sourceProvider({...first,provider:'perseus'}),null);assert.equal(sourceProvider({...first,url:first.url.replace(/[a-f0-9]{40}/,'master')}),null);assert.equal(sourceProvider({...first,url:first.url.replace('raw.githubusercontent.com','example.org')}),null);assert.equal(sourceProvider({...first,urn:'urn:cts:greekLit:tlg0000.tlg000.1st1K-grc1'}),null);});
+test('source preserved in exam and correct Word attribution',()=>{const t=libraryPassage(first,[{ref:'1',text:'ὁ λόγος.'}],'https://creativecommons.org/licenses/by-sa/4.0/');assert.equal(t.source.provider,'first1k');assert.match(t.source.attribution,/First1KGreek/);const e=blankExam();e.a=passage(t);assert.match(documentXML(e),/First1KGreek/);assert.doesNotMatch(documentXML(e),/Perseus Digital Library, Tufts University/);});
+test('SHA-256 verification rejects changed bytes',async()=>{const bytes=new TextEncoder().encode('abc');await verifySourceBytes({sha256:'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'},bytes);await assert.rejects(verifySourceBytes({sha256:'0'.repeat(64)},bytes));});

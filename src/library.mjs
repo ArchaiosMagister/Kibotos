@@ -1,5 +1,6 @@
 // TEI reader. Preserve the source XML; only whitespace is collapsed in the display.
 import {words,makeText} from './model.mjs';
+import {sourceProvider,providerLabel,verifySourceBytes} from './library-source.mjs';
 const NS='http://www.tei-c.org/ns/1.0';
 const XML='http://www.w3.org/XML/1998/namespace';
 const all=(n,name)=>Array.from(n.getElementsByTagNameNS(NS,name));
@@ -65,26 +66,27 @@ export function parseTEI(xml,work){
  return {parts,license:license.getAttribute('target'),source:work};
 }
 export async function loadWork(work){
- let xml;
- const name='kibotos-library-v1';
- const cache='caches' in globalThis?await caches.open(name):null;
- if(work.local){const r=await fetch(work.local);if(!r.ok)throw Error('No se pudo leer la obra incluida.');xml=await r.text();}
- else{
-  const cached=cache&&await cache.match(work.url);
-  if(cached)xml=await cached.text();
-  else{
-   const r=await fetch(work.url,{signal:AbortSignal.timeout(60000)});
-   if(!r.ok)throw Error('Perseus respondió HTTP '+r.status);
-   xml=await r.text();if(xml.length>12000000)throw Error('Obra demasiado grande.');
-   const result=parseTEI(xml,work);
-   if(cache)try{await cache.put(work.url,new Response(xml,{headers:{'Content-Type':'application/xml'}}));}catch{}
-   return result;
-  }
+ if(!sourceProvider(work))throw Error('Proveedor o edición no autorizado.');
+ const cache='caches' in globalThis?await caches.open('kibotos-library-v1'):null;
+ const read=async r=>{
+  if(!r.ok)throw Error(providerLabel(work)+' respondió HTTP '+r.status);
+  const bytes=await r.arrayBuffer();
+  if(bytes.byteLength>12000000)throw Error('Obra demasiado grande.');
+  await verifySourceBytes(work,bytes);
+  return {bytes,result:parseTEI(new TextDecoder('utf-8',{fatal:true}).decode(bytes),work)};
+ };
+ if(work.local)return (await read(await fetch(work.local))).result;
+ const cached=cache&&await cache.match(work.url);
+ if(cached){
+  try{return (await read(cached)).result;}
+  catch{await cache.delete(work.url);}
  }
- return parseTEI(xml,work);
+ const {bytes,result}=await read(await fetch(work.url,{signal:AbortSignal.timeout(60000)}));
+ if(cache)try{await cache.put(work.url,new Response(bytes,{headers:{'Content-Type':'application/xml'}}));}catch{}
+ return result;
 }
 export function libraryPassage(work,parts,license){
  if(!parts.length)throw Error('Selecciona uno o varios pasajes consecutivos.');
  const reference=parts[0].ref+(parts.length>1?'–'+parts.at(-1).ref:'');
- return makeText({title:work.author+' · '+work.work+' '+reference,text:parts.map(p=>p.text).join('\n'),author:work.author,work:work.work,reference,origin:'library',genre:work.genre||'prose',source:{urn:work.urn,url:work.url,edition:work.edition,license,attribution:'Perseus Digital Library, Tufts University. Extracción del texto; espacios normalizados.'}});
+ return makeText({title:work.author+' · '+work.work+' '+reference,text:parts.map(p=>p.text).join('\n'),author:work.author,work:work.work,reference,origin:'library',genre:work.genre||'prose',source:{urn:work.urn,url:work.url,edition:work.edition,license,provider:sourceProvider(work),...(work.sha256?{sha256:work.sha256}:{}),attribution:providerLabel(work)+'. Extracción del texto; espacios normalizados.'}});
 }

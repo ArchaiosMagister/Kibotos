@@ -1,4 +1,5 @@
 import {words,assertExportReady,examQuestions} from './model.mjs';
+import {sourceAttribution} from './library-source.mjs';
 const X='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R='http://schemas.openxmlformats.org/package/2006/relationships';
 const XML='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
@@ -21,7 +22,7 @@ export function documentXML(e){
  }
  examQuestions(e).forEach((q,i)=>{if(e.cvProfile&&i===0)return;body+=plain((i+1)+'. '+q.prompt+' ('+q.points+' p.)',{bold:true});if(q.body)body+=plain(q.body);});
  const sources=[e.a,e.b].filter(p=>p?.source.source);
- if(sources.length){body+=plain('Fuentes / Fonts',{bold:true,size:18});for(const p of sources){const s=p.source.source;body+=plain('Perseus Digital Library, Tufts University · '+s.edition+' · '+s.urn+' · '+p.source.reference+' · '+s.license+' · '+s.url,{size:18});}}
+ if(sources.length){body+=plain('Fuentes / Fonts',{bold:true,size:18});for(const p of sources){const s=p.source.source;body+=plain(sourceAttribution(s)+' · '+s.edition+' · '+s.urn+' · '+p.source.reference+' · '+s.license+' · '+s.url,{size:18});}}
  body+='<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1701" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>';
  return XML+'<w:document xmlns:w="'+X+'"><w:body>'+body+'</w:body></w:document>';
 }
