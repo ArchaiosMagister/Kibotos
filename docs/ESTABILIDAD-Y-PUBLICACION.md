@@ -37,3 +37,5 @@ K04.11h: no se considera resuelto el desbordamiento por el primer ajuste: 493993
 
 ## K04.12a · Preparación de 1.0.0-rc.1
 Se marca el candidato como preliminar. El empaquetado usa lista explícita de archivos de distribución coincidente con la precaché, comprueba los bytes contra HEAD, inventario SHA-256 y paquete reproducible. El artefacto sólo se genera tras aprobar unitarias y navegador en el mismo commit; no publica Pages. [Recorrido de aceptación Mac/iPad](PRUEBA-CANDIDATO.md). Aún deben pasar la matriz completa y la prueba docente real.
+
+K04.12b: K04.11h 60 unitarias y 57/58 navegador; quedan corregidos los dos selectores originales y se detecta un tercer desbordamiento en el recorrido móvil de Léxico. Se aplica el tratamiento de selector largo a Repertorio. Falta CI completa del candidato exacto y prueba real.
