@@ -10,15 +10,42 @@ export const id=()=>globalThis.crypto.randomUUID();
 export const searchKey=s=>String(s??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/ς/g,'σ').trim();
 export const exactKey=s=>String(s??'').normalize('NFC').replace(/\s+/gu,' ').trim();
 export const words=s=>Array.from(String(s).matchAll(/[\p{Script=Greek}\p{M}]+(?:[’ʼ᾽'][\p{Script=Greek}\p{M}]*)?/gu),m=>({word:m[0],start:m.index,end:m.index+m[0].length}));
-export const TAGS=["Primera declinación","Segunda declinación","Tercera declinación","Adjetivo de dos terminaciones","Adjetivo de tres terminaciones","Artículo","Pronombres","Comparativo","Superlativo","Presente","Imperfecto","Futuro","Aoristo sigmático","Aoristo temático","Perfecto","Pluscuamperfecto","Verbo contracto","Verbo en -μι","Voz media","Voz pasiva","Subjuntivo","Optativo","Imperativo","Participio concertado","Participio atributivo","Participio predicativo","Genitivo absoluto","Infinitivo concertado","Infinitivo no concertado","Infinitivo articular","Posición atributiva","Posición predicativa","Subordinada de relativo","Subordinada completiva","Subordinada temporal","Subordinada causal","Subordinada final","Subordinada consecutiva","Subordinada condicional","Subordinada concesiva","Construcción con ἄν","Optativo oblicuo","Declinación contracta","Declinación ática","Dual","Tema en oclusiva","Tema en líquida","Tema en nasal","Tema en sigma","Tema en vocal o diptongo","Adjetivo irregular","Pronombre relativo","Pronombre interrogativo","Pronombre indefinido","Pronombre reflexivo","Pronombre demostrativo","Pronombre personal","Numeral","Aoristo radical atemático","Aoristo de líquidas o nasales","Aoristo en -κ-","Aoristo pasivo en -θη-","Aoristo pasivo en -η-","Futuro contracto","Perfecto medio-pasivo","Aumento","Reduplicación","Participio de presente","Participio de aoristo","Participio de futuro","Participio de perfecto","Infinitivo de presente","Infinitivo de aoristo","Infinitivo de futuro","Infinitivo de perfecto","Nominativo sujeto","Nominativo atributo","Vocativo","Acusativo de objeto directo","Acusativo de extensión","Acusativo de relación","Doble acusativo","Genitivo posesivo","Genitivo partitivo","Genitivo de comparación","Genitivo regido","Dativo de objeto indirecto","Dativo de instrumento","Dativo de interés","Dativo de posesión","Complemento agente","Preposición con acusativo","Preposición con genitivo","Preposición con dativo","Predicativo","Aposición","Artículo sustantivador","Participio sustantivado","Participio final","Participio temporal","Participio causal","Participio concesivo","Participio condicional","Participio completivo","Acusativo con infinitivo","Infinitivo complementario","Infinitivo consecutivo","Infinitivo final","Optativo potencial","Subjuntivo eventual","Subjuntivo exhortativo","Condicional real","Condicional eventual","Condicional potencial","Condicional irreal","Interrogativa indirecta","Discurso indirecto","Correlación μέν… δέ","Coordinación copulativa","Coordinación adversativa","Elipsis","Crasis","Elisión"];
+export const TAGS=["Primera declinación","Segunda declinación","Tercera declinación","Adjetivo de dos terminaciones","Adjetivo de tres terminaciones","Artículo","Pronombres","Comparativo","Superlativo","Presente","Imperfecto","Futuro","Aoristo","Aoristo sigmático","Aoristo temático","Perfecto","Pluscuamperfecto","Verbo contracto","Verbo en -μι","Voz media","Voz medio-pasiva","Voz pasiva","Subjuntivo","Optativo","Imperativo","Participio","Participio concertado","Participio atributivo","Participio predicativo","Genitivo absoluto","Infinitivo","Infinitivo concertado","Infinitivo no concertado","Infinitivo articular","Posición atributiva","Posición predicativa","Subordinada de relativo","Subordinada completiva","Subordinada temporal","Subordinada causal","Subordinada final","Subordinada consecutiva","Subordinada condicional","Subordinada concesiva","Construcción con ἄν","Optativo oblicuo","Declinación contracta","Declinación ática","Dual","Tema en oclusiva","Tema en líquida","Tema en nasal","Tema en sigma","Tema en vocal o diptongo","Adjetivo irregular","Pronombre relativo","Pronombre interrogativo","Pronombre indefinido","Pronombre reflexivo","Pronombre demostrativo","Pronombre personal","Numeral","Aoristo radical atemático","Aoristo de líquidas o nasales","Aoristo en -κ-","Aoristo pasivo en -θη-","Aoristo pasivo en -η-","Futuro contracto","Perfecto medio-pasivo","Aumento","Reduplicación","Participio de presente","Participio de aoristo","Participio de futuro","Participio de perfecto","Infinitivo de presente","Infinitivo de aoristo","Infinitivo de futuro","Infinitivo de perfecto","Nominativo sujeto","Nominativo atributo","Vocativo","Acusativo de objeto directo","Acusativo de extensión","Acusativo de relación","Doble acusativo","Genitivo posesivo","Genitivo partitivo","Genitivo de comparación","Genitivo regido","Dativo de objeto indirecto","Dativo de instrumento","Dativo de interés","Dativo de posesión","Complemento agente","Preposición con acusativo","Preposición con genitivo","Preposición con dativo","Predicativo","Aposición","Artículo sustantivador","Participio sustantivado","Participio final","Participio temporal","Participio causal","Participio concesivo","Participio condicional","Participio completivo","Acusativo con infinitivo","Infinitivo complementario","Infinitivo consecutivo","Infinitivo final","Optativo potencial","Subjuntivo eventual","Subjuntivo exhortativo","Condicional real","Condicional eventual","Condicional potencial","Condicional irreal","Interrogativa indirecta","Discurso indirecto","Correlación μέν… δέ","Coordinación copulativa","Coordinación adversativa","Elipsis","Crasis","Elisión"];
 const ensure=(condition,message)=>{if(!condition)throw Error(message);};
 const str=(s,max=200000)=>typeof s==='string'&&s.length<=max;
+// Legacy bank labels are registered, not certified ratifications. A documentary
+// first-pass label is pending even if it has an exact textual anchor.
+export function grammarTagState(tag){
+ if(tag.reviewStatus==='teacher-ratified')return 'ratified';
+ if(tag.reviewStatus==='audited')return 'audited';
+ if(tag.reviewStatus===undefined||tag.reviewStatus==='registered')return 'registered';
+ return 'pending';
+}
+export function grammarTagRanges(text,tag){
+ if(Array.isArray(tag.ranges)&&tag.ranges.length){
+  let previous=-1;
+  for(const r of tag.ranges){
+   if(!r||!Number.isSafeInteger(r.start)||!Number.isSafeInteger(r.end)||r.start<0||r.end<=r.start||r.start<previous||typeof r.text!=='string'||text.slice(r.start,r.end)!==r.text||r.end>text.length)return null;
+   previous=r.end;
+  }
+  if(!tag.ranges.some(r=>r.start===tag.start&&r.end===tag.end&&r.text===tag.evidence))return null;
+  return tag.ranges;
+ }
+ if(Number.isSafeInteger(tag.start)&&Number.isSafeInteger(tag.end)&&tag.start>=0&&tag.end>tag.start&&text.slice(tag.start,tag.end)===tag.evidence)return [{start:tag.start,end:tag.end,text:tag.evidence}];
+ // Resolve only a unique legacy occurrence; never choose among repeated forms.
+ if(tag.start===undefined&&tag.end===undefined&&typeof tag.evidence==='string'){
+  const positions=evidenceLocations(text,tag.evidence);
+  if(positions.length===1)return [{...positions[0],text:tag.evidence}];
+ }
+ return null;
+}
 export const isLiterary=t=>t.genre==='poetry'||t.pau?.purpose==='commentary';
 export const isTranslationEligible=t=>!isLiterary(t)&&(t.origin!=='teacher'||t.teacherReading?.scope==='translation-candidate');
 export function validateText(t){
  ensure(t&&str(t.id,400)&&t.id&&str(t.title,400)&&t.title.trim()&&str(t.text)&&words(t.text).length>0,'Ficha griega inválida.');
  ensure(['own','library','pau','teacher'].includes(t.origin)&&str(t.author,400)&&str(t.work,400)&&str(t.reference,600),'Procedencia inválida.');
  ensure(['B','M','A','?'].includes(t.difficulty)&&Array.isArray(t.tags)&&t.tags.every(a=>a&&TAGS.includes(a.concept)&&str(a.evidence,1000)&&a.evidence.trim()&&t.text.includes(a.evidence)&&((a.start===undefined&&a.end===undefined)||(Number.isSafeInteger(a.start)&&Number.isSafeInteger(a.end)&&a.start>=0&&a.end>a.start&&t.text.slice(a.start,a.end)===a.evidence))),'Etiquetas sin evidencia válida.');
+ ensure(t.tags.every(a=>a.ranges===undefined||(Array.isArray(a.ranges)&&a.ranges.length>=1&&a.ranges.length<=100&&grammarTagRanges(t.text,a)!==null)),'Rangos de evidencia inválidos.');
  if(t.genre!==undefined)ensure(['prose','poetry','unknown'].includes(t.genre),'Género inválido.');
  if(t.origin==='library')ensure(t.source&&str(t.source.urn,600)&&t.source.urn.startsWith('urn:cts:greekLit:')&&str(t.source.url,2000)&&sourceProvider(t.source)!==null&&str(t.source.license,300)&&t.source.license&&str(t.source.edition,600),'Fuente bibliográfica incompleta.');
  if(t.origin==='pau')ensure(t.pau&&str(t.pau.region,100)&&t.pau.region.trim()&&Number.isInteger(t.pau.year)&&t.pau.year>=1990&&t.pau.year<=2100&&str(t.pau.session,100)&&t.pau.session.trim()&&str(t.pau.source,2000)&&t.pau.source.trim(),'Convocatoria PAU incompleta.');
@@ -95,8 +122,8 @@ export function importLibraryReferences(s,items){
 export function evidenceLocations(text,evidence){const found=[];if(typeof evidence!=='string'||!evidence.trim())return found;for(let from=0;;){const start=text.indexOf(evidence,from);if(start<0)break;found.push({start,end:start+evidence.length});from=start+1;}return found;}
 export function anchorEvidence(text,concept,evidence,occurrence){const locations=evidenceLocations(text,evidence);ensure(TAGS.includes(concept)&&locations.length,'Evidencia literal no encontrada.');ensure(Number.isInteger(occurrence)&&occurrence>=0&&occurrence<locations.length,'Selecciona una ocurrencia concreta.');return {concept,evidence,...locations[occurrence]};}
 export function updateText(s,t){validateText(t);const i=s.texts.findIndex(x=>x.id===t.id);ensure(i>=0,'Ficha no encontrada.');const old=s.texts[i];ensure(old.origin===t.origin,'No puede cambiarse la procedencia.');if(old.origin!=='own')for(const k of ['text','author','work','reference','source','pau','genre','teacherReading'])ensure(JSON.stringify(old[k])===JSON.stringify(t[k]),'El testimonio original es inmutable; crea una adaptación propia.');if(t.origin==='own'&&old.text!==t.text)ensure(!findDuplicate(s.texts,t),'Texto idéntico ya presente.');s.texts[i]=clone(t);}
-export function queryTexts(texts,{query='',author='',origin='',tag='',difficulty=''}={}){
- const q=searchKey(query);return texts.filter(t=>(!author||t.author===author)&&(!origin||t.origin===origin)&&(!tag||t.tags.some(x=>x.concept===tag))&&(!difficulty||t.difficulty===difficulty)&&(!q||searchKey([t.title,t.author,t.work,t.reference,t.text,...t.tags.map(a=>a.concept)].join(' ')).includes(q)));
+export function queryTexts(texts,{query='',author='',origin='',tag='',difficulty='',includePending=false}={}){
+ const q=searchKey(query);return texts.filter(t=>(!author||t.author===author)&&(!origin||t.origin===origin)&&(!tag||t.tags.some(x=>x.concept===tag&&(includePending||grammarTagState(x)!=='pending')))&&(!difficulty||t.difficulty===difficulty)&&(!q||searchKey([t.title,t.author,t.work,t.reference,t.text,...t.tags.map(a=>a.concept)].join(' ')).includes(q)));
 }
 export function saveVersion(s){validateExam(s.exam);const a={id:id(),date:new Date().toISOString(),exam:clone(s.exam)};s.versions.unshift(a);return a;}
 export function restoreVersion(s,versionId){const a=s.versions.find(x=>x.id===versionId);ensure(a,'Versión no encontrada.');saveVersion(s);s.exam={...clone(a.exam),id:id()};return s.exam;}
@@ -135,7 +162,7 @@ export function importPauArchive(s,bundle){
    const key='pau:'+d.id.slice(7)+':'+p.purpose+':'+p.option;
    const prior=draft.texts.find(x=>x.id===key);
    if(prior){ensure(prior.text===p.text&&prior.pau?.documentId===d.id,'Conflicto de testimonio PAU.');continue;}
-   const t=makeText({id:key,title:p.title,author:p.author,work:p.work,reference:p.reference,text:p.text,tags:p.evidences||[],origin:'pau',genre:p.genre,pau:{region:d.region,year:d.year,session:d.session,source:d.source.portal,documentId:d.id,option:p.option,purpose:p.purpose,page:p.page}});
+   const t=makeText({id:key,title:p.title,author:p.author,work:p.work,reference:p.reference,text:p.text,tags:(p.evidences||[]).map(e=>({...e,reviewStatus:e.reviewStatus||'documentary-pending'})),origin:'pau',genre:p.genre,pau:{region:d.region,year:d.year,session:d.session,source:d.source.portal,documentId:d.id,option:p.option,purpose:p.purpose,page:p.page}});
    addText(draft,t);result.passages++;
   }
  }

@@ -1,0 +1,13 @@
+# K04.1 · Buscador gramatical de Kibōtos
+
+Referencia funcional: Scrinium, revisión 9a1e69f21904d8ec9a6927d323c3a410848c8433, README (etiquetas confirmadas, propuestas opcionales, familias, términos en cualquier orden, filtros y lector). No se traslada el analizador latino al griego. Lexicon sigue aplazado.
+
+El repertorio provisional contiene 127 conceptos en cinco familias. Se añaden cuatro conceptos generales — Aoristo, Participio, Infinitivo y Voz medio-pasiva — para poder localizar rasgos expresamente etiquetados sin inventar subtipos o decidir entre media y pasiva. No es una programación ni una lista de exclusiones PAU. El buscador filtra las etiquetas del banco y, opcionalmente, las propuestas procedentes de cotejos externos guardados, manteniendo las dos capas separadas. Un legado sin estado se muestra como registrado, no como ratificación nueva. Las evidencias PAU de primera pasada permanecen pendientes. Una posición ambigua antigua se muestra sin ancla; no se escoge una ocurrencia arbitraria.
+
+## Proyección conservadora de fuentes
+
+Se interpreta la estructura de nueve posiciones de AGDT: categoría, persona, número, tiempo, modo, voz, género, caso, grado. Fuente comprobada: [TAGSETS.xml](https://github.com/PerseusDL/treebank_data/blob/bf4334f0af5e13d16b04c1cccd6237e683ac6f5f/v2.1/Greek/TAGSETS.xml), blob 8ad9c61c24d1d5dff7a19d6ec4b526a204dc87fc. GLAUx declara una estructura basada en esas directrices; la aplicación no convierte sus anotaciones en enunciados escolares ni genera lemas nuevos. Rasgos generales y específicos de formas no personales pueden coexistir. No se asigna aoristo sigmático/temático por un simple postag, ni se confunde e (medio-pasiva) con m o p.
+
+Las primeras reglas sintácticas son **propuestas**: nominativo sujeto/atributo y acusativo objeto directo según relación, caso y núcleo verbal; aposición; preposición y caso de dependiente. Exigen ambos extremos alineados sin ambigüedad, misma unidad y oración, y huella de edición. No proyectan dependencias sin ancla, ni desde variantes sólo de caja; tampoco identifican por sí solas genitivo absoluto, tipos de subordinadas o funciones semánticas. Un resultado sin evidencia no indica ausencia de construcción. Las propuestas se calculan sobre las anotaciones existentes en una lectura por cursor del almacén, sin copiar todos los resultados ni crear otra base o motor.
+
+Las ratificaciones explícitas conservan fragmento principal, rangos discontinuos, fuente, regla y revisión; se valida cada segmento literal. Las anotaciones de origen no se modifican. Ninguna búsqueda o copia a examen ratifica un análisis.

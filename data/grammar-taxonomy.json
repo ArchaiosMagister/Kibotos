@@ -1,7 +1,7 @@
 {
   "schema": "kibotos/grammar-taxonomy/v1",
   "status": "provisional-unratified",
-  "notes": "Repertorio de trabajo griego; no equivale a programación docente ni contenidos excluidos de PAU 2028. Las etiquetas no se presuponen presentes; sólo evidencias localizadas.",
+  "notes": "Repertorio de trabajo griego; no equivale a programación docente ni contenidos excluidos de PAU 2028. Las etiquetas no se presuponen presentes; sólo evidencias localizadas. K04.1: cuatro categorías generales añadidas para no deducir subtipos de aoristo, participio, infinitivo ni desdoblar la voz medio-pasiva.",
   "categories": [
     {
       "group": "Morfología nominal",
@@ -39,6 +39,7 @@
         "Presente",
         "Imperfecto",
         "Futuro",
+        "Aoristo",
         "Aoristo sigmático",
         "Aoristo temático",
         "Perfecto",
@@ -46,6 +47,7 @@
         "Verbo contracto",
         "Verbo en -μι",
         "Voz media",
+        "Voz medio-pasiva",
         "Voz pasiva",
         "Subjuntivo",
         "Optativo",
@@ -101,10 +103,12 @@
     {
       "group": "Formas no personales",
       "concepts": [
+        "Participio",
         "Participio concertado",
         "Participio atributivo",
         "Participio predicativo",
         "Genitivo absoluto",
+        "Infinitivo",
         "Infinitivo concertado",
         "Infinitivo no concertado",
         "Infinitivo articular",

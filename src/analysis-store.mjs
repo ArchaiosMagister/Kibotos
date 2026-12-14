@@ -110,6 +110,23 @@ export async function openAnalysisStore(){
     await req(reviews.add(row));return row;
    });
   },
+  // Read a consistent view without cloning all analysis payloads at once.
+  // Visitor is synchronous and must not perform writes or await inside the transaction.
+  async scanRuns(visitor,{kind=null}={}){
+   ensure(typeof visitor==='function','Visitante de análisis inválido.');
+   return tx(['units','runs'],'readonly',async({units,runs})=>{
+    const unitMap=new Map((await req(units.getAll())).map(u=>[u.id,u]));
+    return new Promise((resolve,reject)=>{
+     let scanned=0;const cursor=runs.openCursor();
+     cursor.onerror=()=>reject(cursor.error);
+     cursor.onsuccess=()=>{
+      const c=cursor.result;if(!c){resolve(scanned);return;}
+      try{const r=c.value,u=unitMap.get(r.unitId);if(u&&(!kind||r.kind===kind)){visitor(u,r);scanned++;}c.continue();}
+      catch(e){reject(e);}
+     };
+    });
+   });
+  },
   async exportBackup(now=Date.now()){
    time(now);return tx(stores,'readonly',async(s)=>{
     const data={schema:BACKUP_SCHEMA,createdAt:now};
