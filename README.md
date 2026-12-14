@@ -18,3 +18,7 @@ Node 22+: `npm test`. Para probar la interfaz: `python3 -m http.server 8123` y a
 Motor Lexicon/Eulexis común con selección contextual; morfología automática auditada, glosas ES/VA; corpus PAU nacional auténtico; programación vigente Griego I y II independiente; Cuadernos; revisión del DOCX nativo en Word/iPad; sincronización Dropbox; migraciones y copias integrales; revisión visual Chromium y WebKit. Las plantillas iniciales de examen son editables y no equivalen a modelos oficiales PAU. No hay solucionarios.
 
 K01: DOCX nativo mediante OpenXML y JSZip reutilizado de Scrinium (MIT/GPL, licencia en la cabecera de vendor/jszip.min.js). Gentium Book Plus (SIL OFL) reutilizada de GeneradorExamenes. La exportación PDF emplea impresión del navegador. La consulta léxica y la generación de étimos son operativas; no son lematización automática.
+
+## K02 — PAU valenciana de Griego II
+
+Modelo docente y PAU CV 2027 seleccionables en el editor, con puntuación y optatividad estructuradas, validación previa a la exportación y borradores anteriores preservados. La propuesta PAU 2028 permanece documental. La biblioteca incluye 19 ediciones catalogadas (4 locales); el importador de lecturas vigentes incorpora referencias de Perseus, no transcripciones de convocatorias ni extractos ratificados. Véase [documentación PAU](docs/PAU-GRIEGO-II.md). No se incluyen los archivos docentes privados.

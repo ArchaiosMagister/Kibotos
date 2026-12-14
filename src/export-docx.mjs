@@ -1,4 +1,4 @@
-import {words,validateExam,total} from './model.mjs';
+import {words,assertExportReady,examQuestions} from './model.mjs';
 const X='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R='http://schemas.openxmlformats.org/package/2006/relationships';
 const XML='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
@@ -9,9 +9,9 @@ const paragraph=(r,{center=false,right=false,after=120}={})=>'<w:p><w:pPr><w:spa
 function plain(s,props={},para={}){return String(s??'').split(/\r?\n/).map(line=>paragraph(run(line,props),para)).join('');}
 function marked(p){let at=0,all='';for(const [i,w] of words(p.text).entries()){all+=runs(p.text.slice(at,w.start),{size:26})+run(w.word,{underline:p.marks.includes(i),size:26});at=w.end;}all+=runs(p.text.slice(at),{size:26});return paragraph(all,{after:180});}
 export function documentXML(e){
- validateExam(e);if(!e.a||total(e)!==10)throw Error('Se necesita texto A y una puntuación total de 10.');
+ assertExportReady(e);
  let body=plain(e.title,{bold:true,size:30},{center:true,after:200})+plain([e.course==='greek1'?'Griego I':'Griego II',e.unit,e.date].filter(Boolean).join(' · '))+plain(e.lang==='va'?'Nom i cognoms: __________________________________':'Nombre y apellidos: __________________________________');
- if(e.common)body+=plain(e.common);
+ if(e.common)body+=plain(e.common);if(e.cvProfile){const q=examQuestions(e)[0];body+=plain('1. '+q.prompt+' ('+q.points+' p.)',{bold:true})+plain(q.body);}
  for(const [slot,p] of [['A',e.a],['B',e.b]]){
   if(!p)continue;
   body+=plain((e.b?'Texto '+slot+' · ':'')+p.source.title,{bold:true,size:26})+marked(p);
@@ -19,7 +19,7 @@ export function documentXML(e){
   if(p.syntax)body+=plain((e.lang==='va'?'Fragment per a l’anàlisi sintàctica: ':'Fragmento para análisis sintáctico: ')+p.syntax);
   if(p.glossary.length)body+=plain(p.glossary.map(x=>x.entry+': '+x.meaning).join(' · '),{size:22});
  }
- e.questions.forEach((q,i)=>{body+=plain((i+1)+'. '+q.prompt+' ('+q.points+' p.)',{bold:true});if(q.body)body+=plain(q.body);});
+ examQuestions(e).forEach((q,i)=>{if(e.cvProfile&&i===0)return;body+=plain((i+1)+'. '+q.prompt+' ('+q.points+' p.)',{bold:true});if(q.body)body+=plain(q.body);});
  const sources=[e.a,e.b].filter(p=>p?.source.source);
  if(sources.length){body+=plain('Fuentes / Fonts',{bold:true,size:18});for(const p of sources){const s=p.source.source;body+=plain('Perseus Digital Library, Tufts University · '+s.edition+' · '+s.urn+' · '+p.source.reference+' · '+s.license+' · '+s.url,{size:18});}}
  body+='<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1701" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>';

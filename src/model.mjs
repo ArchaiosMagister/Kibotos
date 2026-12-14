@@ -1,3 +1,4 @@
+import {validateCvProfile,cvQuestions,cvProfileErrors} from './pau-cv.mjs';
 // Kibotos K01: domain model; no DOM and no dependency on the Latin bank.
 export const SCHEMA='kibotos/v1';
 export const KEY='kibotos:v1:workspace';
@@ -19,8 +20,8 @@ export function validateText(t){
 }
 export function makeText(values){return validateText({id:id(),title:'',text:'',author:'',work:'',reference:'',origin:'own',difficulty:'?',tags:[],createdAt:new Date().toISOString(),...clone(values)});}
 export function blankExam(course='greek2',lang='es'){
- const questions=course==='greek1'?[['translation','Traducción del texto',6],['morph','Comprensión morfosintáctica (elige tres de las preguntas propuestas)',3],['lex','Plurilingüismo (elige una de las preguntas propuestas)',1]]:[['translation','Traducción del texto',6],['morph','Análisis morfológico de las palabras subrayadas',1],['syntax','Análisis sintáctico',1],['lex','Etimología',1],['literature','Literatura',1]];
- const va={translation:'Traducció del text',morph:course==='greek1'?'Comprensió morfosintàctica (tria tres de les preguntes proposades)':'Anàlisi morfològica de les paraules subratllades',lex:course==='greek1'?'Plurilingüisme (tria una de les preguntes proposades)':'Etimologia',syntax:'Anàlisi sintàctica',literature:'Literatura'};
+ const questions=course==='greek1'?[['translation','Traducción del texto',6],['morph','Comprensión morfosintáctica (elige tres de las preguntas propuestas)',3],['lex','Plurilingüismo (elige una de las preguntas propuestas)',1]]:[['translation','Traducción del texto',5],['morph','Análisis morfológico de las palabras subrayadas',1],['syntax','Análisis sintáctico',1],['lex','Etimología',1],['literature','Cultura',2]];
+ const va={translation:'Traducció del text',morph:course==='greek1'?'Comprensió morfosintàctica (tria tres de les preguntes proposades)':'Anàlisi morfològica de les paraules subratllades',lex:course==='greek1'?'Plurilingüisme (tria una de les preguntes proposades)':'Etimologia',syntax:'Anàlisi sintàctica',literature:'Cultura'};
  if(lang==='va')for(const q of questions)q[1]=va[q[0]];
  return {id:id(),course,title:(lang==='va'?'Examen de '+(course==='greek1'?'Grec I':'Grec II'):'Examen de '+(course==='greek1'?'Griego I':'Griego II')),lang,type:'partial',date:'',unit:'',a:null,b:null,questions:questions.map(([kind,prompt,points])=>({kind,prompt,points,body:''})),common:'',createdAt:new Date().toISOString()};
 }
@@ -34,7 +35,7 @@ export function validatePassage(p){
 export function validateExam(e){
  ensure(e&&str(e.id,400)&&e.id&&['greek1','greek2'].includes(e.course)&&str(e.title,400)&&str(e.date,30)&&str(e.unit,100)&&['es','va'].includes(e.lang)&&['partial','final','review'].includes(e.type)&&str(e.common,20000)&&Array.isArray(e.questions)&&e.questions.length>0&&e.questions.length<=30,'Examen inválido.');
  ensure(e.questions.every(q=>q&&str(q.kind,60)&&str(q.prompt,2000)&&str(q.body,20000)&&typeof q.points==='number'&&Number.isFinite(q.points)&&q.points>=0&&q.points<=10),'Preguntas inválidas.');
- validatePassage(e.a);validatePassage(e.b);return e;
+ validatePassage(e.a);validatePassage(e.b);if(e.cvProfile){ensure(e.course==='greek2','Perfil exclusivo de Griego II.');validateCvProfile(e.cvProfile);}return e;
 }
 export function passage(t){validateText(t);return {source:clone(t),text:t.text,marks:[],glossary:[],syntax:''};}
 export function replacePassageText(p,text){
@@ -42,7 +43,9 @@ export function replacePassageText(p,text){
  if(p.text!==text){p.text=text;p.marks=[];p.syntax='';p.glossary=[];}
  return p;
 }
-export function total(e){return Math.round(e.questions.reduce((n,q)=>n+q.points,0)*100)/100;}
+export function examQuestions(e){return e.cvProfile?cvQuestions(e):e.questions;}
+export function total(e){return Math.round(examQuestions(e).reduce((n,q)=>n+q.points,0)*100)/100;}
+export function assertExportReady(e){validateExam(e);ensure(e.a&&total(e)===10,'Se necesita un texto A y una puntuación total de 10.');const errors=cvProfileErrors(e);ensure(!errors.length,errors.join(' '));return e;}
 export function emptyState(){return {schema:SCHEMA,texts:[],exam:blankExam(),versions:[],uses:[],collections:[]};}
 export function validateState(s){
  ensure(s&&s.schema===SCHEMA&&Array.isArray(s.texts)&&Array.isArray(s.versions)&&Array.isArray(s.uses)&&Array.isArray(s.collections),'Copia incompatible con Kibotos K01.');
@@ -60,7 +63,7 @@ export function queryTexts(texts,{query='',author='',origin='',tag='',difficulty
 }
 export function saveVersion(s){validateExam(s.exam);const a={id:id(),date:new Date().toISOString(),exam:clone(s.exam)};s.versions.unshift(a);return a;}
 export function restoreVersion(s,versionId){const a=s.versions.find(x=>x.id===versionId);ensure(a,'Versión no encontrada.');saveVersion(s);s.exam={...clone(a.exam),id:id()};return s.exam;}
-export function markUsed(s){validateExam(s.exam);ensure(s.exam.a&&total(s.exam)===10,'Se necesita un texto A y una puntuación total de 10.');const a={id:id(),date:new Date().toISOString(),exam:clone(s.exam)};s.uses.unshift(a);return a;}
+export function markUsed(s){assertExportReady(s.exam);const a={id:id(),date:new Date().toISOString(),exam:clone(s.exam)};s.uses.unshift(a);return a;}
 export function usesOf(s,t){return s.uses.filter(a=>[a.exam.a,a.exam.b].some(p=>p&&(p.source.id===t.id||exactKey(p.text)===exactKey(t.text))));}
 export function head(s){return searchKey(String(s).split(/[,+]/)[0].replace(/\s*\([^)]*\).*/u,''));}
 export function requiredStart(unit){if(unit==='Básicas')return 0;if(unit==='Preposiciones')return 4;const ns=String(unit).match(/\d+/g);return ns?Math.max(...ns.map(Number)):Infinity;}
