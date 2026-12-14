@@ -1,6 +1,7 @@
 // Private, derived analyses only. Does not implement morphology, select lemmas
 // or modify lexical preferences in Lexicon Classicum or academic workspaces.
 import {validateCorpusUnit,prepareAnalysisJob,automaticRecord,reviewRecord} from './analysis-records.mjs';
+import {BACKUP_SCHEMA,BACKUP_STORES,portableJob,validateAnalysisBackup,planAnalysisMerge} from './analysis-backup.mjs';
 export const ANALYSIS_DB='kibotos-analysis-v1';
 const req=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
 const completed=t=>new Promise((resolve,reject)=>{t.oncomplete=()=>resolve();t.onabort=()=>reject(t.error||Error('Transacción abortada.'));});
@@ -107,6 +108,23 @@ export async function openAnalysisStore(){
      ensure(!history.some(r=>r.supersedes===previous.id),'Revisión ya sustituida: conflicto concurrente.');
     }
     await req(reviews.add(row));return row;
+   });
+  },
+  async exportBackup(now=Date.now()){
+   time(now);return tx(stores,'readonly',async(s)=>{
+    const data={schema:BACKUP_SCHEMA,createdAt:now};
+    for(const k of BACKUP_STORES)data[k]=await req(s[k].getAll());
+    data.jobs=data.jobs.map(portableJob);return data;
+   });
+  },
+  async importBackup(raw,options={}){
+   const bundle=await validateAnalysisBackup(raw);
+   return tx(stores,'readwrite',async(s)=>{
+    const current={};for(const k of BACKUP_STORES)current[k]=await req(s[k].getAll());
+    const plan=planAnalysisMerge(current,bundle,options);
+    for(const k of BACKUP_STORES)for(const r of plan.additions[k])await req(s[k].add(r));
+    for(const j of plan.updates)await req(s.jobs.put(j));
+    return plan.stats;
    });
   },
   async stats(){

@@ -35,3 +35,7 @@ Lexicon Classicum `1b675d14d7f633f537ee0174e5fd812d15330d7f`, contrato portable 
 K02.7: originales y jerarquía íntegros, auditoría de cobertura y referencia; en paralelo inventario histórico PAU y cotejo docente. K03.1: inventario de fuentes anotadas, recuperación verificable de convenciones y comparativa del motor común (incluidas las decisiones privadas). K03.2: persistencia y cola de análisis; primera muestra de las tres obras. K03.3: procesamiento completo y auditoría de evidencias, sin ratificaciones automáticas. K04: buscador gramatical y selección pedagógica, preguntas independientes con bloqueo y regeneración, Cuadernos e historial con paridad funcional. No desplegar Kibōtos sin autorización.
 
 Primer inventario verificable de fuentes: [CORPUS-ANOTADOS.md](CORPUS-ANOTADOS.md). El contraste textual y las licencias por capa siguen siendo requisito previo.
+
+## Cambio de prioridad acordado
+
+Lexicon Classicum queda en pausa por decisión docente. No se realizará integración activa, pruebas de convergencia ni modificación de ese repositorio durante esta etapa. Se conserva el contrato como requisito futuro. Avanzar corpus anotados, evidencias y revisión contextual documental, almacenamiento, archivo PAU y funcionalidades docentes que no dependan del motor. No crear un sustituto morfológico ni presentar anotaciones importadas como selector escolar. Cualquier activación posterior requiere autorización y los criterios ya fijados.
