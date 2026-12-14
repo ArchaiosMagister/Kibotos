@@ -10,7 +10,7 @@ function extract(n){
  if(n.getAttributeNS(XML,'lang')&& !/^grc(?:-|$)/.test(n.getAttributeNS(XML,'lang')))return '';
  if(n.localName==='choice'){const a=Array.from(n.children);return extract(a.find(x=>['orig','sic','abbr'].includes(x.localName))||a[0]||n.firstChild||{nodeType:0});}
  if(n.localName==='app'){const a=Array.from(n.children).find(x=>x.localName==='lem');return a?extract(a):'';}
- return Array.from(n.childNodes).map(extract).join(n.localName==='div'?' ':'');
+ return Array.from(n.childNodes).map(c=>{const value=extract(c);return c.nodeType===1&&['p','div','l','lg','said'].includes(c.localName)?' '+value+' ':value;}).join('');
 }
 // Preserve Stephanus subdivisions within page-sized TEI divisions.
 function stephanusSegments(el){
@@ -45,7 +45,8 @@ export function parseTEI(xml,work){
  const license=all(doc,'licence').find(n=>/creativecommons\.org\/licenses\/by-sa\/4\.0/i.test(n.getAttribute('target')||''));
  if(!license)throw Error('Esta edición requiere comprobar manualmente su licencia.');
  const editions=all(body,'div').filter(n=>n.getAttribute('type')==='edition'&&n.getAttributeNS(XML,'lang')==='grc');
- const root=editions.find(n=>n.getAttribute('n')===work.urn)||editions[0]||body;
+ const root=editions.find(n=>n.getAttribute('n')===work.urn);
+ if(!root)throw Error('La edición TEI no coincide con el URN solicitado.');
  if(work.genre==='poetry'){const parts=[];for(const line of all(root,'l')){const n=line.getAttribute('n');const text=extract(line).replace(/\s+/gu,' ').trim();if(!n||!words(text).length)continue;let book='';if(work.citation==='book-line')for(let k=line.parentElement;k&&k!==root;k=k.parentElement)if(k.getAttribute('subtype')==='book'){book=k.getAttribute('n');break;}if(work.citation==='book-line'&&!book)throw Error('Verso sin referencia de libro.');const ref=book?book+'.'+n:n;parts.push({ref,label:ref,text});}if(!parts.length)throw Error('Edición poética sin versos citables.');return {parts,license:license.getAttribute('target'),source:work};}
  const divs=all(root,'div').filter(n=>n.hasAttribute('n')&&!all(n,'div').some(d=>d.hasAttribute('n')));
  const elements=divs.length?divs:all(root,'p');

@@ -1,0 +1,27 @@
+name: Audit Greek library K02
+on:
+  push:
+    branches: [develop/k01-base-griega]
+    paths: ['data/catalog.json','src/library.mjs','scripts/audit-library.py','library-audit/**','.github/workflows/library-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 scripts/audit-library.py
+      - run: npm install --no-save --package-lock=false @playwright/test@1.56.1
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright test --config library-audit/playwright.config.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: greek-library-audit
+          path: |
+            audit-library/manifest.json
+            audit-library/results-*.json

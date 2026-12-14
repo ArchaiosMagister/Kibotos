@@ -1,0 +1,2 @@
+import {defineConfig,devices} from '@playwright/test';
+export default defineConfig({testDir:'.',workers:1,use:{baseURL:'http://127.0.0.1:8124'},webServer:{command:'python3 -m http.server 8124 --bind 127.0.0.1',cwd:process.cwd(),url:'http://127.0.0.1:8124',reuseExistingServer:false},projects:[{name:'chromium',use:{...devices['Desktop Chrome']}},{name:'webkit',use:{...devices['iPad Pro 11'],browserName:'webkit'}}]});
