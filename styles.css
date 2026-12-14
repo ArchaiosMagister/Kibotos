@@ -47,3 +47,9 @@ footer>*{min-width:0;overflow-wrap:anywhere}
 @media print{dialog,.workspace-notice{display:none!important}.preview{padding:0!important}.sticky{max-height:none;overflow:visible}}
 
 @media print{.preview h2,.preview h3{break-after:avoid;page-break-after:avoid}.preview p{orphans:2;widows:2}}
+
+/* Native selects may otherwise impose their longest option as a grid minimum in WebKit. */
+.field{grid-template-columns:minmax(0,1fr)}
+.field>span{min-width:0;overflow-wrap:anywhere}
+.field>input,.field>textarea,.field>select{width:100%;min-width:0;max-width:100%}
+select{max-width:100%;text-overflow:ellipsis}

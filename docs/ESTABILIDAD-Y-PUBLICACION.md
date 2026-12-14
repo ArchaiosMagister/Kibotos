@@ -26,3 +26,5 @@ K04.10d validada (push 49395937165 y PR 49396308382). Se añade protección del 
 K04.11b: se incorpora la recuperación cruzada de una copia académica real a un contexto limpio, con cotejo estructural y reapertura sin red. Se incorpora matriz de interfaz (escritorio, iPad vertical/horizontal y móvil, tres temas, 120% de zoom) y comprobación de desbordamientos, más capturas sintéticas de evidencia. Requiere validar resultados y revisar capturas antes de cerrar el paquete visual.
 
 K04.11c: auditoría documental automatizada de igualdad de contenido, marcas y márgenes entre vista previa, impresión y Word; encabezados sin huérfanos en OpenXML, fuentes en ambas salidas y comprobación de PDF multipágina en Chromium. Se conservan muestras sintéticas en CI. Pendiente resultado, inspección de muestras y prueba real en los dispositivos docentes.
+
+K04.11d/e: pruebas de recuperación limpia y offline superadas en ambos motores en 49398073112. Se corrigen nombres accesibles y selección del DOM de vista previa, además de dos desbordamientos de desplegables en WebKit; la matriz completa y la actualización requieren revalidación.
