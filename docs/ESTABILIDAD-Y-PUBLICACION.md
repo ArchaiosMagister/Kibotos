@@ -32,3 +32,5 @@ K04.11d/e: pruebas de recuperación limpia y offline superadas en ambos motores 
 K04.11f: en K04.11d han pasado 59 unitarias y 54 de 56 recorridos. PWA y documentos aprobados; sólo quedan los dos desbordamientos WebKit ya abordados en K04.11e. Se incorpora el cotejo y los avisos de dependencias, la documentación de privacidad y una prueba de despliegue bajo /Kibotos/ (ruta de proyecto), con exportación Word offline. No se otorga licencia general del código sin decisión del titular.
 
 K04.11g: inspección directa de capturas y documentos de K04.11d (artefacto 16811578412) revela una página residual con el final de una URL en el render LibreOffice del examen Word. Corrección de párrafos multilínea/atribuciones y separación visual de metadatos. Revalidación de documentos reales pendiente; no se modifica texto, puntos, márgenes ni tipografía.
+
+K04.11h: no se considera resuelto el desbordamiento por el primer ajuste: 49399353858 todavía 54/56. Se modifica específicamente el espacio y apariencia cerrada de los selectores largos, sin sustituir el menú nativo. Pruebas originales intactas; CI pendiente.

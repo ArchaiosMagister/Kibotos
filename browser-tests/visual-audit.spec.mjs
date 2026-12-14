@@ -20,7 +20,7 @@ for(const [size,width,height] of cases){
    const layout=await page.evaluate(dialog=>{
     const root=document.documentElement,visible=n=>n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden';
     const target=dialog?document.querySelector('dialog[open]'):document.querySelector('main');
-    const over=target?[...target.querySelectorAll('button:not(.word),.button,.field,.gloss-row,.panel')].filter(n=>visible(n)&&n.clientWidth>0&&n.scrollWidth>n.clientWidth+3).slice(0,12).map(n=>({class:n.className||n.tagName,text:n.textContent.slice(0,100),extra:n.scrollWidth-n.clientWidth})):[];
+    const over=target?[...target.querySelectorAll('button:not(.word),.button,.field,.gloss-row,.panel')].filter(n=>visible(n)&&n.clientWidth>0&&n.scrollWidth>n.clientWidth+3).slice(0,12).map(n=>({class:n.className||n.tagName,text:n.textContent.slice(0,100),extra:n.scrollWidth-n.clientWidth,children:[...n.children].map(c=>({tag:c.tagName,width:Math.round(c.getBoundingClientRect().width),scroll:c.scrollWidth,client:c.clientWidth,appearance:getComputedStyle(c).appearance}))})):[];
     const d=dialog?target?.getBoundingClientRect():null;
     return {width:root.clientWidth,scroll:root.scrollWidth,over,dialog:d?{left:d.left,right:d.right,top:d.top,bottom:d.bottom,height:innerHeight}:null};
    },dialog);
