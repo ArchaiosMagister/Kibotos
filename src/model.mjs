@@ -1,3 +1,4 @@
+import {validateTeacherReading,validateTeacherBundle,teacherMetadata} from './teacher-readings.mjs';
 import {sourceProvider} from './library-source.mjs';
 import {validateArchiveDocument,validateArchiveBundle} from './pau-archive.mjs';
 import {validateCvProfile,cvQuestions,cvProfileErrors} from './pau-cv.mjs';
@@ -13,13 +14,15 @@ export const TAGS=["Primera declinación","Segunda declinación","Tercera declin
 const ensure=(condition,message)=>{if(!condition)throw Error(message);};
 const str=(s,max=200000)=>typeof s==='string'&&s.length<=max;
 export const isLiterary=t=>t.genre==='poetry'||t.pau?.purpose==='commentary';
+export const isTranslationEligible=t=>!isLiterary(t)&&(t.origin!=='teacher'||t.teacherReading?.scope==='translation-candidate');
 export function validateText(t){
  ensure(t&&str(t.id,400)&&t.id&&str(t.title,400)&&t.title.trim()&&str(t.text)&&words(t.text).length>0,'Ficha griega inválida.');
- ensure(['own','library','pau'].includes(t.origin)&&str(t.author,400)&&str(t.work,400)&&str(t.reference,600),'Procedencia inválida.');
+ ensure(['own','library','pau','teacher'].includes(t.origin)&&str(t.author,400)&&str(t.work,400)&&str(t.reference,600),'Procedencia inválida.');
  ensure(['B','M','A','?'].includes(t.difficulty)&&Array.isArray(t.tags)&&t.tags.every(a=>a&&TAGS.includes(a.concept)&&str(a.evidence,1000)&&a.evidence.trim()&&t.text.includes(a.evidence)&&((a.start===undefined&&a.end===undefined)||(Number.isSafeInteger(a.start)&&Number.isSafeInteger(a.end)&&a.start>=0&&a.end>a.start&&t.text.slice(a.start,a.end)===a.evidence))),'Etiquetas sin evidencia válida.');
  if(t.genre!==undefined)ensure(['prose','poetry','unknown'].includes(t.genre),'Género inválido.');
  if(t.origin==='library')ensure(t.source&&str(t.source.urn,600)&&t.source.urn.startsWith('urn:cts:greekLit:')&&str(t.source.url,2000)&&sourceProvider(t.source)!==null&&str(t.source.license,300)&&t.source.license&&str(t.source.edition,600),'Fuente bibliográfica incompleta.');
  if(t.origin==='pau')ensure(t.pau&&str(t.pau.region,100)&&t.pau.region.trim()&&Number.isInteger(t.pau.year)&&t.pau.year>=1990&&t.pau.year<=2100&&str(t.pau.session,100)&&t.pau.session.trim()&&str(t.pau.source,2000)&&t.pau.source.trim(),'Convocatoria PAU incompleta.');
+ if(t.origin==='teacher')validateTeacherReading(t.teacherReading,t);
  return t;
 }
 export function makeText(values){return validateText({id:id(),title:'',text:'',author:'',work:'',reference:'',origin:'own',difficulty:'?',tags:[],createdAt:new Date().toISOString(),...clone(values)});}
@@ -64,6 +67,7 @@ export function findDuplicate(texts,t){return texts.find(x=>x.id!==t.id&&exactKe
 // Documentary identity is not textual identity. Keep independent editions,
 // references, exam sessions and options, even when their Greek is identical.
 export function documentaryIdentity(t){
+ if(t.origin==='teacher')return JSON.stringify(['teacher',t.teacherReading.document.id,t.teacherReading.key]);
  if(t.origin==='library')return JSON.stringify(['library',t.source.urn,t.source.url,t.reference,exactKey(t.text)]);
  if(t.origin==='pau')return JSON.stringify(['pau',t.pau.region,t.pau.year,t.pau.session,t.pau.documentId||t.pau.source,t.pau.option||t.reference,t.pau.purpose||'translation',t.pau.option?'':exactKey(t.text)]);
  return null;
@@ -90,7 +94,7 @@ export function importLibraryReferences(s,items){
 // JS UTF-16 offsets preserve the exact polytonic source; no accent folding.
 export function evidenceLocations(text,evidence){const found=[];if(typeof evidence!=='string'||!evidence.trim())return found;for(let from=0;;){const start=text.indexOf(evidence,from);if(start<0)break;found.push({start,end:start+evidence.length});from=start+1;}return found;}
 export function anchorEvidence(text,concept,evidence,occurrence){const locations=evidenceLocations(text,evidence);ensure(TAGS.includes(concept)&&locations.length,'Evidencia literal no encontrada.');ensure(Number.isInteger(occurrence)&&occurrence>=0&&occurrence<locations.length,'Selecciona una ocurrencia concreta.');return {concept,evidence,...locations[occurrence]};}
-export function updateText(s,t){validateText(t);const i=s.texts.findIndex(x=>x.id===t.id);ensure(i>=0,'Ficha no encontrada.');const old=s.texts[i];ensure(old.origin===t.origin,'No puede cambiarse la procedencia.');if(old.origin!=='own')for(const k of ['text','author','work','reference','source','pau','genre'])ensure(JSON.stringify(old[k])===JSON.stringify(t[k]),'El testimonio original es inmutable; crea una adaptación propia.');if(t.origin==='own'&&old.text!==t.text)ensure(!findDuplicate(s.texts,t),'Texto idéntico ya presente.');s.texts[i]=clone(t);}
+export function updateText(s,t){validateText(t);const i=s.texts.findIndex(x=>x.id===t.id);ensure(i>=0,'Ficha no encontrada.');const old=s.texts[i];ensure(old.origin===t.origin,'No puede cambiarse la procedencia.');if(old.origin!=='own')for(const k of ['text','author','work','reference','source','pau','genre','teacherReading'])ensure(JSON.stringify(old[k])===JSON.stringify(t[k]),'El testimonio original es inmutable; crea una adaptación propia.');if(t.origin==='own'&&old.text!==t.text)ensure(!findDuplicate(s.texts,t),'Texto idéntico ya presente.');s.texts[i]=clone(t);}
 export function queryTexts(texts,{query='',author='',origin='',tag='',difficulty=''}={}){
  const q=searchKey(query);return texts.filter(t=>(!author||t.author===author)&&(!origin||t.origin===origin)&&(!tag||t.tags.some(x=>x.concept===tag))&&(!difficulty||t.difficulty===difficulty)&&(!q||searchKey([t.title,t.author,t.work,t.reference,t.text,...t.tags.map(a=>a.concept)].join(' ')).includes(q)));
 }
@@ -136,4 +140,18 @@ export function importPauArchive(s,bundle){
   }
  }
  validateState(draft);s.texts=draft.texts;s.pauDocuments=draft.pauDocuments;return result;
+}
+
+export function importTeacherReadings(s,bundle){
+ validateTeacherBundle(bundle);
+ const draft=clone(s),result={added:0,existing:0,candidates:0,context:0,mixed:0};
+ for(const p of bundle.readings){
+  const metadata=teacherMetadata(bundle.document,p);
+  const t=makeText({id:'teacher:'+bundle.document.sha256+':'+p.key,origin:'teacher',genre:p.genre,title:p.title,author:p.author,work:p.work,reference:p.reference,text:p.text,teacherReading:metadata});
+  const old=draft.texts.find(x=>documentaryIdentity(x)===documentaryIdentity(t));
+  if(old){ensure(old.text===t.text&&old.author===t.author&&old.work===t.work&&old.reference===t.reference&&JSON.stringify(old.teacherReading)===JSON.stringify(t.teacherReading),'Conflicto en el documento docente; no se ha sobrescrito.');result.existing++;}
+  else{addText(draft,t);result.added++;}
+  result[p.scope==='translation-candidate'?'candidates':p.scope==='context-with-translation'?'context':'mixed']++;
+ }
+ validateState(draft);s.texts=draft.texts;return result;
 }

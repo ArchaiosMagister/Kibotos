@@ -1,0 +1,682 @@
+{
+  "schema": "kibotos/library-audit/v1",
+  "commit": "eaab8e23f86fee60974fde6c8f6c9b77cdddc1b5",
+  "workflow": 49372150803,
+  "engines": [
+    "chromium",
+    "webkit"
+  ],
+  "identical": true,
+  "editions": [
+    {
+      "urn": "urn:cts:greekLit:tlg0032.tlg001.perseus-grc2",
+      "work": "Helénicas",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0032/tlg001/tlg0032.tlg001.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0032.tlg001.perseus-grc2.xml",
+      "sha256": "82c5e91c392f3ff407fb16645a8b57c9cfd23ff0ff24785a6b8b209add864f59",
+      "bytes": 988022,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "eec7611d2141c9d4518e85a8b188ff8c50232b7942a665f99cbef0be6591711c",
+      "parts": 1145,
+      "first": "1.1.1",
+      "last": "7.5.27",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0032.tlg003.perseus-grc2",
+      "work": "Económico",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0032/tlg003/tlg0032.tlg003.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0032.tlg003.perseus-grc2.xml",
+      "sha256": "730a24656dd03bbfd3c5c5e3f28a813aeedee85c18ec89e732a5477e70ef2f59",
+      "bytes": 254691,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "6d2bd2ee2ed875fe7c57276167ca396ca73ed31a59b196e2e016e64a647abf14",
+      "parts": 397,
+      "first": "1.1",
+      "last": "21.12",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0540.tlg001.perseus-grc2",
+      "work": "Sobre el asesinato de Eratóstenes",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0540/tlg001/tlg0540.tlg001.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0540.tlg001.perseus-grc2.xml",
+      "sha256": "d730eca2f85401bf962ccb38ac60bf1b1471e5452d4f115ec7abc61e6b565eb2",
+      "bytes": 47969,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "localMatches": true,
+      "contentDigest": "25a40ca9a0e25c7f02d2defd99a12cbe2cbf062f599b64d733ada3f51ffe5359",
+      "parts": 50,
+      "first": "1",
+      "last": "50",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0540.tlg012.perseus-grc2",
+      "work": "Contra Eratóstenes",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0540/tlg012/tlg0540.tlg012.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0540.tlg012.perseus-grc2.xml",
+      "sha256": "fcfd84ec62ddb1ca15ac5e28fd4406f105f0c18bd50af9901a69d663a47d8067",
+      "bytes": 101714,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "3026d730fab3aabbf12bbe521c9897fb3ec4ddc8260ce8dd6f14065b12000c5b",
+      "parts": 100,
+      "first": "1",
+      "last": "100",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0059.tlg002.perseus-grc2",
+      "work": "Apología de Sócrates",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0059/tlg002/tlg0059.tlg002.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0059.tlg002.perseus-grc2.xml",
+      "sha256": "ca0a81e96e866bdb32fecbf0f94033d986c4fb45febbab22cab8e0e393273653",
+      "bytes": 120676,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "f4d0a5537de07e63aee8768d9344103b79c434f11822e470a57fa7501c9af51e",
+      "parts": 125,
+      "first": "17a",
+      "last": "42a",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0059.tlg003.perseus-grc2",
+      "work": "Critón",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0059/tlg003/tlg0059.tlg003.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0059.tlg003.perseus-grc2.xml",
+      "sha256": "8083e9b4dadf7d7e49ed0f6ea5ce787bffcc1ea1d3a5f329e795f129b4450701",
+      "bytes": 66831,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "localMatches": true,
+      "contentDigest": "8918af8a1021c436ff9aa8572b7ecc6e67ce64a9fb03aa39c16a50912f875661",
+      "parts": 59,
+      "first": "43a",
+      "last": "54e",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0016.tlg001.perseus-grc2",
+      "work": "Historias",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0016/tlg001/tlg0016.tlg001.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0016.tlg001.perseus-grc2.xml",
+      "sha256": "e6b87d6a1cc3c5cf676dbf897ceb76d12c1019c62d7953e05cc05042bfba0b93",
+      "bytes": 2951175,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "c08846a0bedbadb0e89a6fe4c2d05d51def7169700f57e276e6a172ae6eb2da8",
+      "parts": 4335,
+      "first": "1.1.0",
+      "last": "9.122.4",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0007.tlg001.perseus-grc2",
+      "work": "Teseo",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0007/tlg001/tlg0007.tlg001.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0007.tlg001.perseus-grc2.xml",
+      "sha256": "5641c46e8ef6fac54864ef6a4689f049c824e1ad8b93df5c6f60405cfa05c214",
+      "bytes": 127228,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "ee5e3abbeadff8167b98f4e25a63a164f59f0b732fd98cd8b305ea77720c44e2",
+      "parts": 131,
+      "first": "1.1",
+      "last": "36.4",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0099.tlg001.perseus-grc2",
+      "work": "Geografía",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0099/tlg001/tlg0099.tlg001.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0099.tlg001.perseus-grc2.xml",
+      "sha256": "5c44c39ccfb0c2fbd096354987b39195edbd1cb63c03339c61f70fc7e8e2032d",
+      "bytes": 3783851,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "d77a6e296db7e98e7d6bd401783229f4e3f59539aa7e2949c232cae243edd539",
+      "parts": 1580,
+      "first": "1.1.1",
+      "last": "17.3.25",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0548.tlg002.perseus-grc2",
+      "work": "Epítome",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0548/tlg002/tlg0548.tlg002.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0548.tlg002.perseus-grc2.xml",
+      "sha256": "d9de315c232ef156718dee055cdbdd1c478f210408279476df15b79a63d6360a",
+      "bytes": 153147,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "localMatches": true,
+      "contentDigest": "1f09ef9d73545649ecc775f0dabfd2770d8b7147c6d9867c8e98900d41e86c3b",
+      "parts": 173,
+      "first": "1.1",
+      "last": "7.40",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0548.tlg001.perseus-grc2",
+      "work": "Biblioteca",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0548/tlg001/tlg0548.tlg001.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0548.tlg001.perseus-grc2.xml",
+      "sha256": "c2fe0f80e7ce074ba2211569a9529820244e0dbf09ca38c20d8f7e04c9fdc8f0",
+      "bytes": 439671,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "882de1cfd304eafff6fc5068d21310e9b42758cdad1e6ce2a3e08126268f0d9f",
+      "parts": 209,
+      "first": "1.1.1",
+      "last": "3.16.2",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0059.tlg022.perseus-grc2",
+      "work": "Protágoras",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0059/tlg022/tlg0059.tlg022.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0059.tlg022.perseus-grc2.xml",
+      "sha256": "1ff1780c6c39fb7affa4ab7956b9f22e7c372486fc7711243a189b51101d09a5",
+      "bytes": 259828,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "localMatches": true,
+      "contentDigest": "32ddd312a7f7775bf63496ae0cd7941e0c2d21a1bacf2d4bab4ddb2ab16aff0a",
+      "parts": 265,
+      "first": "309a",
+      "last": "362a",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0059.tlg005.perseus-grc2",
+      "work": "Crátilo",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0059/tlg005/tlg0059.tlg005.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0059.tlg005.perseus-grc2.xml",
+      "sha256": "b55c8e9dbc6b5a2eabea4e1a55db8ee855ac06996eb93bf39771570de4f51c9f",
+      "bytes": 293724,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "09dfa2e4408c03ab2cbcc0b7de39c1eef0dcac00f623bcd04544f51446bc849c",
+      "parts": 286,
+      "first": "383a",
+      "last": "440e",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0032.tlg006.perseus-grc2",
+      "work": "Anábasis",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0032/tlg006/tlg0032.tlg006.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0032.tlg006.perseus-grc2.xml",
+      "sha256": "828fc2be2050a451f1a003f0403f83d9347f500bf95e625c8a4d8af6e5e8a876",
+      "bytes": 887660,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "675f3b2f89d4c8dde67e6be6c9151b8a7cac92b417cb8dd2d01fb8181a5e294c",
+      "parts": 1457,
+      "first": "1.1.1",
+      "last": "7.8.24",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0032.tlg002.perseus-grc2",
+      "work": "Recuerdos de Sócrates",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0032/tlg002/tlg0032.tlg002.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0032.tlg002.perseus-grc2.xml",
+      "sha256": "5d5a5e35f223b08bfc8e35b0ba6322422d73c04c30ee2072f6d12dad62dc2f96",
+      "bytes": 513608,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "b4040a0c28e5506f04c9ef2ef7b82416f29989f6fa7454903a93a73784818e17",
+      "parts": 608,
+      "first": "1.1.1",
+      "last": "4.8.11",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0032.tlg004.perseus-grc2",
+      "work": "Banquete",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0032/tlg004/tlg0032.tlg004.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0032.tlg004.perseus-grc2.xml",
+      "sha256": "2d2e0c55fb42793fdf1c9013909e0017fe746eaaa82f42d12c138c9fca7085da",
+      "bytes": 157103,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "5e0a3d81d3e4476ed75e92cf91f240b432d03cd533dd6a3c1beaff10698a9b0b",
+      "parts": 196,
+      "first": "1.1",
+      "last": "9.7",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0540.tlg024.perseus-grc2",
+      "work": "En defensa del inválido",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0540/tlg024/tlg0540.tlg024.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0540.tlg024.perseus-grc2.xml",
+      "sha256": "2713f2cf55ff33673ce4c58eb2c63687851340342e7de0467598b40c51d91db0",
+      "bytes": 28875,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "f2112be320a79a673fa178914b2ae4cff532b5c287c87479b51635aec214293a",
+      "parts": 27,
+      "first": "1",
+      "last": "27",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0540.tlg025.perseus-grc2",
+      "work": "Defensa contra una acusación de derribar la democracia",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0540/tlg025/tlg0540.tlg025.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0540.tlg025.perseus-grc2.xml",
+      "sha256": "a8a1545bee2331f6b243a4a79476fb1f15912f78dc192ee3eb82a8a1bc84988f",
+      "bytes": 40116,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "65a17a819b4e227f58f116aa74794d489f50fc5190cfbdb4900bcc2261a0e841",
+      "parts": 35,
+      "first": "1",
+      "last": "35",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0007.tlg002.perseus-grc2",
+      "work": "Rómulo",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0007/tlg002/tlg0007.tlg002.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0007.tlg002.perseus-grc2.xml",
+      "sha256": "5366aeb494240e01e23e4df088bd79c66007e49cbcbe973080446cc118412636",
+      "bytes": 151319,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "beb2249e9ff800e8c943b4a28949222cc2c472ac486afc1ee39d1af25fc604fa",
+      "parts": 161,
+      "first": "1.1",
+      "last": "29.7",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0012.tlg002.perseus-grc2",
+      "work": "Odisea",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0012/tlg002/tlg0012.tlg002.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0012.tlg002.perseus-grc2.xml",
+      "sha256": "afb9cf6d9f2d0ef1d44cf73192123dd002cf1138f87eea27fc816670adfce49a",
+      "bytes": 1558079,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "f8e3971b5d822aabfb0a49a2532be28d7142e7ebb9a2a2ba3830eaf6d0e7543c",
+      "parts": 12107,
+      "first": "1.1",
+      "last": "24.548",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0011.tlg002.perseus-grc2",
+      "work": "Antígona",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0011/tlg002/tlg0011.tlg002.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0011.tlg002.perseus-grc2.xml",
+      "sha256": "f5d2f4989ca5a71076f808eefd08b5d74e543f76fe219f9eb38c9cd5cb571846",
+      "bytes": 184613,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "63b161b112e65d4aa891966ca617807fcb4fc6c0173547d9818b5e4d3d031b2c",
+      "parts": 1257,
+      "first": "1",
+      "last": "1353",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0019.tlg007.perseus-grc2",
+      "work": "Lisístrata",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0019/tlg007/tlg0019.tlg007.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0019.tlg007.perseus-grc2.xml",
+      "sha256": "3a4cb4e7b9e2df324b6c841e97adb54d47e77f7a8bb2e099ccab12bb933538e9",
+      "bytes": 250858,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "c9be88edb42bb2a3bb36f6631da3ed42c4b29c087c1c7be57d166ba695b62868",
+      "parts": 1440,
+      "first": "1",
+      "last": "1320",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0032.tlg007.perseus-grc2",
+      "work": "Ciropedia",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0032/tlg007/tlg0032.tlg007.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0032.tlg007.perseus-grc2.xml",
+      "sha256": "2bb8735ec3cc3083d329d9b0c98bfbb1353cc23c5e3bdca2ce63714de080fa37",
+      "bytes": 1126869,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "651ef4bbd6997921d4ce6b30264964292536b14019595dccece5d604b2c9d16e",
+      "parts": 1408,
+      "first": "1.1.1",
+      "last": "8.8.27",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0059.tlg004.perseus-grc2",
+      "work": "Fedón",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0059/tlg004/tlg0059.tlg004.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0059.tlg004.perseus-grc2.xml",
+      "sha256": "f7e26d7d4126e46f6546600ae9ad445836814fad8c3551e1a5b0f454f3e9e1a6",
+      "bytes": 466927,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "8a53953b3660e4aec98d254a9c7941afe029c80fa66231ff90f8ae196640f90f",
+      "parts": 285,
+      "first": "57a",
+      "last": "118a",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0007.tlg004.perseus-grc2",
+      "work": "Licurgo",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0007/tlg004/tlg0007.tlg004.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0007.tlg004.perseus-grc2.xml",
+      "sha256": "e19fa1fe43c789f14eee24f047c49e43a3ed59552b1d57e57dc05331b2ff823e",
+      "bytes": 156510,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "91b9b51de6d3615757d6d5ec4157e611ca03aba1f23ed506e76d87162b51cb76",
+      "parts": 153,
+      "first": "1.1",
+      "last": "31.5",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0062.tlg001.perseus-grc2",
+      "work": "Fálaris",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0062/tlg001/tlg0062.tlg001.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0062.tlg001.perseus-grc2.xml",
+      "sha256": "92cd254311b1f77941ccd17c04f364146460aa89f184654c7cb914c6164e9d3a",
+      "bytes": 45609,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "0e80754fd5ed5d45743e6ac1e75e299caf410f6913349464ae114eb289234f3c",
+      "parts": 27,
+      "first": "1.1",
+      "last": "2.13",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0020.tlg001.perseus-grc2",
+      "work": "Teogonía",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0020/tlg001/tlg0020.tlg001.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0020.tlg001.perseus-grc2.xml",
+      "sha256": "846289213bae92120391e15e67d19f539d2809c4dab14ce8a9f614a376a7b1dd",
+      "bytes": 189226,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "8a0a5def3d2ad66d01d5e833db319504e8327800bebfd870ee49e6e013addedf",
+      "parts": 1030,
+      "first": "1",
+      "last": "1022",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0059.tlg011.perseus-grc2",
+      "work": "Banquete",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0059/tlg011/tlg0059.tlg011.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0059.tlg011.perseus-grc2.xml",
+      "sha256": "02c018b6833b6c3536851ce4c8dd2d3030246586b5abdf47ef5d9ecbdd393838",
+      "bytes": 246620,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "d4ddda1856dde1e2a01fc782020d367f7349e255869c65568ca149589d3b4a07",
+      "parts": 257,
+      "first": "172a",
+      "last": "223d",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0003.tlg001.perseus-grc2",
+      "work": "Historia de la guerra del Peloponeso",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0003/tlg001/tlg0003.tlg001.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0003.tlg001.perseus-grc2.xml",
+      "sha256": "dc2251d50d9c3dfa26c00e2fd186b3641b665ae7f3c2520922124c0e86cad9e0",
+      "bytes": 2838961,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "32570612cf2ee06bb718651c7482e3afce95968c38f8cb32947114e588a41c88",
+      "parts": 3587,
+      "first": "1.1.1",
+      "last": "8.109.2",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0014.tlg001.perseus-grc2",
+      "work": "Primera olintíaca",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0014/tlg001/tlg0014.tlg001.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0014.tlg001.perseus-grc2.xml",
+      "sha256": "26a51c63b0fc2ea7ec2f7682b32234fec1a69be00d43c8fca79ed2ff8ae354b6",
+      "bytes": 28488,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "6c2fc54f4472a124fce4e5eb63c6c00688bc43d1c67c978d0785b246f88f996e",
+      "parts": 28,
+      "first": "1",
+      "last": "28",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0540.tlg002.perseus-grc2",
+      "work": "Discurso fúnebre",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0540/tlg002/tlg0540.tlg002.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0540.tlg002.perseus-grc2.xml",
+      "sha256": "9b37450645451954f36025fb1298fa2c88ddc93f13aa26527709cca506db8a66",
+      "bytes": 71330,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "f786d1e1203a684eb0d3a3431587496b7ade6dfad6dc1b52ebe633ee0f65fffd",
+      "parts": 81,
+      "first": "1",
+      "last": "81",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0010.tlg001.perseus-grc2",
+      "work": "Contra Eutino",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0010/tlg001/tlg0010.tlg001.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0010.tlg001.perseus-grc2.xml",
+      "sha256": "c114e4219bbb13a0b9a8a27818c9724f76066ea8d7ca70c8dbeb3511c15f6660",
+      "bytes": 23452,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "db58c5a69c1afd95f937605048d98f2b9ec3c44fb49edb419320b82b2845b527",
+      "parts": 21,
+      "first": "1",
+      "last": "21",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0032.tlg011.perseus-grc2",
+      "work": "Poroi o Sobre los ingresos",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0032/tlg011/tlg0032.tlg011.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0032.tlg011.perseus-grc2.xml",
+      "sha256": "031797d4e1a8f49e17583f0b8828969c142ce5ed11b378e6484073c112a749a7",
+      "bytes": 61706,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "af66649fca3444661ca5c5f9e4e6e755c597785969832e5c5ff702882b9cd1b3",
+      "parts": 97,
+      "first": "1.1",
+      "last": "6.3",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0062.tlg006.perseus-grc2",
+      "work": "Elogio de la mosca",
+      "url": "https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/daa9bbe6fd77ade271b9fd90838dddd1edb6ea55/data/tlg0062/tlg006/tlg0062.tlg006.perseus-grc2.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0062.tlg006.perseus-grc2.xml",
+      "sha256": "078d56032ca259b3986b254d529a6a122a56e9431f0381c884870143c793a374",
+      "bytes": 21596,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "3fc25c4ca66e44f42dcce5484a6cce5624b47f16c3d22eba070178e7c3836796",
+      "parts": 12,
+      "first": "1",
+      "last": "12",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0096.tlg002.1st1K-grc1",
+      "work": "Fábulas (Halm)",
+      "url": "https://raw.githubusercontent.com/OpenGreekAndLatin/First1KGreek/ed91552c52530c8f5a3ddf2dd767e899372a804c/data/tlg0096/tlg002/tlg0096.tlg002.1st1K-grc1.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0096.tlg002.1st1K-grc1.xml",
+      "sha256": "26509926a34ca95a418c5821d08577f421ff5657d108f1c831e378c8c33a6e5d",
+      "bytes": 577664,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "8e9deac32535814a1315816d6bc1914a2c16cb62c89c5f577fe648368fcecd99",
+      "parts": 522,
+      "first": "1",
+      "last": "426",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0096.tlg002.opp-grc3",
+      "work": "Fábulas (Chambry)",
+      "url": "https://raw.githubusercontent.com/OpenGreekAndLatin/First1KGreek/ed91552c52530c8f5a3ddf2dd767e899372a804c/data/tlg0096/tlg002/tlg0096.tlg002.opp-grc3.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0096.tlg002.opp-grc3.xml",
+      "sha256": "884ce32a6e4cdde7c95ffa5aac1cf780e252cdaed58b5d5bb2114453405c66e1",
+      "bytes": 474675,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "608e665cc476de34fd52f5de52320efeb3ae8b6c4dd0d280ce17346744d2e412",
+      "parts": 384,
+      "first": "1.1",
+      "last": "144.1",
+      "duplicateRefs": [],
+      "uncited": 0
+    },
+    {
+      "urn": "urn:cts:greekLit:tlg0061.tlg001.1st1K-grc1",
+      "work": "Lucio o el asno",
+      "url": "https://raw.githubusercontent.com/OpenGreekAndLatin/First1KGreek/ed91552c52530c8f5a3ddf2dd767e899372a804c/data/tlg0061/tlg001/tlg0061.tlg001.1st1K-grc1.xml",
+      "status": "parsed",
+      "file": "audit-library/tlg0061.tlg001.1st1K-grc1.xml",
+      "sha256": "59a696cabb3696b8ad31513d6b068db2455090088e858cb5496eeb9e7149b531",
+      "bytes": 130171,
+      "licenses": [
+        "https://creativecommons.org/licenses/by-sa/4.0/"
+      ],
+      "contentDigest": "4e53f2dc254cf61f89e9c61d5c60663d247a9bfddb19d906f08de8e5b58c8a20",
+      "parts": 56,
+      "first": "1",
+      "last": "56",
+      "duplicateRefs": [],
+      "uncited": 0
+    }
+  ]
+}

@@ -486,7 +486,9 @@
     "provider": "first1k",
     "genre": "prose",
     "license": "CC BY-SA 4.0",
-    "extractionStatus": "header-checked"
+    "extractionStatus": "browser-audited",
+    "sha256": "26509926a34ca95a418c5821d08577f421ff5657d108f1c831e378c8c33a6e5d",
+    "parts": 522
   },
   {
     "author": "Esopo",
@@ -499,7 +501,9 @@
     "provider": "first1k",
     "genre": "prose",
     "license": "CC BY-SA 4.0",
-    "extractionStatus": "header-checked"
+    "extractionStatus": "browser-audited",
+    "sha256": "884ce32a6e4cdde7c95ffa5aac1cf780e252cdaed58b5d5bb2114453405c66e1",
+    "parts": 384
   },
   {
     "author": "Pseudo-Luciano",
@@ -512,6 +516,8 @@
     "provider": "first1k",
     "genre": "prose",
     "license": "CC BY-SA 4.0",
-    "extractionStatus": "header-checked"
+    "extractionStatus": "browser-audited",
+    "sha256": "59a696cabb3696b8ad31513d6b068db2455090088e858cb5496eeb9e7149b531",
+    "parts": 56
   }
 ]
