@@ -1,10 +1,12 @@
 # Κιβωτός · Kibotos
 
-Banco de textos griegos y creador de exámenes **Δοκιμαστής (Dokimastes)**, aplicación hermana de Scrinium. K01 es un desarrollo preliminar, no una publicación docente certificada.
+Banco de textos griegos y creador de exámenes **Δοκιμαστής (Dokimastes)**, aplicación hermana de Scrinium. La rama de desarrollo prepara 1.0.0-rc.1, candidato de prueba local. No es una publicación estable ni una autorización para usar datos reales sin copia previa.
 
 ## Ejecutar
 
 Node 22+: `npm test`. Para probar la interfaz: `python3 -m http.server 8123` y abrir http://localhost:8123/. No se debe abrir mediante file:// (módulos ES y PWA requieren un servidor).
+
+El ZIP del candidato sólo se genera en CI tras aprobar las pruebas unitarias y de navegador sobre el mismo commit. Incluye una carpeta `site/`, instrucciones de prueba y un inventario SHA-256. No publica GitHub Pages. Véase [prueba del candidato](docs/PRUEBA-CANDIDATO.md).
 
 ## Alcance y fuentes
 

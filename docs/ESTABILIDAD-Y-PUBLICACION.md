@@ -34,3 +34,6 @@ K04.11f: en K04.11d han pasado 59 unitarias y 54 de 56 recorridos. PWA y documen
 K04.11g: inspección directa de capturas y documentos de K04.11d (artefacto 16811578412) revela una página residual con el final de una URL en el render LibreOffice del examen Word. Corrección de párrafos multilínea/atribuciones y separación visual de metadatos. Revalidación de documentos reales pendiente; no se modifica texto, puntos, márgenes ni tipografía.
 
 K04.11h: no se considera resuelto el desbordamiento por el primer ajuste: 49399353858 todavía 54/56. Se modifica específicamente el espacio y apariencia cerrada de los selectores largos, sin sustituir el menú nativo. Pruebas originales intactas; CI pendiente.
+
+## K04.12a · Preparación de 1.0.0-rc.1
+Se marca el candidato como preliminar. El empaquetado usa lista explícita de archivos de distribución coincidente con la precaché, comprueba los bytes contra HEAD, inventario SHA-256 y paquete reproducible. El artefacto sólo se genera tras aprobar unitarias y navegador en el mismo commit; no publica Pages. [Recorrido de aceptación Mac/iPad](PRUEBA-CANDIDATO.md). Aún deben pasar la matriz completa y la prueba docente real.
