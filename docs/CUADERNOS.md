@@ -1,0 +1,11 @@
+# K04.3a · Cuadernos (primera fase editorial)
+
+Referencia funcional: Scrinium, 9a1e69f, README y vendor/cuaderno/README.md. Cada aparición es una copia editorial de una ficha reutilizable; actualización desde banco explícita. No se toca el motor de Scrinium ni Lexicon.
+
+- Cuadernos: creación, selección y edición manual, tarjetas por orden, descartes recuperables, incorporación múltiple desde Banco propio y desde el buscador gramatical. Se conserva el testimonio completo, título docente, preguntas, subrayados, fragmento sintáctico, vocabulario y notas privadas. Las notas no se imprimen.
+- Vista previa sincronizada con los campos de edición; guardar explícitamente crea una revisión del diario (guardar sin cambios no duplica). Borrador en memoria durante navegación, aviso al cerrar o cambiar de cuaderno. IndexedDB independiente de exámenes y análisis. Conflicto de cabecera entre pestañas impide sobrescribir. Recuperar una revisión antigua crea otra, conserva las posteriores. Registro de uso explícito apunta a la revisión exacta.
+- Word y PDF reutilizan el formato y exportador de Kibotos, con atribución y márgenes 3 cm izquierda/2,5 resto. Sin solucionario ni autocorrección. Impresión mediante navegador.
+- Copia individual JSON del diario íntegro y usos; importación validada, idempotente y no destructiva. Se acepta extensión lineal y se rechaza divergencia. No se vuelve atrás al importar una copia anterior.
+- Programación provisional por conceptos con papeles fondo/progresivo/excluido y orden; advertencias por etiquetas registradas, sin inferir ausencias ni seleccionar automáticamente. La programación de cada asignatura/año y la generación acumulativa estricta con cuotas quedan pendientes; no se reutiliza el programa latino.
+
+Límites de esta primera fase: no hay todavía portada con imágenes, importación de Word, sincronización Dropbox, catálogo de programaciones por curso, selección/generación por objetivos, exportación global de todos los cuadernos, ni incorporación completa del uso de cuadernos a cada filtro del banco. Los registros de uso se consultan en Historial. No se ejecutan análisis morfológicos. Antes de confiar datos docentes al almacenamiento local, usar copias. CI y prueba real en iPad pendientes.

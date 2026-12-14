@@ -1,5 +1,6 @@
 import {words,assertExportReady,examQuestions} from './model.mjs';
 import {sourceAttribution} from './library-source.mjs';
+import {validateNotebook} from './notebooks-model.mjs';
 const X='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const R='http://schemas.openxmlformats.org/package/2006/relationships';
 const XML='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
@@ -26,11 +27,33 @@ export function documentXML(e){
  body+='<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1701" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>';
  return XML+'<w:document xmlns:w="'+X+'"><w:body>'+body+'</w:body></w:document>';
 }
+export function notebookDocumentXML(n){
+ validateNotebook(n);if(!n.entries.length)throw Error('El cuaderno está vacío.');
+ let body=plain(n.title,{bold:true,size:32},{center:true,after:240})+plain([n.course==='greek1'?'Griego I':'Griego II',n.subtitle].filter(Boolean).join(' · '),{size:24},{center:true});
+ if(n.introduction)body+=plain(n.introduction);
+ for(const [i,e] of n.entries.entries()){
+  const p=e.passage;
+  body+=plain((i+1)+'. '+e.title,{bold:true,size:26})+marked(p);
+  body+=plain([p.source.author,p.source.work,p.source.reference].filter(Boolean).join(', '),{size:20},{right:true});
+  if(p.syntax)body+=plain((n.lang==='va'?'Fragment per a l’anàlisi sintàctica: ':'Fragmento para análisis sintáctico: ')+p.syntax);
+  if(p.glossary.length)body+=plain(p.glossary.map(x=>x.entry+': '+x.meaning).join(' · '),{size:22});
+  for(const [j,q] of e.questions.entries())body+=plain((j+1)+'. '+q.prompt);
+ }
+ const sources=n.entries.filter(e=>e.passage.source.source);
+ if(sources.length){body+=plain('Fuentes / Fonts',{bold:true,size:18});for(const e of sources){const t=e.passage.source,s=t.source;body+=plain(sourceAttribution(s)+' · '+s.edition+' · '+s.urn+' · '+t.reference+' · '+s.license+' · '+s.url,{size:18});}}
+ body+='<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1701" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>';
+ return XML+'<w:document xmlns:w="'+X+'"><w:body>'+body+'</w:body></w:document>';
+}
 export function packageParts(e){
+ return documentParts(documentXML(e));
+}
+function documentParts(document){
  return {'[Content_Types].xml':XML+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
  '_rels/.rels':XML+'<Relationships xmlns="'+R+'"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
- 'word/document.xml':documentXML(e)};
+ 'word/document.xml':document};
 }
 let zipPromise;
 export function getZip(){if(globalThis.JSZip)return Promise.resolve(globalThis.JSZip);return zipPromise??=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=new URL('../vendor/jszip.min.js',import.meta.url).href;s.onload=()=>globalThis.JSZip?resolve(globalThis.JSZip):reject(Error('JSZip no disponible.'));s.onerror=()=>{zipPromise=undefined;reject(Error('No se pudo cargar el exportador Word.'));};document.head.append(s);});}
-export async function makeDocx(e){const JSZip=await getZip(),z=new JSZip();for(const [path,content] of Object.entries(packageParts(e)))z.file(path,content);return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'});}
+export async function makeDocx(e){return zipDocument(packageParts(e));}
+export async function makeNotebookDocx(n){return zipDocument(documentParts(notebookDocumentXML(n)));}
+async function zipDocument(parts){const JSZip=await getZip(),z=new JSZip();for(const [path,content] of Object.entries(parts))z.file(path,content);return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'});}

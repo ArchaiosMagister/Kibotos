@@ -149,3 +149,7 @@ Las propuestas académicas de K01 son deliberadamente manuales y no deben confun
 ## K04.2a · Copia fragmentada del almacén de análisis
 
 - ZIP privado con inventario/huellas SHA-256, fragmentos autosuficientes por unidad y cadenas de revisión, instantánea en una sola transacción, sin reservas activas. Verificación completa previa a cualquier escritura; fusión atómica por fragmento, reanudable e idempotente, no globalmente atómica. Se optimiza la importación JSON para no clonar todo el almacén; solo carga registros del ámbito importado. Se mantiene copia JSON anterior. Pruebas unitarias y de navegador con tres fragmentos, manipulación del último, restauración vacía e idempotencia. CI pendiente. Lexicon aplazado.
+
+## K04.3a · Cuadernos: primera fase editorial
+
+- Implementados Cuadernos con copia editorial independiente del banco, tarjetas ordenables y descartes recuperables, incorporación múltiple, preguntas y vocabulario manual, subrayado, sintaxis, vista previa y exportación Word/impresión PDF reutilizando formato existente. Programación editable fondo/progresivo/excluido sin generador todavía; no anticipar contenidos. Diario IndexedDB, comparación de cabecera entre pestañas, recuperación no destructiva, copia individual JSON y uso explícito por revisión exacta en Historial. Pruebas unitarias/navegador añadidas. Limitaciones y fases pendientes en [CUADERNOS.md](CUADERNOS.md). No publicar ni activar Lexicon.
