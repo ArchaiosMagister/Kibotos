@@ -2,7 +2,7 @@ name: Audit Greek library K02
 on:
   push:
     branches: [develop/k01-base-griega]
-    paths: ['data/catalog.json','src/library.mjs','scripts/audit-library.py','library-audit/**','.github/workflows/library-audit.yml']
+    paths: ['data/catalog.json','src/library.mjs','scripts/audit-library.py','library-audit/**','src/corpus-units.mjs','src/annotation-alignment.mjs','data/annotated-source-inventory.json','scripts/acquire-annotations.py','annotation-audit/**','.github/workflows/library-audit.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,3 +26,24 @@ jobs:
           path: |
             audit-library/manifest.json
             audit-library/results-*.json
+
+  annotations:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 scripts/acquire-annotations.py
+      - run: npm install --no-save --package-lock=false @playwright/test@1.56.1
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright test --config annotation-audit/playwright.config.mjs
+      - run: python3 -c "import json; from pathlib import Path; a,b=[json.loads(Path('audit-annotations/results-'+n+'.json').read_text()) for n in ('chromium','webkit')]; assert a==b, 'Alignment differs between engines'"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: greek-annotation-audit
+          path: |
+            audit-annotations/manifest.json
+            audit-annotations/results-*.json
