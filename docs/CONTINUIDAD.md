@@ -134,3 +134,8 @@ Las propuestas académicas de K01 son deliberadamente manuales y no deben confun
 ## K04.1b · Interfaz compartida del buscador
 
 - Buscador accesible desde Banco, Biblioteca y Δοκιμαστής; familias, búsqueda libre de conceptos, selección múltiple todos/alguno, ámbitos separados, propuestas opt-in, filtros PAU/autor/obra/dificultad y exclusión de usados. Vista íntegra y evidencias resaltadas por posiciones, paginación. Guardar/copy A/B de corpus verifica el original y no añade etiquetas. Confirmación explícita de una evidencia en banco con procedencia/rangos; editor distingue legado y pendientes. No se toca Lexicon. Añadido recorrido de navegador con banco y XML sintético. CI pendiente.
+
+## K04.1c · Cierre de auditoría previa y comprobación con corpus reales
+
+- Recuperada ejecución push 49378129043 (job annotations 151969046396): 2/2 Chromium/WebKit, matrices completas idénticas, cuatro XML verificados por blob y SHA-256; 90.645/91.041 GLAUx y 997 AGDT, sin cambios respecto al cotejo directo. Se registra data/annotation-audit-k03-1b.json con huellas exactas. La incertidumbre previa sobre ejecución estaba en la consulta de runs de PR, no en la auditoría.
+- Optimizada la importación de anotaciones: transacción por fuente y claves individuales, no copia/exportación de la base entera. Se reutiliza ficha de banco idéntica al elegir un original. Auditoría ampliada con almacenamiento real aislado, reimportación y buscador gramatical en los cuatro XML completos. Nueva CI pendiente. Los resultados no se publican como etiquetas docentes. Respaldo fragmentado pendiente si el volumen supera el límite. K04.1a validado en CI 49382055462.

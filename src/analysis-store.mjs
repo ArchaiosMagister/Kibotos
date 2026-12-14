@@ -1,7 +1,8 @@
 // Private, derived analyses only. Does not implement morphology, select lemmas
 // or modify lexical preferences in Lexicon Classicum or academic workspaces.
 import {validateCorpusUnit,prepareAnalysisJob,automaticRecord,reviewRecord} from './analysis-records.mjs';
-import {BACKUP_SCHEMA,BACKUP_STORES,portableJob,validateAnalysisBackup,planAnalysisMerge} from './analysis-backup.mjs';
+import {makeExternalBackup} from './external-annotations.mjs';
+import {BACKUP_SCHEMA,BACKUP_STORES,portableJob,validateAnalysisBackup,planAnalysisMerge,equalRecords} from './analysis-backup.mjs';
 export const ANALYSIS_DB='kibotos-analysis-v1';
 const req=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
 const completed=t=>new Promise((resolve,reject)=>{t.oncomplete=()=>resolve();t.onabort=()=>reject(t.error||Error('Transacción abortada.'));});
@@ -132,6 +133,33 @@ export async function openAnalysisStore(){
     const data={schema:BACKUP_SCHEMA,createdAt:now};
     for(const k of BACKUP_STORES)data[k]=await req(s[k].getAll());
     data.jobs=data.jobs.map(portableJob);return data;
+   });
+  },
+  // A verified, freshly prepared treebank can contain tens of thousands of
+  // occurrences. Merge by key in a single transaction, not by exporting the
+  // entire existing database. Backups from files still use strict validation.
+  async importExternalComparison(comparison,now=Date.now()){
+   time(now);const bundle=await makeExternalBackup(comparison,{jobs:[],runs:[]},now);
+   ensure(new Set(bundle.units.map(u=>u.id)).size===bundle.units.length&&bundle.units.length===bundle.jobs.length&&bundle.jobs.length===bundle.runs.length,'Lote de cotejo inválido.');
+   return tx(['units','jobs','runs'],'readwrite',async({units,jobs,runs})=>{
+    const counts={units:0,jobs:0,runs:0,reviews:0,completed:0,existing:0};
+    for(let i=0;i<bundle.units.length;i++){
+     const u=bundle.units[i],j=bundle.jobs[i],r=bundle.runs[i];
+     const oldUnit=await req(units.get(u.id));
+     if(oldUnit){ensure(equalRecords(oldUnit,u),'Conflicto de unidad inmutable.');counts.existing++;}
+     else{await req(units.add(u));counts.units++;}
+     const oldJob=await req(jobs.get(j.key)),oldRun=await req(runs.get(r.key));
+     if(oldRun){
+      ensure(oldJob?.status==='done'&&oldJob.completedAt===oldRun.createdAt&&equalRecords(oldRun,{...r,createdAt:oldRun.createdAt}),'Conflicto de anotación externa; no se ha sobrescrito.');
+      counts.existing+=2;continue;
+     }
+     if(oldJob){
+      ensure(oldJob.status!=='done'&&oldJob.status!=='leased','Trabajo terminado o reservado incompatible.');
+      await req(jobs.put({...j,createdAt:Math.min(oldJob.createdAt,j.createdAt),attempts:Math.max(oldJob.attempts,j.attempts)}));counts.completed++;
+     }else{await req(jobs.add(j));counts.jobs++;}
+     await req(runs.add(r));counts.runs++;
+    }
+    return counts;
    });
   },
   async importBackup(raw,options={}){

@@ -2,7 +2,7 @@ name: Audit Greek library K02
 on:
   push:
     branches: [develop/k01-base-griega]
-    paths: ['data/catalog.json','src/library.mjs','scripts/audit-library.py','library-audit/**','src/corpus-units.mjs','src/annotation-alignment.mjs','data/annotated-source-inventory.json','scripts/acquire-annotations.py','annotation-audit/**','.github/workflows/library-audit.yml']
+    paths: ['data/catalog.json','src/library.mjs','scripts/audit-library.py','library-audit/**','src/corpus-units.mjs','src/annotation-alignment.mjs','src/grammar-search.mjs','src/external-annotations.mjs','src/analysis-store.mjs','data/annotated-source-inventory.json','scripts/acquire-annotations.py','annotation-audit/**','.github/workflows/library-audit.yml']
   workflow_dispatch:
 permissions:
   contents: read

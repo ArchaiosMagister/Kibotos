@@ -1,6 +1,6 @@
 import {openAnalysisStore} from './analysis-store.mjs';
 import {BACKUP_LIMIT} from './analysis-backup.mjs';
-import {annotationUrl,prepareExternalComparison,makeExternalBackup,EXTERNAL_LIMIT} from './external-annotations.mjs';
+import {annotationUrl,prepareExternalComparison,EXTERNAL_LIMIT} from './external-annotations.mjs';
 import {createCorpusUnit} from './corpus-units.mjs';
 import {unitVersionKey} from './analysis-records.mjs';
 import {sha256Text} from './corpus-units.mjs';
@@ -98,7 +98,7 @@ async function showExternalImporter(){
   const chosen=selectedSource;if(!confirm('¿Guardar la capa de contraste para uso privado? No se añadirá al banco ni se ratificarán lemas o etiquetas. Conserva los créditos de origen.'))return;
   start.disabled=true;chooser.disabled=true;file.disabled=true;message.textContent='Comprobando y alineando…';
   try{const parsed=workData?.source.urn===w.urn?workData:await loadWork(w),result=await prepareExternalComparison(parsed,chosen,await input.arrayBuffer());
-   const s=await openAnalysisStore();try{const old=await s.exportBackup(),bundle=await makeExternalBackup(result,old),saved=await s.importBackup(bundle);message.textContent=result.summary.matched+' ocurrencias alineadas · '+saved.runs+' nuevos resultados · '+result.summary.unmatchedLocal+' sin ancla local. No ratificado.';}finally{s.close();}
+   const s=await openAnalysisStore();try{const saved=await s.importExternalComparison(result);message.textContent=result.summary.matched+' ocurrencias alineadas · '+saved.runs+' nuevos resultados · '+result.summary.unmatchedLocal+' sin ancla local. No ratificado.';}finally{s.close();}
    if(page==='library'&&workData?.source.urn===w.urn)drawLibrary();
   }catch(e){message.textContent=e.message||String(e);throw e;}finally{start.disabled=false;chooser.disabled=false;file.disabled=false;}
  },'primary');
@@ -138,7 +138,9 @@ async function grammarResultPassage(result){
  if(!w)throw Error('Edición de origen no disponible.');
  const parsed=await loadWork(w),part=parsed.parts.find(x=>x.ref===result.reference);
  if(!part||part.text!==result.text||await sha256Text(part.text)!==result.textSha256)throw Error('La evidencia ya no coincide con la edición original.');
- return libraryPassage(w,[part],parsed.license);
+ const candidate=libraryPassage(w,[part],parsed.license);
+ const existing=state.texts.find(t=>M.documentaryIdentity(t)===M.documentaryIdentity(candidate)&&t.text===candidate.text);
+ return existing||candidate;
 }
 async function saveGrammarCorpus(result,proposal=null){
  const candidate=await grammarResultPassage(result),tag=proposal?ratifiedTag(candidate.text,proposal):null;
@@ -339,7 +341,7 @@ function analysisBackupPanel(){
  const refresh=async()=>{const s=await openAnalysisStore();try{const x=await s.stats();summary.textContent=x.units+' unidades · '+x.runs+' resultados · '+x.reviews+' revisiones · '+(x.queued+x.leased)+' pendientes · '+x.failed+' fallidos';}finally{s.close();}};
  safe(refresh);
  return panel(h(2,'Copias de análisis'),summary,p('Almacén independiente del banco. Las copias se fusionan, sin sustituir el historial académico. Uso privado; conserva atribuciones y licencias.','muted'),
- row(btn('Exportar análisis JSON',async()=>{const s=await openAnalysisStore();try{const data=await s.exportBackup();download('Kibotos-analisis-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(data));say('Copia de análisis preparada.');}finally{s.close();}}),
+ row(btn('Exportar análisis JSON',async()=>{const s=await openAnalysisStore();try{const data=await s.exportBackup(),json=JSON.stringify(data);if(new Blob([json]).size>BACKUP_LIMIT)throw Error('La copia completa supera el límite de recuperación. No se ha generado un archivo que no pueda restaurarse.');download('Kibotos-analisis-'+new Date().toISOString().slice(0,10)+'.json',json);say('Copia de análisis preparada.');}finally{s.close();}}),
  btn('Importar análisis JSON',()=>pickFile(async raw=>{
   if(!confirm('¿Fusionar esta copia privada de análisis? No se eliminarán datos. Las revisiones incluidas conservan su autor y estado; importa solo copias de confianza.'))return;
   const s=await openAnalysisStore();try{const r=await s.importBackup(raw,{acceptReviews:true});say(r.units+' unidades, '+r.runs+' resultados y '+r.reviews+' revisiones incorporadas.');}finally{s.close();}

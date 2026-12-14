@@ -24,7 +24,10 @@ export async function prepareExternalComparison(parsed,source,bytes){
  const provenance=await verifyAnnotationBytes(source,bytes);
  const units=await corpusUnits(parsed);
  const tree=parseTreebank(new TextDecoder('utf-8',{fatal:true}).decode(bytes),source);
- const result=alignTreebank(units,tree),byKey=new Map(units.map(u=>[u.key,u]));
+ return buildExternalComparison(units,alignTreebank(units,tree),provenance);
+}
+export function buildExternalComparison(units,result,provenance){
+ const byKey=new Map(units.map(u=>[u.key,u]));
  const occurrences=new Map(),bound=new Map();
  for(const x of result.matches){
   const u=byKey.get(x.unitKey);
@@ -35,12 +38,13 @@ export async function prepareExternalComparison(parsed,source,bytes){
   if(!occurrences.has(u.key))occurrences.set(u.key,[]);
   occurrences.get(u.key).push({anchor,source:x.source});
  }
- const rows=[];
+ const rows=[],scopeByRef=new Map();
+ for(const r of result.rows)for(const ref of r.refs||[r.ref]){if(!scopeByRef.has(ref))scopeByRef.set(ref,[]);scopeByRef.get(ref).push(r);}
  for(const [key,items] of occurrences){
   const unit=byKey.get(key);
   // A citation can cover multiple sections. Do not copy its unanchored nodes
   // into a guessed section. Record the original range on each source node.
-  const sourceRows=result.rows.filter(r=>r.ref===unit.ref||r.refs?.includes(unit.ref));
+  const sourceRows=scopeByRef.get(unit.ref)||[];
   const links=items.map(x=>({...x,head:x.source.head==='0'?{status:'root'}:bound.has(x.source.headId)?{status:'anchored',anchor:bound.get(x.source.headId)}:{status:'unresolved'}}));
   const payload={schema:'kibotos/external-comparison/v1',source:provenance,alignmentRevision:ALIGNMENT_REVISION,scope:sourceRows,occurrences:links};
   rows.push({unit,payload,evidence:links.map(x=>({concept:'external-alignment',ranges:[{start:x.anchor.start,end:x.anchor.end,text:x.anchor.word}]}))});
