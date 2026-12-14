@@ -87,6 +87,8 @@ export function validateState(s){
  s.texts.forEach(validateText);ensure(new Set(s.texts.map(t=>t.id)).size===s.texts.length,'Identificadores duplicados.');
  validateExam(s.exam);
  for(const a of [...s.versions,...s.uses]){ensure(a&&str(a.id,400)&&a.id&&str(a.date,40)&&!Number.isNaN(Date.parse(a.date)),'Registro inválido.');validateExam(a.exam);}
+ for(const a of s.uses)if(a.academic!==undefined)validateUseMetadata(a.academic);
+ for(const rows of [s.versions,s.uses])ensure(new Set(rows.map(a=>a.id)).size===rows.length,'Identificadores de historial duplicados.');
  for(const c of s.collections)ensure(c&&str(c.id,400)&&str(c.title,100)&&Array.isArray(c.members)&&c.members.every(x=>str(x,400)),'Colección inválida.');
  return s;
 }
@@ -125,10 +127,51 @@ export function updateText(s,t){validateText(t);const i=s.texts.findIndex(x=>x.i
 export function queryTexts(texts,{query='',author='',origin='',tag='',difficulty='',includePending=false}={}){
  const q=searchKey(query);return texts.filter(t=>(!author||t.author===author)&&(!origin||t.origin===origin)&&(!tag||t.tags.some(x=>x.concept===tag&&(includePending||grammarTagState(x)!=='pending')))&&(!difficulty||t.difficulty===difficulty)&&(!q||searchKey([t.title,t.author,t.work,t.reference,t.text,...t.tags.map(a=>a.concept)].join(' ')).includes(q)));
 }
-export function saveVersion(s){validateExam(s.exam);const a={id:id(),date:new Date().toISOString(),exam:clone(s.exam)};s.versions.unshift(a);return a;}
+// A draft's identity and its document's identity are deliberately different.
+// The document key excludes control locks, internal IDs and timestamps;
+// it includes all fields that are rendered, including both exact passages.
+export function examDocumentKey(e){
+ const visiblePass=p=>p&&({title:p.source.title,text:p.text,marks:[...p.marks].sort((a,b)=>a-b),syntax:p.syntax,glossary:p.glossary.map(g=>[g.entry,g.meaning]),reference:[p.source.author,p.source.work,p.source.reference],source:p.source.source?[p.source.source.urn,p.source.source.edition,p.source.source.license,p.source.source.url]:null});
+ return JSON.stringify([e.course,e.title,e.lang,e.type,e.date,e.unit,e.common,visiblePass(e.a),visiblePass(e.b),!!e.cvProfile,examQuestions(e).map(q=>[q.prompt,q.points,q.body])]);
+}
+const draftKey=e=>{const {id,createdAt,...content}=e;return JSON.stringify(content);};
+export function saveVersion(s){
+ validateExam(s.exam);
+ const previous=s.versions.find(v=>draftKey(v.exam)===draftKey(s.exam));
+ if(previous)return previous;
+ const a={id:id(),date:new Date().toISOString(),exam:clone(s.exam)};s.versions.unshift(a);return a;
+}
 export function restoreVersion(s,versionId){const a=s.versions.find(x=>x.id===versionId);ensure(a,'Versión no encontrada.');saveVersion(s);s.exam={...clone(a.exam),id:id()};return s.exam;}
-export function markUsed(s){assertExportReady(s.exam);const a={id:id(),date:new Date().toISOString(),exam:clone(s.exam)};s.uses.unshift(a);return a;}
-export function usesOf(s,t){return s.uses.filter(a=>[a.exam.a,a.exam.b].some(p=>p&&(p.source.id===t.id||exactKey(p.text)===exactKey(t.text))));}
+function validAcademicDate(v){
+ if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;
+ const d=new Date(v+'T00:00:00Z');return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===v;
+}
+export function validateUseMetadata(a){
+ ensure(a&&typeof a==='object'&&str(a.title,400)&&a.title.trim()&&validAcademicDate(a.date)&&['partial','final','review'].includes(a.type)&&str(a.unit,100),'Datos académicos inválidos.');
+ return a;
+}
+export function useMetadata(a){return a.academic||{title:a.exam.title,type:a.exam.type,date:validAcademicDate(a.exam.date)?a.exam.date:a.date.slice(0,10),unit:a.exam.unit};}
+export function updateUseMetadata(s,useId,metadata){
+ const a=s.uses.find(x=>x.id===useId);ensure(a,'Uso no encontrado.');
+ a.academic=clone(validateUseMetadata(metadata));return a;
+}
+export function markUsed(s,now=new Date().toISOString()){
+ assertExportReady(s.exam);ensure(typeof now==='string'&&!Number.isNaN(Date.parse(now)),'Fecha de registro inválida.');
+ const a={id:id(),date:now,exam:clone(s.exam)},key=examDocumentKey(a.exam),meta=useMetadata(a);
+ const existing=s.uses.find(u=>examDocumentKey(u.exam)===key&&useMetadata(u).date===meta.date&&useMetadata(u).type===meta.type);
+ if(existing)return existing;
+ s.uses.unshift(a);return a;
+}
+export function isDocumentUsed(s,e){const key=examDocumentKey(e);return s.uses.some(u=>examDocumentKey(u.exam)===key);}
+export function usesOf(s,t){const literal=exactKey(t.text);return s.uses.filter(a=>[a.exam.a,a.exam.b].some(p=>p&&(p.source.id===t.id||exactKey(p.text)===literal||exactKey(p.source.text)===literal)));}
+export function filterExamHistory(records,{query='',course='',type='',dateFrom='',dateTo='',academic=false}={}){
+ const q=searchKey(query);
+ return records.filter(a=>{
+  const e=a.exam,meta=academic?useMetadata(a):{title:e.title,type:e.type,date:a.date.slice(0,10),unit:e.unit};
+  const text=[meta.title,meta.unit,e.title,e.unit,...[e.a,e.b].filter(Boolean).flatMap(p=>[p.source.title,p.source.author,p.source.work,p.source.reference,p.text])].join(' ');
+  return (!course||e.course===course)&&(!type||meta.type===type)&&(!dateFrom||meta.date>=dateFrom)&&(!dateTo||meta.date<=dateTo)&&(!q||searchKey(text).includes(q));
+ }).sort((a,b)=>(academic?useMetadata(b).date: b.date).localeCompare(academic?useMetadata(a).date:a.date)||b.date.localeCompare(a.date)||a.id.localeCompare(b.id));
+}
 export function head(s){return searchKey(String(s).split(/[,+]/)[0].replace(/\s*\([^)]*\).*/u,''));}
 export function requiredStart(unit){if(unit==='Básicas')return 0;if(unit==='Preposiciones')return 4;const ns=String(unit).match(/\d+/g);return ns?Math.max(...ns.map(Number)):Infinity;}
 export function requiredAt(rows,unit){const n=requiredStart(unit);return Number.isFinite(n)?rows.filter(r=>requiredStart(r.unit)<=n):[];}

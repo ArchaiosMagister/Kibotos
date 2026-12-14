@@ -12,7 +12,7 @@ function plain(s,props={},para={}){return String(s??'').split(/\r?\n/).map(line=
 function marked(p){let at=0,all='';for(const [i,w] of words(p.text).entries()){all+=runs(p.text.slice(at,w.start),{size:26})+run(w.word,{underline:p.marks.includes(i),size:26});at=w.end;}all+=runs(p.text.slice(at),{size:26});return paragraph(all,{after:180});}
 export function documentXML(e){
  assertExportReady(e);
- let body=plain(e.title,{bold:true,size:30},{center:true,after:200})+plain([e.course==='greek1'?'Griego I':'Griego II',e.unit,e.date].filter(Boolean).join(' · '))+plain(e.lang==='va'?'Nom i cognoms: __________________________________':'Nombre y apellidos: __________________________________');
+ let body=plain(e.title,{bold:true,size:30},{center:true,after:200})+plain([e.course==='greek1'?'Griego I':'Griego II',({partial:'Examen parcial',final:'Examen final',review:'Repaso'})[e.type],e.unit,e.date].filter(Boolean).join(' · '))+plain(e.lang==='va'?'Nom i cognoms: __________________________________':'Nombre y apellidos: __________________________________');
  if(e.common)body+=plain(e.common);if(e.cvProfile){const q=examQuestions(e)[0];body+=plain('1. '+q.prompt+' ('+q.points+' p.)',{bold:true})+plain(q.body);}
  for(const [slot,p] of [['A',e.a],['B',e.b]]){
   if(!p)continue;
