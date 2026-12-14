@@ -28,3 +28,5 @@ K04.11b: se incorpora la recuperación cruzada de una copia académica real a un
 K04.11c: auditoría documental automatizada de igualdad de contenido, marcas y márgenes entre vista previa, impresión y Word; encabezados sin huérfanos en OpenXML, fuentes en ambas salidas y comprobación de PDF multipágina en Chromium. Se conservan muestras sintéticas en CI. Pendiente resultado, inspección de muestras y prueba real en los dispositivos docentes.
 
 K04.11d/e: pruebas de recuperación limpia y offline superadas en ambos motores en 49398073112. Se corrigen nombres accesibles y selección del DOM de vista previa, además de dos desbordamientos de desplegables en WebKit; la matriz completa y la actualización requieren revalidación.
+
+K04.11f: en K04.11d han pasado 59 unitarias y 54 de 56 recorridos. PWA y documentos aprobados; sólo quedan los dos desbordamientos WebKit ya abordados en K04.11e. Se incorpora el cotejo y los avisos de dependencias, la documentación de privacidad y una prueba de despliegue bajo /Kibotos/ (ruta de proyecto), con exportación Word offline. No se otorga licencia general del código sin decisión del titular.

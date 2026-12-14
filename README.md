@@ -14,6 +14,8 @@ Node 22+: `npm test`. Para probar la interfaz: `python3 -m http.server 8123` y a
 - First1KGreek, commit ed91552c52530c8f5a3ddf2dd767e899372a804c: Esopo (Halm y Chambry) y Pseudo-Luciano (Jacobitz), licencia CC BY-SA 4.0 en cabeceras TEI. Atribución Open Greek and Latin / [First1KGreek](https://github.com/OpenGreekAndLatin/First1KGreek/tree/ed91552c52530c8f5a3ddf2dd767e899372a804c), edición y URL individual; conservar licencia y reconocer la extracción de texto. No se confunden ediciones del mismo autor.
 - Δοκιμαστής: LSJ, δοκιμαστής, examinador, Lisias 26.16 y Platón Leyes 802b. https://atlas.perseus.tufts.edu/dictionaries/entry/urn%3Acite2%3Ascaife-viewer%3Adictionaries.v1%3Alsj-n27864/
 
+[Fuentes, dependencias y privacidad](docs/FUENTES-Y-PRIVACIDAD.md) · [Avisos de terceros](vendor/THIRD-PARTY-NOTICES.txt).
+
 ## Estado de desarrollo
 
 Cuadernos, historial, buscador gramatical y perfiles de Δοκιμαστής operativos en la rama de desarrollo. Se prepara el cierre de recuperación, exportaciones y estabilidad local; véase [alcance y criterios de publicación](docs/ESTABILIDAD-Y-PUBLICACION.md). El archivo PAU nacional y Lexicon/Eulexis están aplazados; Dropbox pendiente. El perfil CV 2027 se distingue de las plantillas docentes editables y la propuesta 2028, que no está habilitada. No hay solucionarios ni autocorrección.

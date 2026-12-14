@@ -4,13 +4,22 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 import socket
 from threading import Event
 from pathlib import Path
+from urllib.parse import urlsplit
 
 OFFLINE = Event()
 CONTROL = "/__kibotos_test_network__"
 RELEASE_CONTROL = "/__kibotos_test_release__"
 NEXT_RELEASE = Event()
+PROJECT_PREFIX = "/Kibotos/"
 
 class Handler(SimpleHTTPRequestHandler):
+    def translate_path(self, path):
+        # Exercise the project-path deployment used by GitHub Pages as well
+        # as localhost at /. No production rewrite or test endpoint ships.
+        if urlsplit(path).path.startswith(PROJECT_PREFIX):
+            path = path[len(PROJECT_PREFIX) - 1:]
+        return super().translate_path(path)
+
     def control(self, value):
         raw = value.encode("ascii")
         self.send_response(200)
@@ -49,7 +58,7 @@ class Handler(SimpleHTTPRequestHandler):
             except OSError:
                 pass
             return
-        if self.path.split("?", 1)[0] == "/sw.js":
+        if self.path.split("?", 1)[0] in ("/sw.js", PROJECT_PREFIX + "sw.js"):
             raw = Path("sw.js").read_text(encoding="utf-8")
             if NEXT_RELEASE.is_set():
                 raw = raw.replace("const CACHE='kibotos-shell-", "const CACHE='kibotos-shell-ci-next-", 1)
