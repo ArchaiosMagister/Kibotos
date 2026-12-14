@@ -19,7 +19,7 @@
         "morphology",
         "syntactic dependencies"
       ],
-      "state": "exact XML paths and sentence/token structure verified; complete alignment audit pending",
+      "state": "complete direct v1 comparison executed; Biblioteca repeated with v2; browser/byte audit pending; external annotations not imported",
       "works": [
         {
           "urn": "urn:cts:greekLit:tlg0032.tlg006",
@@ -61,7 +61,7 @@
       "readmeBlob": "858d601d907e1f855190e6b52252c943198f52ef",
       "license": "CC BY-SA 3.0 US for material under repository rights; inspect actual work and third-party rights",
       "coverage": "Frazer 1921 Library 1.1.1–1.4.1, 51 sentences, 1265 word nodes, some sentence subdoc missing",
-      "state": "exact XML path/header verified; complete alignment audit pending"
+      "state": "complete direct v2 comparison executed: 997 of 1066 Greek lexical nodes anchored; 55 lack explicit subdoc, 14 unresolved; browser/byte audit pending"
     },
     {
       "id": "ud-perseus",
@@ -156,5 +156,9 @@
       "scope": "1.1.1–1.4.1",
       "expectedTokens": 1265
     }
+  ],
+  "directEvidence": [
+    "data/annotation-audit-k03-1-preliminary.json",
+    "data/annotation-audit-k03-1b-preliminary.json"
   ]
 }
