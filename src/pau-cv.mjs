@@ -33,7 +33,19 @@ export function setCvQuestionLock(e,s,key,locked){
  return e;
 }
 const norm=s=>String(s??'').normalize('NFC').replace(/\s+/gu,' ').trim();
-const present=(pass,v)=>Boolean(v.trim()&&pass&&norm(pass.text).includes(norm(v)));
+// Match complete literal forms (or a whole-word literal phrase), not an
+// accidental substring of another inflected form. NFC does not fold accents.
+const wordPart=/[\p{L}\p{M}\p{N}’ʼ᾽']/u;
+const present=(pass,v)=>{
+ if(!pass||!v.trim())return false;
+ const text=norm(pass.text),target=norm(v);
+ for(let from=0;;){
+  const at=text.indexOf(target,from);if(at<0)return false;
+  const end=at+target.length;
+  if(!wordPart.test(text[at-1]||'')&&!wordPart.test(text[end]||''))return true;
+  from=at+1;
+ }
+};
 export function cvProfileErrors(e){
  const p=e.cvProfile;if(!p)return [];
  validateCvProfile(p);const errors=[];
