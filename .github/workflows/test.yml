@@ -2,6 +2,7 @@ name: Tests and candidate validation
 on:
   push:
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -46,3 +47,38 @@ jobs:
           path: ${{ runner.temp }}/candidate/
           if-no-files-found: error
           retention-days: 30
+
+  pages:
+    name: Publish verified Kibotos to Pages
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: [unit, browser]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: kibotos-pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Build exact allowlisted site
+        run: |
+          python3 scripts/release-candidate.py --output "$RUNNER_TEMP/candidate"
+          python3 -m zipfile -e "$RUNNER_TEMP"/candidate/Kibotos-*.zip "$RUNNER_TEMP/pages-package"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/pages-package/site
+      - name: Check that main still points to this commit
+        run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Verify the deployed files byte by byte
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: python3 scripts/verify-pages.py "$RUNNER_TEMP/pages-package/MANIFEST.json" "$PAGE_URL"
