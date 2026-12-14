@@ -1,7 +1,7 @@
 import {corpusTokens,sha256Text,unitKey,TOKENIZER_REVISION} from './corpus-units.mjs';
 const required=(ok,message)=>{if(!ok)throw Error(message);};
 const string=(v,max=1000)=>typeof v==='string'&&v.trim().length>0&&v.length<=max;
-export const KINDS=Object.freeze(['candidates','contextual-selection','syntax','grammar-evidence','external-alignment']);
+export const KINDS=Object.freeze(['candidates','contextual-selection','syntax','grammar-evidence','external-alignment','external-semantics']);
 export const VERSION_FIELDS=Object.freeze(['engine','engineData','selector','syntax','rules','source']);
 export const unitVersionKey=u=>JSON.stringify([u.key,u.textSha256,u.tokenizer]);
 export async function validateCorpusUnit(u){

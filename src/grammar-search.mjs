@@ -1,6 +1,7 @@
 // Grammar search is an evidence projection, not a morphology engine.
 import {TAGS,searchKey,grammarTagState,grammarTagRanges,isTranslationEligible} from './model.mjs';
 import {ALIGNMENT_REVISION} from './annotation-alignment.mjs';
+import {SEMANTIC_REVISION} from './external-annotations.mjs';
 export const GRAMMAR_RULE_REVISION='agdt-explicit-2';
 const BASIC_RULE_REVISION='agdt-explicit-1';
 export const COMPLEX_CONCEPTS=Object.freeze(['Genitivo absoluto','Participio concertado','Participio atributivo','Participio sustantivado','Participio predicativo','Participio completivo','Infinitivo articular','Acusativo con infinitivo','Infinitivo no concertado','Subordinada de relativo','Subordinada completiva','Subordinada temporal','Subordinada causal','Subordinada final','Subordinada condicional','Subordinada consecutiva','Infinitivo consecutivo']);
@@ -123,28 +124,56 @@ function anchorValid(unit,x,tokenMap){
 }
 function range(x){return {start:x.anchor.start,end:x.anchor.end,text:x.anchor.word};}
 const distinctRanges=xs=>[...new Map(xs.map(x=>[x.anchor.start,range(x)])).values()].sort((a,b)=>a.start-b.start);
+export const SEMANTIC_CONCEPTS=Object.freeze(['Participio temporal','Participio causal','Participio final','Participio concesivo','Participio condicional','Infinitivo final','Infinitivo consecutivo','Subordinada temporal','Subordinada causal','Subordinada final','Subordinada condicional','Subordinada consecutiva','Subordinada concesiva','Subordinada completiva']);
+export const SEMANTIC_RULE_REVISION='agdt-sg-projection-1';
+function semanticProposals(clean,heads,push){
+ const part={tmp:'Participio temporal',cau:'Participio causal',fnl:'Participio final',cnc:'Participio concesivo',cnd:'Participio condicional'};
+ const clause={tmp:'Subordinada temporal',cau:'Subordinada causal',fnl:'Subordinada final',cnd:'Subordinada condicional',cns:'Subordinada consecutiva',cnc:'Subordinada concesiva'};
+ const finite=t=>t[0]==='v'&&['i','s','o','m'].includes(t[4]);
+ for(const x of clean){
+  const sg=x.sg;if(typeof sg!=='string'||!sg.trim()||sg.length>1000||!/^[a-z_\s]+$/u.test(sg)||x.source.analysis!=='original-treebank')continue;
+  const [a,b,c,d]=sg.trim().split(/\s+/u),tag=x.source.postag,rel=x.source.relation,h=heads.get(x.source.id);
+  if(!h||tag[0]!=='v')continue;
+  const ht=h.source.postag,conjunction=ht[0]==='c'&&h.source.relation==='AuxC',main=conjunction?heads.get(h.source.id):h;
+  if(!main||!finite(main.source.postag)||main===x)continue;
+  const evidence=conjunction?[x,h,main]:[x,h];
+  if(new Set(evidence.map(n=>n.anchor.start)).size!==evidence.length)continue;
+  const emit=concept=>push(concept,'SG:'+sg.trim(),evidence,SEMANTIC_RULE_REVISION,sg);
+  if(tag[4]==='p'&&rel==='ADV'&&!conjunction&&a==='adj'&&b==='crc'&&Object.hasOwn(part,c))emit(part[c]);
+  if(tag[4]==='n'&&['ADV','OBJ'].includes(rel)&&a==='dpd'&&b==='vrb'&&c==='unc'){
+   if(d==='fnl')emit('Infinitivo final');
+   if(d==='cns')emit('Infinitivo consecutivo');
+  }
+  if(finite(tag)&&rel==='ADV'&&a==='dpn'&&b==='adv_cls'&&Object.hasOwn(clause,c))emit(clause[c]);
+  if(finite(tag)&&['SBJ','OBJ'].includes(rel)&&a==='dpn'&&b==='sbs_cls'&&c==='stt')emit('Subordinada completiva');
+ }
+}
 export function externalGrammarEvidence(unit,run,concepts){
  const payload=run?.payload;
- if(unit?.layer!=='main'||run?.unitId!==unit.id||run.kind!=='external-alignment'||run.status!=='automatic'||payload?.schema!=='kibotos/external-comparison/v1'||payload.alignmentRevision!==ALIGNMENT_REVISION||!payload.source?.id||!Array.isArray(payload.occurrences))return [];
+ const semantic=run?.kind==='external-semantics'&&payload?.schema==='kibotos/external-semantics/v1'&&payload.semanticRevision===SEMANTIC_REVISION&&payload.source?.format==='agdt';
+ const structural=run?.kind==='external-alignment'&&payload?.schema==='kibotos/external-comparison/v1';
+ if(unit?.layer!=='main'||run?.unitId!==unit.id||(!semantic&&!structural)||run.status!=='automatic'||payload.alignmentRevision!==ALIGNMENT_REVISION||!payload.source?.id||!Array.isArray(payload.occurrences))return [];
+ if(semantic&&!SEMANTIC_CONCEPTS.some(c=>concepts.includes(c)))return [];
  const wanted=new Set(concepts),tokenMap=new Map(unit.tokens.map(t=>[t.start,t]));
  const occurrences=payload.occurrences.filter(x=>anchorValid(unit,x,tokenMap)),seenIds=new Set(),duplicate=new Set();
  for(const x of occurrences){if(seenIds.has(x.source.id))duplicate.add(x.source.id);seenIds.add(x.source.id);}
  const duplicateAnchors=new Set(),seenAnchors=new Set();
  for(const x of occurrences){if(seenAnchors.has(x.anchor.start))duplicateAnchors.add(x.anchor.start);seenAnchors.add(x.anchor.start);}
  const clean=occurrences.filter(x=>!duplicate.has(x.source.id)&&!duplicateAnchors.has(x.anchor.start)&&!x.source.artificial),out=[],heads=new Map(),cleanIds=new Map(clean.map(x=>[x.source.id,x]));
- const push=(concept,rule,nodes,revision=BASIC_RULE_REVISION)=>{
+ const push=(concept,rule,nodes,revision=BASIC_RULE_REVISION,sourceSemantic)=>{
   if(!wanted.has(concept)||!KNOWN.has(concept))return;
   const primary=range(nodes[0]),ranges=distinctRanges(nodes);
-  out.push({concept,status:'external',ranges,primary,rule,ruleRevision:revision,runKey:run.key,sourceId:payload.source.id,sourceUrl:payload.source.url,sourceLicense:payload.source.license,sourceAnalysis:nodes[0].source.analysis,postag:nodes[0].source.postag,relation:nodes[0].source.relation,sourceNode:nodes[0].source.id,sourceNodes:nodes.map(n=>n.source.id)});
+  out.push({concept,status:'external',ranges,primary,rule,ruleRevision:revision,...(sourceSemantic?{sourceSemantic}:{}),runKey:run.key,sourceId:payload.source.id,sourceUrl:payload.source.url,sourceLicense:payload.source.license,sourceAnalysis:nodes[0].source.analysis,postag:nodes[0].source.postag,relation:nodes[0].source.relation,sourceNode:nodes[0].source.id,sourceNodes:nodes.map(n=>n.source.id)});
  };
  for(const x of clean){
   const tag=x.source.postag,rel=relation(x.source.relation);
-  for(const c of explicitMorphConcepts(tag))push(c,'postag:'+tag,[x]);
+  if(!semantic)for(const c of explicitMorphConcepts(tag))push(c,'postag:'+tag,[x]);
   const head=x.source.headId&&cleanIds.get(x.source.headId);
   // Only dependencies whose two endpoints are in the same canonical unit,
   // with unambiguous exact anchors and the same original sentence.
   if(!head||head===x||x.source.sentence!==head.source.sentence||x.head?.status!=='anchored'||!x.head.anchor||['unitId','ref','start','end','word','kind'].some(k=>x.head.anchor[k]!==head.anchor[k]))continue;
   heads.set(x.source.id,head);
+  if(semantic)continue;
   const htag=head.source.postag;
   if(nominal(tag)&&tag[7]==='n'&&rel==='SBJ'&&htag[0]==='v')push('Nominativo sujeto','SBJ+n',[x,head]);
   if(nominal(tag)&&tag[7]==='n'&&rel==='PNOM'&&htag[0]==='v')push('Nominativo atributo','PNOM+n',[x,head]);
@@ -155,7 +184,8 @@ export function externalGrammarEvidence(unit,run,concepts){
    if(label)push(label,'AuxP+case',[head,x]);
   }
  }
- if(COMPLEX_CONCEPTS.some(c=>wanted.has(c)))complexProposals(clean,heads,push);
+ if(semantic)semanticProposals(clean,heads,push);
+ else if(COMPLEX_CONCEPTS.some(c=>wanted.has(c)))complexProposals(clean,heads,push);
  return out;
 }
 export function bankGrammarEvidence(text,concepts,{includePending=false}={}){
@@ -194,13 +224,13 @@ export async function searchExternalGrammar(store,catalog,concepts,filters={}){
   if(!evidence.length)return;
   if(!found.has(u.id))found.set(u.id,{kind:'corpus',id:u.id,...meta,urn:u.urn,editionSha256:u.editionSha256,textSha256:u.textSha256,evidence:[]});
   found.get(u.id).evidence.push(...evidence);
- },{kind:'external-alignment'});
+ },{kind:SEMANTIC_CONCEPTS.some(c=>concepts.includes(c))?['external-alignment','external-semantics']:'external-alignment'});
  return [...found.values()].filter(r=>matchGrammarConcepts(r.evidence,concepts,filters.mode)).sort((a,b)=>a.author.localeCompare(b.author,'es')||a.work.localeCompare(b.work,'es')||a.reference.localeCompare(b.reference,'es',{numeric:true}));
 }
 export function ratifiedTag(text,proposal){
  ensure(proposal?.status==='external'&&KNOWN.has(proposal.concept)&&proposal.primary&&Array.isArray(proposal.ranges),'Propuesta gramatical inválida.');
  const p=proposal.primary;
- const tag={concept:proposal.concept,evidence:p.text,start:p.start,end:p.end,ranges:proposal.ranges.map(r=>({...r})),reviewStatus:'teacher-ratified',provenance:{type:'external-confirmed-by-teacher',sourceId:proposal.sourceId,sourceUrl:proposal.sourceUrl,sourceLicense:proposal.sourceLicense,sourceAnalysis:proposal.sourceAnalysis,sourceNode:proposal.sourceNode,sourceNodes:proposal.sourceNodes,runKey:proposal.runKey,rule:proposal.rule,ruleRevision:proposal.ruleRevision}};
+ const tag={concept:proposal.concept,evidence:p.text,start:p.start,end:p.end,ranges:proposal.ranges.map(r=>({...r})),reviewStatus:'teacher-ratified',provenance:{type:'external-confirmed-by-teacher',sourceId:proposal.sourceId,sourceUrl:proposal.sourceUrl,sourceLicense:proposal.sourceLicense,sourceAnalysis:proposal.sourceAnalysis,...(proposal.sourceSemantic?{sourceSemantic:proposal.sourceSemantic}:{}),sourceNode:proposal.sourceNode,sourceNodes:proposal.sourceNodes,runKey:proposal.runKey,rule:proposal.rule,ruleRevision:proposal.ruleRevision}};
  ensure(grammarTagRanges(text,tag)!==null,'La propuesta no coincide con el texto.');
  return tag;
 }

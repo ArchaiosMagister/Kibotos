@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {annotationUrl,verifyAnnotationBytes,makeExternalBackup} from '../src/external-annotations.mjs';
+import {annotationUrl,verifyAnnotationBytes,makeExternalBackup,SEMANTIC_REVISION} from '../src/external-annotations.mjs';
 import {createCorpusUnit} from '../src/corpus-units.mjs';
 import {validateAnalysisBackup} from '../src/analysis-backup.mjs';
 const content='<treebank/>';const bytes=new TextEncoder().encode(content);
@@ -21,4 +21,21 @@ test('external XML must match exact pinned blob; no fallback to another edition'
  const b=await makeExternalBackup(comparison,a,2);assert.deepEqual(a.runs,b.runs);assert.deepEqual(a.jobs,b.jobs);
  await validateAnalysisBackup(a);
  await assert.rejects(makeExternalBackup({...comparison,rows:[{...row,payload:{changed:true}}]},a,3));
+});
+
+test('SG sidecar preserves the original alignment and its job identity',async()=>{
+ const p=await verifyAnnotationBytes(source,bytes.buffer);
+ const unit=await createCorpusUnit({urn:source.editionUrn,sha256:'b'.repeat(64)},'1','main','ὁ λόγος.');
+ const row={unit,payload:{schema:'kibotos/external-comparison/v1',source:p,occurrences:[]},evidence:[]};
+ const old=await makeExternalBackup({source:p,rows:[row]},{jobs:[],runs:[]},10);
+ const sg={unit,payload:{schema:'kibotos/external-semantics/v1',source:p,semanticRevision:SEMANTIC_REVISION,occurrences:[]},evidence:[]};
+ const comparison={source:p,rows:[row],semanticRows:[sg]};
+ const expanded=await makeExternalBackup(comparison,old,11);
+ assert.equal(expanded.units.length,1);assert.equal(expanded.runs.length,2);
+ assert.deepEqual(expanded.runs[0],old.runs[0]);assert.deepEqual(expanded.jobs[0],old.jobs[0]);
+ assert.equal(expanded.runs[1].kind,'external-semantics');assert.notEqual(expanded.runs[1].key,old.runs[0].key);
+ await validateAnalysisBackup(expanded);
+ const again=await makeExternalBackup(comparison,expanded,12);
+ assert.deepEqual(again.runs,expanded.runs);assert.deepEqual(again.jobs,expanded.jobs);
+ await assert.rejects(makeExternalBackup({...comparison,source:{...p,format:'glaux'}},old,13));
 });

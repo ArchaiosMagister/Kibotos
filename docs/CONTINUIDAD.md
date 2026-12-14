@@ -187,3 +187,8 @@ Las propuestas académicas de K01 son deliberadamente manuales y no deben confun
 - Pruebas positivas y negativas de caso, concordancia, función, alcance, artificiales, anclas duplicadas y nexos polisémicos. Se amplía la auditoría reproducible a recuentos por concepto/fuente, índice de candidatos y contraste diagnóstico con SG de AGDT en la auditoría aislada. Resultados pendientes. Siguiente: cerrar matrices y revisar candidatos reales; estudiar importación versionada de SG para los valores semánticos de participio que no cabe deducir de un postag. Lexicon sigue aplazado, PR en borrador, sin publicar.
 
 - K04.5a: unitarias y comprobación sintáctica superadas (49389697467, job unit); auditoría y navegador en curso. K04.5b incorpora recorrido real del buscador sobre el texto de Biblioteca 1.3.2 y grafo sintético mínimo: tres rangos resaltados, opt-in, ratificación expresa con procedencia y conservación de texto/análisis. Pendiente CI del nuevo commit.
+
+
+## K04.6a · Semántica original SG
+- Cierre K04.5 confirmado: 49389697338 (auditoría completa), 49389917104/49389930274 (pruebas). Resultados: 213 unidades para genitivo absoluto, 673 participio concertado, 345 atributivo, 286 AcI, 224 relativas; 0 propuestas de participio predicativo por OCOMP en el corpus. No son ratificaciones.
+- Capa independiente y versionada SG de AGDT, importación atómica con el cotejo, sin reescribir resultados previos. 14 conceptos proyectables sólo con etiqueta SG explícita y dependencias locales inequívocas. Se muestran fuente/etiqueta original en Biblioteca y buscador. Respaldo/recuperación y pruebas de compatibilidad; GLAUx y Lexicon no se alteran. No se añaden anotaciones al banco automáticamente. CI pendiente.

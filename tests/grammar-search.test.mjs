@@ -107,3 +107,22 @@ test('subordination requires the conjunction link, clause function and (where ap
  assert.equal(project(e,'Subordinada de relativo').length,1);
  e.run.payload.occurrences[2].source.lemma='τίς';assert.equal(project(e,'Subordinada de relativo').length,0);
 });
+
+test('SG semantics come from the original annotation and never from tense or an unanchored head',async()=>{
+ const g=await graph('ὁ στρατηγὸς ἐλθὼν ἔφυγεν.',[['l-s---mn-','ATR',2],['n-s---mn-','SBJ',4],['v-sapamn-','ADV',4],['v3saia---','PRED',0]]);
+ const {SEMANTIC_REVISION}=await import('../src/external-annotations.mjs');
+ const {SEMANTIC_RULE_REVISION}=await import('../src/grammar-search.mjs');
+ const c=structuredClone(g);c.run.kind='external-semantics';c.run.payload.schema='kibotos/external-semantics/v1';c.run.payload.semanticRevision=SEMANTIC_REVISION;c.run.payload.source.format='agdt';
+ const p=c.run.payload.occurrences[2];p.source.analysis='original-treebank';p.sg='adj crc tmp squ_lct';
+ const found=project(c,'Participio temporal','Participio causal','Aoristo','Participio concertado');
+ assert.equal(found.length,1);assert.equal(found[0].concept,'Participio temporal');assert.equal(found[0].sourceSemantic,p.sg);assert.equal(found[0].ruleRevision,SEMANTIC_RULE_REVISION);
+ assert.equal(ratifiedTag(c.unit.text,found[0]).provenance.sourceSemantic,p.sg);
+ for(const [code,concept] of [['cau','Participio causal'],['fnl','Participio final'],['cnc','Participio concesivo'],['cnd','Participio condicional']]){
+  p.sg='adj crc '+code;assert.equal(project(c,concept).length,1);assert.equal(project(c,'Participio temporal').length,0);
+ }
+ p.sg='adj crc idk';assert.equal(project(c,'Participio condicional').length,0);
+ p.sg='adj crc cau';p.head.status='unresolved';assert.equal(project(c,'Participio causal').length,0);p.head.status='anchored';
+ p.source.analysis='auto';assert.equal(project(c,'Participio causal').length,0);p.source.analysis='original-treebank';
+ c.run.payload.source.format='glaux';assert.equal(project(c,'Participio causal').length,0);
+ assert.equal(project(g,'Participio temporal').length,0);
+});

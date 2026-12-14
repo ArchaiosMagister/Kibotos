@@ -9,9 +9,9 @@ test('reference-local comparison of fixed external annotations',async({page},inf
   const {corpusUnits}=await import('/src/corpus-units.mjs');
   const {parseTreebank,alignTreebank,compareAligned,ALIGNMENT_REVISION}=await import('/src/annotation-alignment.mjs');
   const {verifySourceBytes}=await import('/src/library-source.mjs');
-  const {verifyAnnotationBytes,buildExternalComparison}=await import('/src/external-annotations.mjs');
+  const {verifyAnnotationBytes,buildExternalComparison,readAgdtSemanticLabels}=await import('/src/external-annotations.mjs');
   const {openAnalysisStore}=await import('/src/analysis-store.mjs');
-  const {externalGrammarEvidence,searchExternalGrammar,COMPLEX_CONCEPTS,GRAMMAR_RULE_REVISION}=await import('/src/grammar-search.mjs');
+  const {externalGrammarEvidence,searchExternalGrammar,COMPLEX_CONCEPTS,GRAMMAR_RULE_REVISION,SEMANTIC_CONCEPTS,SEMANTIC_RULE_REVISION}=await import('/src/grammar-search.mjs');
   const {TAGS}=await import('/src/model.mjs');
   const store=await openAnalysisStore();
   const corpus=new Map(),comparison=new Map(),results=[],manualSemantics=new Map();
@@ -33,11 +33,11 @@ test('reference-local comparison of fixed external annotations',async({page},inf
    if(x.matches.some(m=>{const u=units.find(v=>v.key===m.unitKey);return !u||u.text.slice(m.start,m.end)!==m.word||u.textSha256!==m.textSha256;}))throw Error('Invalid anchor');
    if(x.summary.matched+x.summary.unmatchedLocal!==x.summary.local||x.summary.matched+x.summary.unmatchedRemote!==x.summary.remote||x.summary.sourceLexical!==x.summary.remote+x.summary.unreferenced+x.summary.editorialOnly+x.summary.outside)throw Error('Count reconciliation failed');
    if(s.id.endsWith('-library'))comparison.set(s.id,x.matches);
-   const provenance=await verifyAnnotationBytes(s,bytes),prepared=buildExternalComparison(units,x,provenance);
+   const provenance=await verifyAnnotationBytes(s,bytes),prepared=buildExternalComparison(units,x,provenance,s.format==='agdt'?readAgdtSemanticLabels(xml):null);
    const saved=await store.importExternalComparison(prepared,1);
    const again=await store.importExternalComparison(prepared,2);
-   if(saved.runs!==prepared.rows.length||again.runs!==0||again.units!==0||again.jobs!==0||again.reviews!==0)throw Error('Production import not idempotent: '+s.id);
-   results.push({id:s.id,sha256:s.sha256,blob:s.blob,bytes:s.bytes,expectedNodes:s.expectedTokens,counts:x.summary,references:x.rows,storedRuns:saved.runs});
+   if(saved.runs!==prepared.rows.length+prepared.semanticRows.length||again.runs!==0||again.units!==0||again.jobs!==0||again.reviews!==0)throw Error('Production import not idempotent: '+s.id);
+   results.push({id:s.id,sha256:s.sha256,blob:s.blob,bytes:s.bytes,expectedNodes:s.expectedTokens,counts:x.summary,references:x.rows,storedRuns:saved.runs,semanticRuns:prepared.semanticRows.length});
   }
   const stats=await store.stats(),grammar={},complex={},complexSet=new Set(COMPLEX_CONCEPTS);
   // Source semantic comparisons are agreement diagnostics, not gold-standard precision.
@@ -70,6 +70,18 @@ test('reference-local comparison of fixed external annotations',async({page},inf
   const complexReferences={};for(const r of complexResults)for(const c of new Set(r.evidence.map(e=>e.concept)))complexReferences[c]=(complexReferences[c]||0)+1;
   for(const c of ['Genitivo absoluto','Acusativo con infinitivo','Participio atributivo','Subordinada de relativo'])if(!complexReferences[c])throw Error('Missing production candidates for '+c);
   if(await searchExternalGrammar(store,catalog,COMPLEX_CONCEPTS,{mode:'any'}).then(x=>x.length))throw Error('External syntax must remain opt-in');
+  const semantic={runs:0,labels:0,concepts:{}};
+  await store.scanRuns((u,r)=>{
+   semantic.runs++;semantic.labels+=r.payload.occurrences.filter(x=>x.sg).length;
+   if(r.payload.source.format!=='agdt')throw Error('Unexpected semantic source');
+   for(const e of externalGrammarEvidence(u,r,SEMANTIC_CONCEPTS)){
+    if(e.ruleRevision!==SEMANTIC_RULE_REVISION||!e.sourceSemantic||e.status!=='external'||e.ranges.some(x=>u.text.slice(x.start,x.end)!==x.text))throw Error('Invalid semantic proposal');
+    semantic.concepts[e.concept]=(semantic.concepts[e.concept]||0)+1;
+   }
+  },{kind:'external-semantics'});
+  const semanticHits=await searchExternalGrammar(store,catalog,['Participio temporal','Participio causal'],{mode:'any',includePending:true});
+  if(!semantic.runs||!semantic.concepts['Participio temporal']||!semanticHits.length)throw Error('Semantic source not projected');
+  if(await searchExternalGrammar(store,catalog,['Participio temporal'],{}).then(x=>x.length))throw Error('Semantic proposals not opt-in');
   // Full-size backup round trip in the isolated audit browser.
   const {makeAnalysisArchive,restoreAnalysisArchive}=await import('/src/analysis-archive.mjs');
   const snapshotAt=1700000000000,parts=await store.exportBackupParts(snapshotAt);
@@ -77,15 +89,16 @@ test('reference-local comparison of fixed external annotations',async({page},inf
   store.close();
   await new Promise((resolve,reject)=>{const d=indexedDB.deleteDatabase('kibotos-analysis-v1');d.onsuccess=resolve;d.onerror=()=>reject(d.error);d.onblocked=()=>reject(Error('Audit database deletion blocked'));});
   const restored=await openAnalysisStore();
-  let restoredStats,restoredDual;
+  let restoredStats,restoredDual,restoredSemantic;
   try{
    const imported=await restoreAnalysisArchive(restored,archive.blob);
    restoredStats=await restored.stats();
    restoredDual=(await searchExternalGrammar(restored,catalog,['Dual'],{includePending:true})).length;
-   if(imported.stats.runs!==stats.runs||JSON.stringify(restoredStats)!==JSON.stringify(stats)||restoredDual!==dual.length)throw Error('Production backup round trip failed');
+   restoredSemantic=(await searchExternalGrammar(restored,catalog,['Participio temporal','Participio causal'],{mode:'any',includePending:true})).length;
+   if(imported.stats.runs!==stats.runs||JSON.stringify(restoredStats)!==JSON.stringify(stats)||restoredDual!==dual.length||restoredSemantic!==semanticHits.length)throw Error('Production backup round trip failed');
   }finally{restored.close();}
-  const archiveAudit={parts:archive.manifest.parts.length,jsonBytes:archive.manifest.totalBytes,counts:archive.manifest.counts,restoredStats,restoredDual};
-  return {alignmentRevision:ALIGNMENT_REVISION,sources:results,comparison:compareAligned(comparison.get('glaux-library'),comparison.get('agdt-library')),production:{stats,grammar,payloadBytes,dualResults:dual.length,complexRuleRevision:GRAMMAR_RULE_REVISION,complexReferences,complex,archive:archiveAudit}};
+  const archiveAudit={parts:archive.manifest.parts.length,jsonBytes:archive.manifest.totalBytes,counts:archive.manifest.counts,restoredStats,restoredDual,restoredSemantic};
+  return {alignmentRevision:ALIGNMENT_REVISION,sources:results,comparison:compareAligned(comparison.get('glaux-library'),comparison.get('agdt-library')),production:{stats,grammar,payloadBytes,dualResults:dual.length,complexRuleRevision:GRAMMAR_RULE_REVISION,complexReferences,complex,semantic,semanticHits:semanticHits.length,archive:archiveAudit}};
  },{catalog,manifest});
  await writeFile('audit-annotations/results-'+info.project.name+'.json',JSON.stringify(result,null,2));
  console.log('SUMMARY '+JSON.stringify({alignmentRevision:result.alignmentRevision,sources:result.sources.map(({references,...x})=>x),comparison:result.comparison,production:result.production}));

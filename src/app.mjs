@@ -104,7 +104,7 @@ async function showExternalImporter(){
   const chosen=selectedSource;if(!confirm('¿Guardar la capa de contraste para uso privado? No se añadirá al banco ni se ratificarán lemas o etiquetas. Conserva los créditos de origen.'))return;
   start.disabled=true;chooser.disabled=true;file.disabled=true;message.textContent='Comprobando y alineando…';
   try{const parsed=workData?.source.urn===w.urn?workData:await loadWork(w),result=await prepareExternalComparison(parsed,chosen,await input.arrayBuffer());
-   const s=await openAnalysisStore();try{const saved=await s.importExternalComparison(result);message.textContent=result.summary.matched+' ocurrencias alineadas · '+saved.runs+' nuevos resultados · '+result.summary.unmatchedLocal+' sin ancla local. No ratificado.';}finally{s.close();}
+   const s=await openAnalysisStore();try{const saved=await s.importExternalComparison(result);message.textContent=result.summary.matched+' ocurrencias alineadas · '+saved.runs+' nuevos resultados (alineación y, en AGDT, semántica) · '+result.summary.unmatchedLocal+' sin ancla local. No ratificado.';}finally{s.close();}
    if(page==='library'&&workData?.source.urn===w.urn)drawLibrary();
   }catch(e){message.textContent=e.message||String(e);throw e;}finally{start.disabled=false;chooser.disabled=false;file.disabled=false;}
  },'primary');
@@ -113,10 +113,11 @@ async function showExternalImporter(){
 }
 async function showExternalComparison(work,part,target){
  const unit=await createCorpusUnit(work,part.ref,'main',part.text),s=await openAnalysisStore();
- try{const runs=(await s.runs(unitVersionKey(unit))).filter(r=>r.kind==='external-alignment'&&r.payload?.schema==='kibotos/external-comparison/v1');
+ try{const runs=(await s.runs(unitVersionKey(unit))).filter(r=>(r.kind==='external-alignment'&&r.payload?.schema==='kibotos/external-comparison/v1')||(r.kind==='external-semantics'&&r.payload?.schema==='kibotos/external-semantics/v1'));
   target.replaceChildren(h(3,'Anotaciones externas · '+part.ref),p('Etiquetas y lemas de las fuentes, no enunciados escolares ni análisis ratificados.','notice'));
   if(!runs.length){target.append(p('No hay cotejos guardados para esta referencia.','muted'));return;}
   for(const r of runs){const q=r.payload;
+   if(r.kind==='external-semantics'){target.append(panel(h(3,q.source.id+' · Semántica SG'),p(q.source.attribution+' · '+q.source.license,'muted'),...q.occurrences.filter(x=>x.sg).map(x=>div('item',row(el('strong',{lang:'grc'},x.anchor.word),chip(x.anchor.kind)),p('SG de origen: '+x.sg))),el('a',{href:q.source.url,target:'_blank',rel:'noopener'},'Fuente anotada')));continue;}
    target.append(panel(h(3,q.source.id),p(q.source.attribution+' · '+q.source.license,'muted'),p(q.occurrences.length+' ocurrencias alineadas · '+q.alignmentRevision,'muted'),...q.occurrences.map(x=>div('item',row(el('strong',{lang:'grc'},x.anchor.word),chip(x.source.analysis),chip(x.anchor.kind)),p('Lema de origen: '+x.source.lemma+' · '+x.source.postag+' · '+x.source.relation),p(x.head.status==='anchored'?'Núcleo: '+x.head.anchor.word+' · '+x.head.anchor.ref:x.head.status==='root'?'Raíz':'Núcleo sin ancla','muted'))),el('a',{href:q.source.url,target:'_blank',rel:'noopener'},'Fuente anotada')));
   }
  }finally{s.close();}
@@ -220,7 +221,7 @@ async function showGrammarSearch(options={}){
   detail.replaceChildren(panel(h(2,r.title),div('meta',r.author,r.work,r.reference,chip(r.kind==='corpus'?'Corpus anotado':tagLabel[r.origin])),grammarMarkedText(r.text,r.evidence),
    row(r.kind==='bank'?btn('Abrir ficha',()=>{selected=r.id;close();nav('bank');}):btn('Guardar en banco',async()=>{const t=await saveGrammarCorpus(r);say('Ficha guardada sin confirmar propuestas.');selected=t.id;close();nav('bank');}),
     eligible?btn('Usar como A',()=>open('a'),'primary'):null,eligible?btn('Usar como B',()=>open('b')):null,eligible?btn('Añadir a cuaderno',async()=>{const t=await grammarResultPassage(r);close();await addToNotebook(t);}):null)),
-   panel(h(3,'Evidencias ('+r.evidence.length+')'),p('Las marcas muestran posiciones literales. Una propuesta no es una ratificación.','muted'),...r.evidence.map(e=>div('item',row(chip(e.concept),chip(stateLabel(e.status)),e.sourceId?chip(e.sourceId):null),p(e.ranges.length?e.ranges.map(x=>x.text).join(' … '):e.evidence||'Sin posición inequívoca','greek grammar-result-text'),e.ranges.length?div('meta',e.ranges.map(x=>(x.start+1)+'–'+x.end).join(' · ')):p('Sin ancla inequívoca','muted'),e.rule?p(e.rule+' · '+(e.sourceAnalysis||'')+' · '+(e.ruleRevision||''),'muted'):null,e.sourceUrl?el('a',{href:e.sourceUrl,target:'_blank',rel:'noopener'},'Fuente de la propuesta'):null,
+   panel(h(3,'Evidencias ('+r.evidence.length+')'),p('Las marcas muestran posiciones literales. Una propuesta no es una ratificación.','muted'),...r.evidence.map(e=>div('item',row(chip(e.concept),chip(stateLabel(e.status)),e.sourceId?chip(e.sourceId):null),p(e.ranges.length?e.ranges.map(x=>x.text).join(' … '):e.evidence||'Sin posición inequívoca','greek grammar-result-text'),e.ranges.length?div('meta',e.ranges.map(x=>(x.start+1)+'–'+x.end).join(' · ')):p('Sin ancla inequívoca','muted'),e.rule?p(e.rule+' · '+(e.sourceAnalysis||'')+' · '+(e.ruleRevision||''),'muted'):null,e.sourceSemantic?p('Etiqueta SG original: '+e.sourceSemantic,'muted'):null,e.sourceUrl?el('a',{href:e.sourceUrl,target:'_blank',rel:'noopener'},'Fuente de la propuesta'):null,
     r.kind==='corpus'&&e.status==='external'?btn('Confirmar esta etiqueta',async()=>{if(!confirm('¿Ratificar únicamente esta evidencia y guardarla en la ficha del banco? La anotación de origen se conserva.'))return;const t=await saveGrammarCorpus(r,e);say('Etiqueta ratificada en '+t.title+'.');}):null))));
  }
  d.append(row(h(2,'Buscador gramatical'),btn('Cerrar',close)),

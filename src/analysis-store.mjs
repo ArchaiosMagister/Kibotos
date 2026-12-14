@@ -123,7 +123,7 @@ export async function openAnalysisStore(){
      cursor.onerror=()=>reject(cursor.error);
      cursor.onsuccess=()=>{
       const c=cursor.result;if(!c){resolve(scanned);return;}
-      try{const r=c.value,u=unitMap.get(r.unitId);if(u&&(!kind||r.kind===kind)){visitor(u,r);scanned++;}c.continue();}
+      try{const r=c.value,u=unitMap.get(r.unitId);if(u&&(!kind||(Array.isArray(kind)?kind.includes(r.kind):r.kind===kind))){visitor(u,r);scanned++;}c.continue();}
       catch(e){reject(e);}
      };
     });
@@ -155,11 +155,13 @@ export async function openAnalysisStore(){
   // entire existing database. Backups from files still use strict validation.
   async importExternalComparison(comparison,now=Date.now()){
    time(now);const bundle=await makeExternalBackup(comparison,{jobs:[],runs:[]},now);
-   ensure(new Set(bundle.units.map(u=>u.id)).size===bundle.units.length&&bundle.units.length===bundle.jobs.length&&bundle.jobs.length===bundle.runs.length,'Lote de cotejo inválido.');
+   const unitMap=new Map(bundle.units.map(u=>[u.id,u]));
+   ensure(unitMap.size===bundle.units.length&&new Set(bundle.jobs.map(j=>j.key)).size===bundle.jobs.length&&bundle.jobs.length===bundle.runs.length,'Lote de cotejo inválido.');
    return tx(['units','jobs','runs'],'readwrite',async({units,jobs,runs})=>{
     const counts={units:0,jobs:0,runs:0,reviews:0,completed:0,existing:0};
-    for(let i=0;i<bundle.units.length;i++){
-     const u=bundle.units[i],j=bundle.jobs[i],r=bundle.runs[i];
+    for(let i=0;i<bundle.jobs.length;i++){
+     const j=bundle.jobs[i],r=bundle.runs[i],u=unitMap.get(j.unitId);
+     ensure(u&&j.key===r.key&&j.unitId===r.unitId,'Resultado de cotejo sin unidad.');
      const oldUnit=await req(units.get(u.id));
      if(oldUnit){ensure(equalRecords(oldUnit,u),'Conflicto de unidad inmutable.');counts.existing++;}
      else{await req(units.add(u));counts.units++;}
