@@ -15,3 +15,33 @@ main{max-width:1450px;margin:auto;padding:1rem 1.15rem 3rem}h1,h2,h3,p{margin:0 
 .notebook-sheet{min-width:0}.notebook-card-print{margin:0 0 1.2rem}.notebook-sheet .greek{white-space:pre-wrap}@media print{.notebook-card-print h3{break-after:avoid}.notebook-card-print .reference{break-before:avoid}.notebook-sheet .question{break-inside:avoid}}
 
 .workspace-notice{margin:.5rem auto;max-width:1414px}.workspace-notice[hidden]{display:none!important}.workspace-notice p{margin:0 0 .4rem}@media print{.workspace-notice{display:none!important}}
+
+/* Release polish: allow controls and long philological strings to shrink. */
+nav,.tools,.row,.stack,.list,.meta,.gloss-row{min-width:0}
+.stack,.list{grid-template-columns:minmax(0,1fr)}
+button,.button,.chip,.meta,.item,.notice,.gloss-row>span{overflow-wrap:anywhere;max-width:100%}
+.row>*{min-width:0;max-width:100%}
+.gloss-row>span{min-width:0;flex:1}
+.gloss-row>button{flex:none}
+.word{white-space:normal;overflow-wrap:anywhere;max-width:100%}
+dialog.panel{max-width:calc(100vw - 1rem);max-height:90dvh;color:var(--ink);background:var(--panel);overscroll-behavior:contain}
+dialog::backdrop{background:#0007}
+footer>*{min-width:0;overflow-wrap:anywhere}
+@media(min-width:851px) and (hover:hover) and (pointer:fine){
+ main{padding-bottom:calc(var(--footer-height,2.15rem) + 1.2rem)}
+ .sticky{top:calc(var(--topbar-height,6rem) + .75rem);max-height:calc(100dvh - var(--topbar-height,6rem) - var(--footer-height,2.15rem) - 1.5rem);overflow:auto;overscroll-behavior:contain}
+}
+@media (min-width:851px) and (pointer:coarse){
+ .topbar,.sticky,footer{position:static}
+ main{padding-bottom:1.2rem}
+}
+@media(max-width:480px){
+ .topbar{padding:.55rem .65rem}
+ .tools{gap:.35rem}
+ .panel{padding:.65rem}
+ .preview{padding:.85rem}
+ .q{grid-template-columns:minmax(0,1fr) minmax(3.4rem,4.5rem) auto}
+ .q>button{padding:.4rem}
+ .row>.field{flex-basis:110px}
+}
+@media print{dialog,.workspace-notice{display:none!important}.preview{padding:0!important}.sticky{max-height:none;overflow:visible}}

@@ -784,6 +784,7 @@ window.addEventListener('hashchange',()=>{const p=location.hash.slice(1);if(['ba
 function preference(key,fallback){try{return localStorage.getItem('kibotos:ui:'+key)||fallback}catch{return fallback;}}
 function setPref(key,v){try{localStorage.setItem('kibotos:ui:'+key,v)}catch{}}
 document.documentElement.dataset.theme=preference('theme','light');document.documentElement.style.setProperty('--zoom',preference('zoom','1'));
+if(globalThis.ResizeObserver){const chromeObserver=new ResizeObserver(()=>{for(const [selector,name] of [['.topbar','--topbar-height'],['footer','--footer-height']]){const n=document.querySelector(selector);if(n)document.documentElement.style.setProperty(name,Math.ceil(n.getBoundingClientRect().height)+'px');}});for(const n of document.querySelectorAll('.topbar,footer'))chromeObserver.observe(n);}
 $('theme').onclick=()=>{const a=['light','dark','oled'];let next=a[(a.indexOf(document.documentElement.dataset.theme)+1)%3];document.documentElement.dataset.theme=next;setPref('theme',next);};
 $('zoom').onclick=()=>{const a=['1','1.1','1.2','0.9'];const next=a[(a.indexOf(preference('zoom','1'))+1)%a.length];document.documentElement.style.setProperty('--zoom',next);setPref('zoom',next);};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('install').hidden=false;});

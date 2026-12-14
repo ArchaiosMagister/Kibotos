@@ -22,3 +22,5 @@ Estado orientativo: funcionalidad local ampliamente implementada; cierre de cali
 
 ## K04.11a
 K04.10d validada (push 49395937165 y PR 49396308382). Se añade protección del borrador de ficha, bloqueo de actualización con cambios pendientes y activación manual sólo con un cliente en el ámbito de la PWA. La prueba simula una segunda versión del service worker desde el servidor de pruebas, no una publicación real. Pendiente CI del cambio.
+
+K04.11b: se incorpora la recuperación cruzada de una copia académica real a un contexto limpio, con cotejo estructural y reapertura sin red. Se incorpora matriz de interfaz (escritorio, iPad vertical/horizontal y móvil, tres temas, 120% de zoom) y comprobación de desbordamientos, más capturas sintéticas de evidencia. Requiere validar resultados y revisar capturas antes de cerrar el paquete visual.
