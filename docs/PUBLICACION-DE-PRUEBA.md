@@ -7,3 +7,6 @@ El job Pages de test.yml sólo se ejecuta en main por push o ejecución manual, 
 URL prevista: https://archaiosmagister.github.io/Kibotos/
 
 El protocolo de aceptación es docs/PRUEBA-CANDIDATO.md. Dropbox, Lexicon y archivo nacional PAU continúan aplazados. No se modifican Scrinium, GeneradorExamenes ni ScholaClassica.
+
+## Reparación del despliegue
+La ejecución 49405832293 superó las 60 unitarias y los 58 recorridos de navegador. El job de publicación construyó y subió correctamente el artefacto 16816035892, pero deploy-pages@v4 falló antes de crear el despliegue: su búsqueda interna por nombre no encontró el artefacto recién subido. La API REST de Actions sí confirma su existencia. Se separan preparación y despliegue en dos jobs y se transmite el ID devuelto por la subida, con nombre por ejecución/intento. El despliegue comprueba ese ID en la ejecución y commit exactos, comprueba main y utiliza el endpoint oficial de Pages con OIDC y los permisos limitados del workflow, sin credenciales adicionales. Después verifica por HTTPS los 47 archivos originales. Las pruebas completas siguen siendo requisito y no se cambian recursos de la web. Pendiente resultado del nuevo despliegue.

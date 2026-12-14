@@ -48,13 +48,37 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  pages:
-    name: Publish verified Kibotos to Pages
+  pages-package:
+    name: Prepare verified Pages artifact
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: [unit, browser]
     runs-on: ubuntu-24.04
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact_id }}
+      artifact_name: ${{ steps.name.outputs.value }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build exact allowlisted site
+        run: |
+          python3 scripts/release-candidate.py --output "$RUNNER_TEMP/candidate"
+          python3 -m zipfile -e "$RUNNER_TEMP"/candidate/Kibotos-*.zip "$RUNNER_TEMP/pages-package"
+      - name: Unique artifact name
+        id: name
+        run: echo "value=kibotos-pages-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v3
+        id: upload
+        with:
+          name: ${{ steps.name.outputs.value }}
+          path: ${{ runner.temp }}/pages-package/site
+          retention-days: 7
+
+  pages:
+    name: Publish verified Kibotos to Pages
+    needs: [pages-package]
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
+      actions: read
       pages: write
       id-token: write
     concurrency:
@@ -66,18 +90,92 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
-      - name: Build exact allowlisted site
+      - name: Build independent manifest for deployed file verification
         run: |
           python3 scripts/release-candidate.py --output "$RUNNER_TEMP/candidate"
           python3 -m zipfile -e "$RUNNER_TEMP"/candidate/Kibotos-*.zip "$RUNNER_TEMP/pages-package"
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: ${{ runner.temp }}/pages-package/site
       - name: Check that main still points to this commit
         run: test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
-      - name: Deploy to GitHub Pages
+      - name: Verify the artifact and deploy by its exact ID
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/github-script@v7
+        env:
+          ARTIFACT_ID: ${{ needs.pages-package.outputs.artifact_id }}
+          ARTIFACT_NAME: ${{ needs.pages-package.outputs.artifact_name }}
+        with:
+          script: |
+            const {owner, repo} = context.repo;
+            const artifactId = Number(process.env.ARTIFACT_ID);
+            const artifactName = process.env.ARTIFACT_NAME;
+            const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+            if (!Number.isSafeInteger(artifactId) || artifactId <= 0 ||
+                !artifactName.startsWith('kibotos-pages-' + context.runId + '-')) {
+              throw new Error('Invalid Pages artifact output');
+            }
+            // The previous run uploaded its package, but deploy-pages could not
+            // find it by name in the internal Results API. Verify the exact ID
+            // through the public REST API, then use the same official Pages
+            // deployment endpoint as deploy-pages, with normal OIDC authorization.
+            let artifact;
+            for (let attempt = 0; attempt < 12; attempt++) {
+              try {
+                const {data} = await github.rest.actions.listWorkflowRunArtifacts({
+                  owner, repo, run_id: context.runId, name: artifactName, per_page: 100
+                });
+                artifact = data.artifacts.find(a => a.id === artifactId && a.name === artifactName);
+                if (artifact) break;
+              } catch (e) {
+                if (e.status && e.status !== 404 && e.status !== 429 && e.status < 500) throw e;
+              }
+              await sleep(5000);
+            }
+            if (!artifact || artifact.expired || artifact.size_in_bytes <= 0 ||
+                (artifact.workflow_run && (artifact.workflow_run.id !== context.runId ||
+                 artifact.workflow_run.head_sha !== context.sha))) {
+              throw new Error('Pages artifact not available for this exact workflow and commit');
+            }
+            const {data: main} = await github.rest.repos.getBranch({owner, repo, branch:'main'});
+            if (main.commit.sha !== context.sha || context.ref !== 'refs/heads/main') {
+              throw new Error('Refusing to deploy a superseded commit');
+            }
+            core.info('Verified Pages artifact ' + artifactId + ' for ' + context.sha);
+            const oidcToken = await core.getIDToken();
+            let deployment;
+            try {
+              ({data: deployment} = await github.request('POST /repos/{owner}/{repo}/pages/deployments', {
+                owner, repo, artifact_id: artifactId, pages_build_version: context.sha, oidc_token: oidcToken
+              }));
+            } catch (e) {
+              throw new Error('Pages deployment request failed (HTTP ' + (e.status || 'unknown') + '): ' + e.message);
+            }
+            const deploymentId = deployment.id || deployment.status_url?.split('/').pop();
+            const pageUrl = deployment.page_url;
+            if (!deploymentId || !pageUrl || new URL(pageUrl).protocol !== 'https:') {
+              throw new Error('Pages did not return a deployment ID and HTTPS URL');
+            }
+            core.info('Created Pages deployment ' + deploymentId);
+            const permanent = new Set(['deployment_failed','deployment_perms_error','deployment_content_failed',
+              'deployment_cancelled','deployment_lost']);
+            for (let i = 0; i < 80; i++) {
+              let status;
+              try {
+                const {data} = await github.request('GET /repos/{owner}/{repo}/pages/deployments/{deployment_id}', {
+                  owner, repo, deployment_id: deploymentId
+                });
+                status = data.status;
+              } catch (e) {
+                if (e.status && e.status !== 404 && e.status !== 429 && e.status < 500) throw e;
+                core.warning('Temporary Pages status error (HTTP ' + (e.status || 'unknown') + ')');
+              }
+              core.info('Pages status: ' + (status || 'unknown'));
+              if (status === 'succeed') {
+                core.setOutput('page_url', pageUrl);
+                return;
+              }
+              if (permanent.has(status)) throw new Error('Pages deployment failed: ' + status);
+              await sleep(5000);
+            }
+            throw new Error('Pages deployment did not report success before timeout');
       - name: Verify the deployed files byte by byte
         env:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
