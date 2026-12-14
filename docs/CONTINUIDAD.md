@@ -210,3 +210,5 @@ Las propuestas académicas de K01 son deliberadamente manuales y no deben confun
 
 ## K04.9a · Motor común de actualización editorial
 - K04.8a push 49393130455 completa. K04.8b pendiente al iniciar. Se incorpora el cotejo literal compartido de subrayados, fragmentos y preguntas CV, con confirmación obligatoria y retirada explícita, título editorial separado, detección del testimonio original en usos de cuadernos. Esta primera revisión del modelo requiere conectar el diálogo de revisión a ambos editores (K04.9b). No se amplía PAU nacional ni se integra Lexicon. Sin publicación.
+
+- K04.8b push y PR 49393310917/49393325178 completas. K04.9b conecta el motor común de actualización al examen y al cuaderno mediante diálogo con copias resaltadas, confirmación y retirada explícita; protege contra cambios posteriores al abrir el diálogo. Conservación de versión previa de examen y título editorial separado, diario de cuaderno al guardar. Se añaden recorridos de navegador de cancelación, conservación de preguntas/otra opción y recuperación. Pendiente CI. Sin archivo nacional PAU ni Lexicon.
