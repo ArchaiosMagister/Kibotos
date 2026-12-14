@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createCorpusUnit} from '../src/corpus-units.mjs';
+import {validateCorpusUnit,prepareAnalysisJob,validateAnchors,automaticRecord,reviewRecord,unitVersionKey} from '../src/analysis-records.mjs';
+const work={urn:'urn:cts:greekLit:fixture.work.edition',sha256:'f'.repeat(64)},versions={engine:'fixture',engineData:'1',selector:'none',syntax:'none',rules:'1',source:'none'};
+test('text identity, contextual offset, versions and immutable evidence',async()=>{
+ const u=await createCorpusUnit(work,'1','main','ὁ λόγος.');
+ assert.equal((await validateCorpusUnit(u)).id,unitVersionKey(u));
+ await assert.rejects(validateCorpusUnit({...u,text:'ὁ θεός.'}));
+ await assert.rejects(validateCorpusUnit({...u,tokens:[]}));
+ const a=await prepareAnalysisJob(u,{kind:'candidates',versions}),b=await prepareAnalysisJob(u,{kind:'candidates',versions:{...versions,engineData:'2'}}),c=await prepareAnalysisJob(u,{kind:'candidates',versions,contextText:'καί. '+u.text,unitOffset:5});
+ assert.notEqual(a.key,b.key);assert.notEqual(a.key,c.key);
+ await assert.rejects(prepareAnalysisJob(u,{kind:'candidates',versions,contextText:'x'+u.text,unitOffset:0}));
+ const evidence=[{concept:'fixture',ranges:[{start:0,end:1,text:'ὁ'},{start:2,end:7,text:'λόγος'}]}];
+ assert.equal(validateAnchors(u,evidence),evidence);
+ assert.throws(()=>validateAnchors(u,[{concept:'fixture',ranges:[{start:0,end:1,text:'ἡ'}]}]));
+ const r=automaticRecord(a,u,{payload:{rows:[]},evidence},1);
+ assert.equal(r.status,'automatic');
+ assert.throws(()=>reviewRecord(r,u,{status:'teacher-ratified',decision:'accept',reason:'sin actor'},2));
+ const q=reviewRecord(r,u,{status:'teacher-ratified',reviewer:'docente de prueba',decision:'accept',reason:'revisión expresa',evidence},2);
+ assert.equal(q.runKey,r.key);assert.equal(r.status,'automatic');
+});

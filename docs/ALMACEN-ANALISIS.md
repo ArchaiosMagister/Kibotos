@@ -1,0 +1,12 @@
+# K03.2 · Almacén de análisis, sin motor paralelo
+
+El almacenamiento derivado vive en IndexedDB, base `kibotos-analysis-v1`, independiente del banco docente, los XML y las bases de Lexicon. No contiene un diccionario propio. La integración activa queda condicionada al contrato filológico y a las pruebas reales del selector y de los enunciados escolares.
+
+- `units`: identidad por URN, SHA-256 de edición, referencia y capa; revisión por SHA-256 del texto exacto y del tokenizador. Conserva posiciones UTF-16 verificables, sin normalizar el original.
+- `jobs`: trabajos por unidad/revisión, clase, versiones de motor, datos, selector, sintaxis, reglas, fuente y hash del contexto con posición. Repetir un trabajo con la misma identidad reutiliza su resultado/estado; cambiar una versión crea otro trabajo. No se toca la ratificación anterior.
+- `runs`: resultado automático inmutable, candidatos y/o relaciones con procedencia aportada por el motor común; rangos literales validados. Terminar trabajo y guardar resultado es una transacción. No se fabrican datos faltantes.
+- `reviews`: auditorías y ratificaciones explícitas independientes, actor, decisión, motivación, evidencias y vínculo a cálculo concreto. Una corrección no cambia el resultado automático ni el original. Superseder una revisión anterior requiere su misma identidad y estado, y evita conflictos simultáneos. Las preferencias léxicas reutilizables se gestionarán a través de Lexicon, no en un segundo registro léxico.
+
+La cola usa reservas transaccionales con token de trabajador y vencimiento, renovables. Dos pestañas no adquieren la misma reserva; un proceso interrumpido puede ser recuperado al vencer. Fallos explícitos, reintento y validación de evidencias antes de confirmar. Las pruebas usan datos sintéticos, incluyendo resultados fuera de ámbito, reservas caducadas, dos pestañas, nueva versión y reapertura real offline. Las huellas del texto son estrictas: no se migran ratificaciones por parecido de lema.
+
+Esta es infraestructura interna, no una pantalla de aprobación ni un motor implementado. No se ha habilitado todavía generación o análisis automático ni procesamiento masivo. La copia privada integral/exportación e importación con conflicto y retención, la conexión real a Lexicon, el control académico de permisos y la interfaz de auditoría siguen pendientes. El navegador puede eliminar IndexedDB: solicitar persistencia y ofrecer respaldo antes de confiarle datos docentes. No incluir anotaciones con licencia restrictiva en Git ni exportarlas sin comprobar sus condiciones.

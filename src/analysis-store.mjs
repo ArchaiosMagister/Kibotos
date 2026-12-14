@@ -1,0 +1,123 @@
+// Private, derived analyses only. Does not implement morphology, select lemmas
+// or modify lexical preferences in Lexicon Classicum or academic workspaces.
+import {validateCorpusUnit,prepareAnalysisJob,automaticRecord,reviewRecord} from './analysis-records.mjs';
+export const ANALYSIS_DB='kibotos-analysis-v1';
+const req=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+const completed=t=>new Promise((resolve,reject)=>{t.oncomplete=()=>resolve();t.onabort=()=>reject(t.error||Error('Transacción abortada.'));});
+const ensure=(ok,message)=>{if(!ok)throw Error(message);};
+const time=n=>{ensure(Number.isSafeInteger(n)&&n>=0,'Fecha inválida.');return n;};
+const stores=['units','jobs','runs','reviews'];
+async function transaction(db,names,mode,fn){
+ const t=db.transaction(names,mode),done=completed(t);done.catch(()=>{});
+ try{const s=Object.fromEntries(names.map(k=>[k,t.objectStore(k)])),result=await fn(s);await done;return result;}
+ catch(e){try{t.abort();}catch{}await done.catch(()=>{});throw e;}
+}
+export async function openAnalysisStore(){
+ const opening=indexedDB.open(ANALYSIS_DB,1);
+ opening.onupgradeneeded=()=>{
+  const db=opening.result;
+  for(const s of stores){
+   if(db.objectStoreNames.contains(s))continue;
+   const obj=db.createObjectStore(s,{keyPath:['units','reviews'].includes(s)?'id':'key'});
+   if(s==='jobs'||s==='runs')obj.createIndex('byUnit','unitId');
+   if(s==='reviews')obj.createIndex('byRun','runKey');
+  }
+ };
+ const db=await req(opening);db.onversionchange=()=>db.close();
+ const tx=(names,mode,fn)=>transaction(db,names,mode,fn);
+ const read=(name,key)=>tx([name],'readonly',s=>req(s[name].get(key)));
+ const list=(name,index,key)=>tx([name],'readonly',s=>req(s[name].index(index).getAll(key)));
+ return {
+  close:()=>db.close(),
+  async registerUnits(units){
+   ensure(Array.isArray(units)&&units.length<=10000,'Lote de unidades inválido.');
+   const rows=await Promise.all(units.map(validateCorpusUnit));
+   ensure(new Set(rows.map(u=>u.id)).size===rows.length,'Unidades duplicadas en lote.');
+   return tx(['units'],'readwrite',async({units})=>{
+    let added=0,existing=0;
+    for(const row of rows){
+     const old=await req(units.get(row.id));
+     if(old){ensure(old.text===row.text&&JSON.stringify(old.tokens)===JSON.stringify(row.tokens),'Conflicto de unidad inmutable.');existing++;}
+     else{await req(units.add(row));added++;}
+    }
+    return {added,existing};
+   });
+  },
+  unit:id=>read('units',id),
+  job:key=>read('jobs',key),
+  run:key=>read('runs',key),
+  runs:unitId=>list('runs','byUnit',unitId),
+  reviews:runKey=>list('reviews','byRun',runKey),
+  async enqueue(unitId,spec,now=Date.now()){
+   time(now);const unit=await read('units',unitId);ensure(unit,'Unidad no registrada.');
+   const job=await prepareAnalysisJob(unit,spec);
+   return tx(['jobs','runs'],'readwrite',async({jobs,runs})=>{
+    const old=await req(jobs.get(job.key));if(old)return {job:old,reused:true};
+    ensure(!await req(runs.get(job.key)),'Resultado huérfano.');
+    const row={...job,status:'queued',attempts:0,lease:null,error:null,createdAt:now};
+    await req(jobs.add(row));return {job:row,reused:false};
+   });
+  },
+  async claimNext(owner,{now=Date.now(),leaseMs=60000,kind=null}={}){
+   time(now);ensure(typeof owner==='string'&&owner.trim()&&owner.length<=200&&Number.isSafeInteger(leaseMs)&&leaseMs>=1000&&leaseMs<=3600000,'Reserva inválida.');
+   return tx(['jobs'],'readwrite',async({jobs})=>{
+    const candidates=(await req(jobs.getAll())).filter(j=>(kind===null||j.kind===kind)&&(j.status==='queued'||j.status==='leased'&&j.lease.expiresAt<=now));
+    candidates.sort((a,b)=>a.createdAt-b.createdAt||(a.key<b.key?-1:a.key>b.key?1:0));
+    const j=candidates[0];if(!j)return null;
+    const lease={owner,token:crypto.randomUUID(),expiresAt:now+leaseMs};
+    const row={...j,status:'leased',attempts:j.attempts+1,lease,error:null};
+    await req(jobs.put(row));return row;
+   });
+  },
+  async renew(key,token,{now=Date.now(),leaseMs=60000}={}){
+   time(now);ensure(Number.isSafeInteger(leaseMs)&&leaseMs>=1000&&leaseMs<=3600000,'Reserva inválida.');
+   return tx(['jobs'],'readwrite',async({jobs})=>{
+    const j=await req(jobs.get(key));checkLease(j,token,now);
+    const row={...j,lease:{...j.lease,expiresAt:now+leaseMs}};await req(jobs.put(row));return row;
+   });
+  },
+  async complete(key,token,result,now=Date.now()){
+   time(now);return tx(['units','jobs','runs'],'readwrite',async({units,jobs,runs})=>{
+    const job=await req(jobs.get(key));checkLease(job,token,now);
+    const unit=await req(units.get(job.unitId));ensure(unit,'Unidad ausente.');
+    ensure(!await req(runs.get(key)),'Resultado inmutable existente.');
+    const row=automaticRecord(job,unit,result,now);
+    await req(runs.add(row));await req(jobs.put({...job,status:'done',lease:null,completedAt:now,error:null}));
+    return row;
+   });
+  },
+  async fail(key,token,error,now=Date.now()){
+   time(now);ensure(typeof error==='string'&&error.trim()&&error.length<=10000,'Fallo sin diagnóstico.');
+   return tx(['jobs'],'readwrite',async({jobs})=>{const job=await req(jobs.get(key));checkLease(job,token,now);
+    const row={...job,status:'failed',lease:null,error};await req(jobs.put(row));return row;});
+  },
+  async retry(key){
+   return tx(['jobs'],'readwrite',async({jobs})=>{const job=await req(jobs.get(key));ensure(job?.status==='failed','Solo se reintentan fallos registrados.');
+    const row={...job,status:'queued',lease:null,error:null};await req(jobs.put(row));return row;});
+  },
+  async review(key,values,now=Date.now()){
+   time(now);return tx(['units','runs','reviews'],'readwrite',async({units,runs,reviews})=>{
+    const run=await req(runs.get(key));ensure(run,'Resultado automático ausente.');
+    const unit=await req(units.get(run.unitId));ensure(unit,'Unidad ausente.');
+    const row=reviewRecord(run,unit,values,now);
+    if(row.supersedes){
+     const previous=await req(reviews.get(row.supersedes));
+     ensure(previous?.runKey===key&&previous.status===row.status,'Revisión de otro cálculo o estado.');
+     const history=await req(reviews.index('byRun').getAll(key));
+     ensure(!history.some(r=>r.supersedes===previous.id),'Revisión ya sustituida: conflicto concurrente.');
+    }
+    await req(reviews.add(row));return row;
+   });
+  },
+  async stats(){
+   return tx(stores,'readonly',async(s)=>{
+    const counts={units:await req(s.units.count()),runs:await req(s.runs.count()),reviews:await req(s.reviews.count()),queued:0,leased:0,failed:0,done:0};
+    for(const j of await req(s.jobs.getAll()))counts[j.status]++;
+    return counts;
+   });
+  }
+ };
+}
+function checkLease(job,token,now){
+ ensure(job?.status==='leased'&&typeof token==='string'&&job.lease.token===token&&job.lease.expiresAt>now,'Reserva caducada o perteneciente a otro trabajador.');
+}
