@@ -31,3 +31,11 @@
 - No modificar Scrinium, GeneradorExamenes ni ScholaClassica ni desplegar sin autorización y validación.
 
 Las propuestas académicas de K01 son deliberadamente manuales y no deben confundirse con un corpus ratificado o un examen PAU oficial.
+
+## K02.1 · Identidad documental y validación offline (14/12/2026)
+
+- Base comprobada: eef5949007e9296736a2c1e1d26680def4e22c28, PR #1 en borrador. CI de esa base: unitarias correctas; 3/4 recorridos de navegador correctos; WebKit falló en page.reload con la emulación context.setOffline (error interno de WebKit).
+- Se conserva cada testimonio por edición/referencia o documento/convocatoria/opción; las coincidencias textuales y variantes ortográficas sólo se presentan para cotejo. El importador de 48 referencias es idempotente y añade el ámbito a las fichas previas sin cambiar sus identificadores. No se presupone que los extractos de Lisias estén ratificados.
+- Evidencia manual con posición exacta (UTF-16), selección explícita si el fragmento se repite y compatibilidad con etiquetas anteriores sin posición.
+- Service worker: navegación de la aplicación a shell canónico. Prueba real de desconexión del origen en Chromium/WebKit, con sonda no cacheada, recarga y apertura de una pestaña nueva. No confundir la prueba con emulación de red de WebKit ni certificar Safari/iPad real sólo mediante Playwright. Prueba adicional de las 48 referencias, reinicio de importación e IDs previos. Resultados de esta revisión pendientes de CI.
+- Repositorio público: los seis PDF del proyecto y las transcripciones privadas no se incorporan al Git. Continúa con importación local de documentos PAU, ampliación auditada del catálogo y contraste de extractos docentes.

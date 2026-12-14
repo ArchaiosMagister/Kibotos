@@ -13,7 +13,7 @@ const str=(s,max=200000)=>typeof s==='string'&&s.length<=max;
 export function validateText(t){
  ensure(t&&str(t.id,400)&&t.id&&str(t.title,400)&&t.title.trim()&&str(t.text)&&words(t.text).length>0,'Ficha griega inválida.');
  ensure(['own','library','pau'].includes(t.origin)&&str(t.author,400)&&str(t.work,400)&&str(t.reference,600),'Procedencia inválida.');
- ensure(['B','M','A','?'].includes(t.difficulty)&&Array.isArray(t.tags)&&t.tags.every(a=>a&&TAGS.includes(a.concept)&&str(a.evidence,1000)&&a.evidence.trim()&&t.text.includes(a.evidence)),'Etiquetas sin evidencia válida.');
+ ensure(['B','M','A','?'].includes(t.difficulty)&&Array.isArray(t.tags)&&t.tags.every(a=>a&&TAGS.includes(a.concept)&&str(a.evidence,1000)&&a.evidence.trim()&&t.text.includes(a.evidence)&&((a.start===undefined&&a.end===undefined)||(Number.isSafeInteger(a.start)&&Number.isSafeInteger(a.end)&&a.start>=0&&a.end>a.start&&t.text.slice(a.start,a.end)===a.evidence))),'Etiquetas sin evidencia válida.');
  if(t.origin==='library')ensure(t.source&&str(t.source.urn,600)&&t.source.urn.startsWith('urn:cts:greekLit:')&&str(t.source.url,2000)&&t.source.url.startsWith('https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/')&&str(t.source.license,300)&&t.source.license&&str(t.source.edition,600),'Fuente bibliográfica incompleta.');
  if(t.origin==='pau')ensure(t.pau&&str(t.pau.region,100)&&t.pau.region.trim()&&Number.isInteger(t.pau.year)&&t.pau.year>=1990&&t.pau.year<=2100&&str(t.pau.session,100)&&t.pau.session.trim()&&str(t.pau.source,2000)&&t.pau.source.trim(),'Convocatoria PAU incompleta.');
  return t;
@@ -56,8 +56,36 @@ export function validateState(s){
  return s;
 }
 export function findDuplicate(texts,t){return texts.find(x=>x.id!==t.id&&exactKey(x.text)===exactKey(t.text));}
-export function addText(s,t){validateText(t);ensure(!s.texts.some(x=>x.id===t.id),'Identificador existente.');const same=findDuplicate(s.texts,t);if(same)throw Error('Texto idéntico ya presente: '+same.title);s.texts.push(clone(t));return t;}
-export function updateText(s,t){validateText(t);const i=s.texts.findIndex(x=>x.id===t.id);ensure(i>=0,'Ficha no encontrada.');const old=s.texts[i];ensure(old.origin===t.origin,'No puede cambiarse la procedencia.');if(old.origin!=='own')for(const k of ['text','author','work','reference','source','pau'])ensure(JSON.stringify(old[k])===JSON.stringify(t[k]),'El testimonio original es inmutable; crea una adaptación propia.');ensure(!findDuplicate(s.texts,t),'Texto idéntico ya presente.');s.texts[i]=clone(t);}
+// Documentary identity is not textual identity. Keep independent editions,
+// references, exam sessions and options, even when their Greek is identical.
+export function documentaryIdentity(t){
+ if(t.origin==='library')return JSON.stringify(['library',t.source.urn,t.source.url,t.reference,exactKey(t.text)]);
+ if(t.origin==='pau')return JSON.stringify(['pau',t.pau.region,t.pau.year,t.pau.session,t.pau.documentId||t.pau.source,t.pau.option||t.reference,t.pau.purpose||'translation',t.pau.option?'':exactKey(t.text)]);
+ return null;
+}
+export function findImportDuplicate(texts,t){const key=documentaryIdentity(t);return key?texts.find(x=>x.id!==t.id&&documentaryIdentity(x)===key):findDuplicate(texts,t);}
+export function addText(s,t){validateText(t);ensure(!s.texts.some(x=>x.id===t.id),'Identificador existente.');const same=findImportDuplicate(s.texts,t);if(same)throw Error('Ficha o testimonio ya presente: '+same.title);s.texts.push(clone(t));return t;}
+// Exact groups and loose orthographic comparison are informational only.
+export function witnessGroups(texts){
+ const exact=new Map(),loose=new Map();
+ const put=(map,key,t)=>{if(!map.has(key))map.set(key,[]);map.get(key).push(t);};
+ for(const t of texts){put(exact,exactKey(t.text),t);put(loose,searchKey(t.text).replace(/[^\p{L}\p{N}\s]/gu,'').replace(/\s+/gu,' ').trim(),t);}
+ return {exact,loose,related(t){const literal=(exact.get(exactKey(t.text))||[]).filter(x=>x.id!==t.id);const other=(loose.get(searchKey(t.text).replace(/[^\p{L}\p{N}\s]/gu,'').replace(/\s+/gu,' ').trim())||[]).filter(x=>x.id!==t.id&&exactKey(x.text)!==exactKey(t.text));return {literal,variants:other};}};
+}
+// Idempotent import: preserve identifiers, teacher labels and other witnesses.
+// A different reading of the same reference is a separate textual witness.
+export function importLibraryReferences(s,items){
+ const result={added:0,existing:0,updatedScope:0};const draft=clone(s.texts);
+ for(const t of items){validateText(t);ensure(t.origin==='library','Se esperaba una referencia bibliográfica.');const old=findImportDuplicate(draft,t);
+  if(old){result.existing++;const scope=t.source.curriculumScope;if(scope&&!old.source.curriculumScope){old.source.curriculumScope=clone(scope);result.updatedScope++;}continue;}
+  ensure(!draft.some(x=>x.id===t.id),'Identificador existente.');draft.push(clone(t));result.added++;
+ }
+ s.texts=draft;return result;
+}
+// JS UTF-16 offsets preserve the exact polytonic source; no accent folding.
+export function evidenceLocations(text,evidence){const found=[];if(typeof evidence!=='string'||!evidence.trim())return found;for(let from=0;;){const start=text.indexOf(evidence,from);if(start<0)break;found.push({start,end:start+evidence.length});from=start+1;}return found;}
+export function anchorEvidence(text,concept,evidence,occurrence){const locations=evidenceLocations(text,evidence);ensure(TAGS.includes(concept)&&locations.length,'Evidencia literal no encontrada.');ensure(Number.isInteger(occurrence)&&occurrence>=0&&occurrence<locations.length,'Selecciona una ocurrencia concreta.');return {concept,evidence,...locations[occurrence]};}
+export function updateText(s,t){validateText(t);const i=s.texts.findIndex(x=>x.id===t.id);ensure(i>=0,'Ficha no encontrada.');const old=s.texts[i];ensure(old.origin===t.origin,'No puede cambiarse la procedencia.');if(old.origin!=='own')for(const k of ['text','author','work','reference','source','pau'])ensure(JSON.stringify(old[k])===JSON.stringify(t[k]),'El testimonio original es inmutable; crea una adaptación propia.');if(t.origin==='own'&&old.text!==t.text)ensure(!findDuplicate(s.texts,t),'Texto idéntico ya presente.');s.texts[i]=clone(t);}
 export function queryTexts(texts,{query='',author='',origin='',tag='',difficulty=''}={}){
  const q=searchKey(query);return texts.filter(t=>(!author||t.author===author)&&(!origin||t.origin===origin)&&(!tag||t.tags.some(x=>x.concept===tag))&&(!difficulty||t.difficulty===difficulty)&&(!q||searchKey([t.title,t.author,t.work,t.reference,t.text,...t.tags.map(a=>a.concept)].join(' ')).includes(q)));
 }
