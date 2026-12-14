@@ -162,3 +162,5 @@ Las propuestas académicas de K01 son deliberadamente manuales y no deben confun
 
 - Usos de cuadernos integrados en las marcas del banco, consulta de usos exactos, advertencia de reutilización y filtro excluir usados del buscador. Se conservan las copias editoriales y el historial de revisión; no se mezclan formatos de examen/cuaderno.
 - Ampliada la auditoría de corpus a respaldo ZIP completo y restauración en una base aislada vacía, con recuento y consulta real de dual tras recuperar; prueba aún pendiente. No se toca el almacén del profesor. Corrección sintáctica del editor realizada en K04.3c; nueva CI pendiente. Lexicon en pausa.
+
+- Ajuste del diálogo de diario y prueba ampliada: apertura efectiva del diario, Word real con título editado y marca del banco al recuperar un uso de cuaderno. Validación de navegador pendiente.

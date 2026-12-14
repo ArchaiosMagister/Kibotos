@@ -4,7 +4,8 @@ test('notebook journal, conflict protection, recovery and independent editorial 
  const result=await page.evaluate(async()=>{
   const N=await import('/src/notebooks-model.mjs'),M=await import('/src/model.mjs'),{openNotebooks}=await import('/src/notebooks-store.mjs');
   const s=await openNotebooks();try{
-   const t=M.makeText({title:'Fixture',text:'ὁ λόγος.'}),n=N.newNotebook('Cuaderno de prueba');N.addNotebookEntry(n,t);
+   const t=M.makeText({title:'Fixture',text:'ὁ λόγος.',tags:[{concept:'Artículo',evidence:'ὁ',start:0,end:1,reviewStatus:'teacher-ratified'}]}),n=N.newNotebook('Cuaderno de prueba');N.addNotebookEntry(n,t);
+   const bank=JSON.parse(localStorage.getItem(M.KEY));M.addText(bank,t);localStorage.setItem(M.KEY,JSON.stringify(bank));
    const r1=await s.save(n);n.title='Versión posterior';const r2=await s.save(n,r1.id);
    let conflict=false;try{await s.save({...n,title:'Otra pestaña'},r1.id);}catch{conflict=true;}
    const r3=await s.restore(n.id,r1.id,r2.id),use=await s.registerUse(n.id,r3.id);
@@ -13,6 +14,7 @@ test('notebook journal, conflict protection, recovery and independent editorial 
   }finally{s.close();}
  });
  expect(result.conflict).toBe(true);expect(result.again).toEqual({added:0,uses:0,advanced:false});expect(result.history).toEqual(['Cuaderno de prueba','Versión posterior','Cuaderno de prueba']);expect(result.use).toBe(true);
+ await page.reload();
  await page.getByRole('button',{name:'Cuadernos',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Cuadernos',exact:true})).toBeVisible();
  await page.getByLabel('Mis cuadernos').selectOption(result.id);
@@ -26,6 +28,14 @@ test('notebook journal, conflict protection, recovery and independent editorial 
  await page.getByRole('button',{name:'Recuperar Título docente',exact:true}).click();
  await expect(page.locator('.notebook-sheet').getByRole('heading',{name:'1. Título docente',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Guardar cuaderno',exact:true}).click();
+ await expect(page.locator('#notebook-save-state')).toHaveText('Guardado');
+ await page.getByRole('button',{name:'Diario',exact:true}).click();
+ await expect(page.getByRole('dialog').getByRole('heading',{name:'Diario del cuaderno'})).toBeVisible();
+ await page.getByRole('dialog').getByRole('button',{name:'Cerrar',exact:true}).click();
+ const word=await page.evaluate(async(id)=>{const {openNotebooks}=await import('/src/notebooks-store.mjs'),{makeNotebookDocx,getZip}=await import('/src/export-docx.mjs');const s=await openNotebooks();try{const r=await s.get(id),blob=await makeNotebookDocx(r.content),z=await(await getZip()).loadAsync(await blob.arrayBuffer());return await z.file('word/document.xml').async('string');}finally{s.close();}},result.id);
+ expect(word).toContain('Título docente');
+ await page.getByRole('button',{name:'Banco',exact:true}).click();
+ await expect(page.locator('.item').filter({has:page.getByRole('button',{name:'Fixture',exact:true})}).getByText('Utilizado',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Historial',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Usos de cuadernos'})).toBeVisible();
  await page.getByRole('button',{name:'Ver cuaderno exacto',exact:true}).click();
