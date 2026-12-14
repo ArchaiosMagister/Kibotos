@@ -4,6 +4,7 @@ export const CV_MODEL_URL="https://universitats.gva.es/documents/389338055/38933
 export const CV_MINUTES_URL="https://universitats.gva.es/documents/389338055/389340468/GRIE+Acta+octubre+2026+PAU+2027.pdf/cb8950c9-f6ba-3a6f-848f-dbe76996db89?t=1793971313814";
 export const TOPICS=[["El legado griego","Transmisión: concepto, fuentes e historia","Herencia en filosofía, ciencia, literatura, arte y etimología","Herencia sociocultural: mito, religión, política y vida cotidiana"],["Espacios y monumentos de la Atenas clásica","Pireo y largos muros","Murallas y puertas","Pnix, Areópago, Cerámico, Ágora y Acrópolis"],["La situación de la mujer","Infancia, matrimonio y maternidad","La mujer en la familia","La mujer en el espacio público"],["Homero","Épica y cuestión homérica","Ilíada y Odisea","Hombres y dioses"],["El teatro: tragedia y comedia","Condiciones de representación","Estructura y características de los géneros","Esquilo, Sófocles, Eurípides, Aristófanes y Menandro"],["La prosa ática: la historiografía","Orígenes de la prosa y logógrafos","Heródoto y las guerras médicas","Tucídides y Jenofonte: guerra del Peloponeso y Anábasis"],["La oratoria ática","Democracia, oratoria y sistema judicial","Discursos públicos y privados","Lisias, Demóstenes e Isócrates"]];
 const slot=()=>({analysis:'',decline:'',syntax1:'',syntax2:'',etym1:'',etym2:''});
+export const SELECTABLE_CV_FIELDS=Object.freeze(['analysis','decline','syntax1','syntax2']);
 const common=()=>({reverse:'',rootList:'',topic:'',short1:'',short2:'',commentary:'',commentaryRef:''});
 const text=v=>typeof v==='string'&&v.length<=20000;
 export function makeCvProfile(mode='cv-2027'){
@@ -14,9 +15,23 @@ export function validateCvProfile(p){
  if(!p||!['teacher-gr2','cv-2027'].includes(p.mode))throw Error('Perfil inválido.');
  for(const s of ['a','b'])if(!p[s]||!Object.keys(slot()).every(k=>text(p[s][k])))throw Error('Preguntas vinculadas inválidas.');
  if(!p.common||!Object.keys(common()).every(k=>text(p.common[k])))throw Error('Preguntas comunes inválidas.');
+ if(p.locks!==undefined&&(!p.locks||typeof p.locks!=='object'||Array.isArray(p.locks)||Object.entries(p.locks).some(([s,locks])=>!['a','b'].includes(s)||!locks||typeof locks!=='object'||Array.isArray(locks)||Object.entries(locks).some(([k,v])=>!SELECTABLE_CV_FIELDS.includes(k)||v!==true))))throw Error('Bloqueos de preguntas inválidos.');
  return p;
 }
-export function clearCvSlot(e,s){if(e.cvProfile)e.cvProfile[s]=slot();}
+export function clearCvSlot(e,s){
+ if(!['a','b'].includes(s))throw Error('Opción inválida.');
+ if(e.cvProfile){e.cvProfile[s]=slot();if(e.cvProfile.locks)delete e.cvProfile.locks[s];}
+}
+export function cvQuestionLocked(e,s,key){return e.cvProfile?.locks?.[s]?.[key]===true;}
+export function setCvQuestionLock(e,s,key,locked){
+ validateCvProfile(e.cvProfile);
+ if(!['a','b'].includes(s)||!SELECTABLE_CV_FIELDS.includes(key)||typeof locked!=='boolean')throw Error('Bloqueo de pregunta inválido.');
+ if(locked){
+  if(!e[s]||!e.cvProfile[s][key].trim())throw Error('Introduce primero la pregunta que quieres conservar.');
+  const locks=e.cvProfile.locks??={};(locks[s]??={})[key]=true;
+ }else if(e.cvProfile.locks?.[s]){delete e.cvProfile.locks[s][key];if(!Object.keys(e.cvProfile.locks[s]).length)delete e.cvProfile.locks[s];}
+ return e;
+}
 const norm=s=>String(s??'').normalize('NFC').replace(/\s+/gu,' ').trim();
 const present=(pass,v)=>Boolean(v.trim()&&pass&&norm(pass.text).includes(norm(v)));
 export function cvProfileErrors(e){

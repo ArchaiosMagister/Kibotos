@@ -194,3 +194,7 @@ Las propuestas académicas de K01 son deliberadamente manuales y no deben confun
 - Capa independiente y versionada SG de AGDT, importación atómica con el cotejo, sin reescribir resultados previos. 14 conceptos proyectables sólo con etiqueta SG explícita y dependencias locales inequívocas. Se muestran fuente/etiqueta original en Biblioteca y buscador. Respaldo/recuperación y pruebas de compatibilidad; GLAUx y Lexicon no se alteran. No se añaden anotaciones al banco automáticamente. CI pendiente.
 
 - K04.6a: unitarias y sintaxis superadas (49391387019); auditoría completa y navegador aún en ejecución. K04.6b añade comprobación de correspondencia íntegra de la capa SG, deduplicación de evidencias del mismo origen y recorrido de actualización desde un cotejo ya revisado. Se guarda el resumen reproducible de K04.5. No se toca Lexicon ni se publica; CI del nuevo commit pendiente.
+
+## K04.7a · Δοκιμαστής
+- K04.6a: push 49391387019 y PR 49391399351 satisfactorias. K04.6b: job unit 49391654210 satisfactorio, navegador y auditoría aún pendientes al comenzar.
+- Regeneración aislada y bloqueo persistente para las cuatro preguntas vinculadas de cada opción de los perfiles CV/docente, a partir de evidencias exactas auditadas/ratificadas; no se confunden con propuestas. Avisos de reutilización y duplicidad A/B. El repertorio etimológico por UD de Griego I no se aplica automáticamente a Griego II. Modelos y puntos existentes intactos; Lexicon aplazado. Véase DOKIMASTES.md. Pruebas añadidas, CI pendiente. Sin publicación.
