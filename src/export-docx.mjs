@@ -1,0 +1,35 @@
+import {words,validateExam,total} from './model.mjs';
+const X='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+const R='http://schemas.openxmlformats.org/package/2006/relationships';
+const XML='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+export function xml(s){return String(s??'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&apos;');}
+const run=(s,{bold=false,underline=false,size=24}={})=>'<w:r><w:rPr><w:rFonts w:ascii="Gentium Book Plus" w:hAnsi="Gentium Book Plus" w:cs="Gentium Book Plus"/>'+(bold?'<w:b/>':'')+(underline?'<w:u w:val="single"/>':'')+'<w:sz w:val="'+size+'"/></w:rPr><w:t xml:space="preserve">'+xml(s)+'</w:t></w:r>';
+const runs=(s,props)=>String(s).split(/\r?\n/).map(x=>run(x,props)).join('<w:r><w:br/></w:r>');
+const paragraph=(r,{center=false,right=false,after=120}={})=>'<w:p><w:pPr><w:spacing w:after="'+after+'" w:line="300" w:lineRule="auto"/>'+(center?'<w:jc w:val="center"/>':right?'<w:jc w:val="right"/>':'')+'</w:pPr>'+r+'</w:p>';
+function plain(s,props={},para={}){return String(s??'').split(/\r?\n/).map(line=>paragraph(run(line,props),para)).join('');}
+function marked(p){let at=0,all='';for(const [i,w] of words(p.text).entries()){all+=runs(p.text.slice(at,w.start),{size:26})+run(w.word,{underline:p.marks.includes(i),size:26});at=w.end;}all+=runs(p.text.slice(at),{size:26});return paragraph(all,{after:180});}
+export function documentXML(e){
+ validateExam(e);if(!e.a||total(e)!==10)throw Error('Se necesita texto A y una puntuación total de 10.');
+ let body=plain(e.title,{bold:true,size:30},{center:true,after:200})+plain([e.course==='greek1'?'Griego I':'Griego II',e.unit,e.date].filter(Boolean).join(' · '))+plain(e.lang==='va'?'Nom i cognoms: __________________________________':'Nombre y apellidos: __________________________________');
+ if(e.common)body+=plain(e.common);
+ for(const [slot,p] of [['A',e.a],['B',e.b]]){
+  if(!p)continue;
+  body+=plain((e.b?'Texto '+slot+' · ':'')+p.source.title,{bold:true,size:26})+marked(p);
+  body+=plain([p.source.author,p.source.work,p.source.reference].filter(Boolean).join(', '),{size:20},{right:true});
+  if(p.syntax)body+=plain((e.lang==='va'?'Fragment per a l’anàlisi sintàctica: ':'Fragmento para análisis sintáctico: ')+p.syntax);
+  if(p.glossary.length)body+=plain(p.glossary.map(x=>x.entry+': '+x.meaning).join(' · '),{size:22});
+ }
+ e.questions.forEach((q,i)=>{body+=plain((i+1)+'. '+q.prompt+' ('+q.points+' p.)',{bold:true});if(q.body)body+=plain(q.body);});
+ const sources=[e.a,e.b].filter(p=>p?.source.source);
+ if(sources.length){body+=plain('Fuentes / Fonts',{bold:true,size:18});for(const p of sources){const s=p.source.source;body+=plain('Perseus Digital Library, Tufts University · '+s.edition+' · '+s.urn+' · '+p.source.reference+' · '+s.license+' · '+s.url,{size:18});}}
+ body+='<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1701" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>';
+ return XML+'<w:document xmlns:w="'+X+'"><w:body>'+body+'</w:body></w:document>';
+}
+export function packageParts(e){
+ return {'[Content_Types].xml':XML+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+ '_rels/.rels':XML+'<Relationships xmlns="'+R+'"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+ 'word/document.xml':documentXML(e)};
+}
+let zipPromise;
+export function getZip(){if(globalThis.JSZip)return Promise.resolve(globalThis.JSZip);return zipPromise??=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=new URL('../vendor/jszip.min.js',import.meta.url).href;s.onload=()=>globalThis.JSZip?resolve(globalThis.JSZip):reject(Error('JSZip no disponible.'));s.onerror=()=>{zipPromise=undefined;reject(Error('No se pudo cargar el exportador Word.'));};document.head.append(s);});}
+export async function makeDocx(e){const JSZip=await getZip(),z=new JSZip();for(const [path,content] of Object.entries(packageParts(e)))z.file(path,content);return z.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',compression:'DEFLATE'});}

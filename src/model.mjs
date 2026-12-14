@@ -18,9 +18,11 @@ export function validateText(t){
  return t;
 }
 export function makeText(values){return validateText({id:id(),title:'',text:'',author:'',work:'',reference:'',origin:'own',difficulty:'?',tags:[],createdAt:new Date().toISOString(),...clone(values)});}
-export function blankExam(course='greek2'){
+export function blankExam(course='greek2',lang='es'){
  const questions=course==='greek1'?[['translation','Traducción del texto',6],['morph','Comprensión morfosintáctica (elige tres de las preguntas propuestas)',3],['lex','Plurilingüismo (elige una de las preguntas propuestas)',1]]:[['translation','Traducción del texto',6],['morph','Análisis morfológico de las palabras subrayadas',1],['syntax','Análisis sintáctico',1],['lex','Etimología',1],['literature','Literatura',1]];
- return {id:id(),course,title:'Examen de '+(course==='greek1'?'Griego I':'Griego II'),lang:'es',type:'partial',date:'',unit:'',a:null,b:null,questions:questions.map(([kind,prompt,points])=>({kind,prompt,points,body:''})),common:'',createdAt:new Date().toISOString()};
+ const va={translation:'Traducció del text',morph:course==='greek1'?'Comprensió morfosintàctica (tria tres de les preguntes proposades)':'Anàlisi morfològica de les paraules subratllades',lex:course==='greek1'?'Plurilingüisme (tria una de les preguntes proposades)':'Etimologia',syntax:'Anàlisi sintàctica',literature:'Literatura'};
+ if(lang==='va')for(const q of questions)q[1]=va[q[0]];
+ return {id:id(),course,title:(lang==='va'?'Examen de '+(course==='greek1'?'Grec I':'Grec II'):'Examen de '+(course==='greek1'?'Griego I':'Griego II')),lang,type:'partial',date:'',unit:'',a:null,b:null,questions:questions.map(([kind,prompt,points])=>({kind,prompt,points,body:''})),common:'',createdAt:new Date().toISOString()};
 }
 export function validatePassage(p){
  if(p===null)return;
@@ -64,3 +66,19 @@ export function head(s){return searchKey(String(s).split(/[,+]/)[0].replace(/\s*
 export function requiredStart(unit){if(unit==='Básicas')return 0;if(unit==='Preposiciones')return 4;const ns=String(unit).match(/\d+/g);return ns?Math.max(...ns.map(Number)):Infinity;}
 export function requiredAt(rows,unit){const n=requiredStart(unit);return Number.isFinite(n)?rows.filter(r=>requiredStart(r.unit)<=n):[];}
 export function lookupLexicon(rows,query){const q=searchKey(query);if(!q)return [];const found=rows.filter(r=>searchKey(r.entry).includes(q)||searchKey(r.meaning).includes(q));const seen=new Set();return found.filter(r=>{const k=exactKey(r.entry)+'\u0000'+exactKey(r.meaning);if(seen.has(k))return false;seen.add(k);return true;}).sort((a,b)=>Number(head(b.entry)===q)-Number(head(a.entry)===q));}
+
+export function setLanguage(e,lang){
+ if(e.lang===lang)return e;
+ const old=blankExam(e.course,e.lang),next=blankExam(e.course,lang);
+ if(e.title===old.title)e.title=next.title;
+ for(const q of e.questions){const a=old.questions.find(x=>x.kind===q.kind),b=next.questions.find(x=>x.kind===q.kind);if(a&&b&&q.prompt===a.prompt)q.prompt=b.prompt;}
+ e.lang=lang;return e;
+}
+export function etymologyCandidates(units,limit){
+ const max=requiredStart(limit),seen=new Set(),out=[];
+ if(!Number.isFinite(max))return out;
+ for(const rows of units.slice(0,max))for(const [entry,derivatives] of rows){
+  const key=head(entry);if(!key||seen.has(key)||String(derivatives).split(',').filter(x=>x.trim()).length<2)continue;
+  seen.add(key);out.push(entry);
+ }return out;
+}

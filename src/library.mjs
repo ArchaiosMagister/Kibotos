@@ -12,6 +12,25 @@ function extract(n){
  if(n.localName==='app'){const a=Array.from(n.children).find(x=>x.localName==='lem');return a?extract(a):'';}
  return Array.from(n.childNodes).map(extract).join(n.localName==='div'?' ':'');
 }
+// Preserve Stephanus subdivisions within page-sized TEI divisions.
+function stephanusSegments(el){
+ const marks=all(el,'milestone').filter(n=>n.getAttribute('unit')==='section'&&n.getAttribute('resp')==='Stephanus'&&/^\d+[a-e]$/i.test(n.getAttribute('n')||''));
+ if(!marks.length)return null;
+ const out=[];let ref='',buffer='';
+ const flush=()=>{const text=buffer.replace(/\s+/gu,' ').trim();if(ref&&words(text).length)out.push({ref,text});buffer='';};
+ function walk(n){
+  if(n.nodeType===3||n.nodeType===4){buffer+=n.nodeValue;return;}
+  if(n.nodeType!==1)return;
+  if(marks.includes(n)){flush();ref=n.getAttribute('n');return;}
+  if(skipped.has(n.localName))return;
+  if(n.getAttributeNS(XML,'lang')&&!/^grc(?:-|$)/.test(n.getAttributeNS(XML,'lang')))return;
+  if(['choice','app'].includes(n.localName)){buffer+=extract(n);return;}
+  if(['p','said','div','label'].includes(n.localName))buffer+=' ';
+  for(const c of n.childNodes)walk(c);
+  if(['p','said','div','label'].includes(n.localName))buffer+=' ';
+ }
+ walk(el);flush();return out.length?out:null;
+}
 function cite(el,root){
  const ns=[];
  for(let n=el;n&&n!==root;n=n.parentElement){
@@ -31,11 +50,12 @@ export function parseTEI(xml,work){
  const elements=divs.length?divs:all(root,'p');
  const parts=[];const counts=new Map();
  for(const el of elements){
-  const text=extract(el).replace(/\s+/gu,' ').trim();
-  if(!words(text).length)continue;
-  const ref=cite(el,root);
-  const c=(counts.get(ref)||0)+1;counts.set(ref,c);
-  parts.push({ref:ref||'sin referencia CTS',label:(ref||'Párrafo')+(c>1?' · fragmento '+c:''),text});
+  const fragments=stephanusSegments(el)||[{ref:cite(el,root),text:extract(el).replace(/\s+/gu,' ').trim()}];
+  for(const {ref,text} of fragments){
+   if(!words(text).length)continue;
+   const c=(counts.get(ref)||0)+1;counts.set(ref,c);
+   parts.push({ref:ref||'sin referencia CTS',label:(ref||'Párrafo')+(c>1?' · fragmento '+c:''),text});
+  }
  }
  if(!parts.length)throw Error('No se han extraído pasajes griegos.');
  return {parts,license:license.getAttribute('target'),source:work};
