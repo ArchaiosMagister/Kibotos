@@ -110,13 +110,14 @@ export async function loadWork(work,{remember=true}={}){
   await verifySourceBytes(work,bytes);
   return {bytes,result:parseTEI(new TextDecoder('utf-8',{fatal:true}).decode(bytes),work)};
  };
- const key=work.url;
+ const key=work.local?new URL(work.local,new URL('../',import.meta.url)).href:work.url;
  const cached=cache&&await cache.match(key);
  if(cached){
   try{return (await read(cached)).result;}
   catch{await cache.delete(key);}
  }
- const {bytes,result}=await read(await fetch(work.local||work.url,{signal:AbortSignal.timeout(60000)}));
+ let response;try{response=await fetch(key,{signal:AbortSignal.timeout(60000)});}catch{throw Error('Esta edición aún no está disponible sin conexión. Conéctate para descargarla.');}
+ const {bytes,result}=await read(response);
  if(cache&&remember)try{await cache.put(key,new Response(bytes,{headers:{'Content-Type':'application/xml'}}));}catch{}
  return result;
 }
