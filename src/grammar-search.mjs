@@ -100,6 +100,10 @@ const normForm=s=>s.normalize('NFC').replace(/[’ʼ᾽']/gu,"'");
 const validTag=s=>typeof s==='string'&&/^[a-z0-9-]{9}$/u.test(s);
 const relation=s=>String(s||'').replace(/_(?:AP_CO|CO|AP)$/u,'');
 const nominal=p=>['n','p','a','l','m'].includes(p[0])||p[0]==='v'&&p[4]==='p';
+const MORPH_TENSES=Object.freeze({p:'Presente',i:'Imperfecto',f:'Futuro',a:'Aoristo',r:'Perfecto',l:'Pluscuamperfecto'});
+const MORPH_MODES=Object.freeze({s:'Subjuntivo',o:'Optativo',m:'Imperativo',p:'Participio',n:'Infinitivo'});
+const MORPH_NONFINITE_TENSES=Object.freeze({p:'presente',a:'aoristo',f:'futuro',r:'perfecto'});
+export const TEACHER_MORPH_CONCEPTS=Object.freeze(['Artículo','Pronombres','Numeral','Dual','Comparativo','Superlativo','Vocativo',...Object.values(MORPH_TENSES),...Object.values(MORPH_MODES),...['Participio','Infinitivo'].flatMap(x=>Object.values(MORPH_NONFINITE_TENSES).map(y=>x+' de '+y)),'Voz media','Voz pasiva','Voz medio-pasiva','Perfecto medio-pasivo']);
 export function explicitMorphConcepts(tag){
  if(!validTag(tag))return [];
  const [pos,person,num,tense,mood,voice,gender,casus,degree]=tag,found=[];
@@ -109,10 +113,10 @@ export function explicitMorphConcepts(tag){
  if(['a','d'].includes(pos)&&degree==='s')found.push('Superlativo');
  if(nominal(tag)&&casus==='v')found.push('Vocativo');
  if(pos==='v'){
-  const time=({p:'Presente',i:'Imperfecto',f:'Futuro',a:'Aoristo',r:'Perfecto',l:'Pluscuamperfecto'})[tense];
+  const time=MORPH_TENSES[tense];
   if(time)found.push(time);
-  const mode=({s:'Subjuntivo',o:'Optativo',m:'Imperativo',p:'Participio',n:'Infinitivo'})[mood];if(mode)found.push(mode);
-  const suffix=({p:'presente',a:'aoristo',f:'futuro',r:'perfecto'})[tense];
+  const mode=MORPH_MODES[mood];if(mode)found.push(mode);
+  const suffix=MORPH_NONFINITE_TENSES[tense];
   if(suffix&&['p','n'].includes(mood))found.push((mood==='p'?'Participio':'Infinitivo')+' de '+suffix);
   if(voice==='m')found.push('Voz media');if(voice==='p')found.push('Voz pasiva');
   if(voice==='e'){found.push('Voz medio-pasiva');if(tense==='r')found.push('Perfecto medio-pasivo');}
@@ -255,23 +259,22 @@ export function ratifiedTag(text,proposal){
 
 export const TEACHER_GRAMMAR_REVISION='teacher-postag-projection-1';
 export const TEACHER_SYNTAX_REVISION='teacher-dependency-projection-1';
-const TEACHER_PAIR_CONCEPTS=['Nominativo sujeto','Nominativo atributo','Acusativo de objeto directo','Aposición','Preposición con acusativo','Preposición con genitivo','Preposición con dativo'];
+export const TEACHER_PAIR_CONCEPTS=Object.freeze(['Nominativo sujeto','Nominativo atributo','Acusativo de objeto directo','Aposición','Preposición con acusativo','Preposición con genitivo','Preposición con dativo']);
 // Never combine nodes from different runs. Positive two-node constructions
 // need both endpoints; rules relying on complete child sets are only evaluated
 // on a closed source sentence, before clipping to a selectable extract.
-function teacherSyntaxEvidence(unit,projection,run,byOccurrence,wanted){
+function teacherSyntaxGraph(unit,run,byOccurrence){
  const p=run.payload;
- if(run.status!=='automatic'||run.kind!=='external-morphology'||p?.rules!==TEACHER_MORPHOLOGY_RULES||!Array.isArray(p.closedSentences))return [];
- const source=p.source,out=[],unitId=projection.unitId;
+ if(run.status!=='automatic'||run.kind!=='external-morphology'||p?.rules!==TEACHER_MORPHOLOGY_RULES||!Array.isArray(p.closedSentences))return null;
+ const source=p.source,unitId=run.unitId;
  const idOf=a=>JSON.stringify([unitId,a.start,a.end]);
- const projected=new Map(projection.tokens.map(t=>[t.occurrenceId,t]));
  const originalTokens=new Map(unit.tokens.map(t=>[t.start,t]));
  const nodes=p.occurrences.filter(o=>{
   const a=o.anchor,n=o.node,r=byOccurrence.get(idOf(a)),t=originalTokens.get(a.start);
   return a.unitId===unitId&&t?.end===a.end&&t.word===a.word&&o.status==='external-proposal'&&r&&morphologyStatus(r)==='documented'&&n.analysis===source.annotationLayer&&n.lexical===true&&!n.artificial&&validDependencyFields(n)&&validTag(n.postag)&&typeof n.form==='string'&&literalComparisonKey(n.form)===literalComparisonKey(a.word);
  }).map(o=>({anchor:o.anchor,source:o.node}));
  const byNode=new Map(nodes.map(n=>[n.source.id,n]));
- if(byNode.size!==nodes.length)return [];
+ if(byNode.size!==nodes.length)return null;
  const heads=new Map();
  for(const x of nodes){
   const h=byNode.get(x.source.headId);
@@ -284,6 +287,22 @@ function teacherSyntaxEvidence(unit,projection,run,byOccurrence,wanted){
   while(n){if(visited.has(n.source.id)){for(const id of visited)cyclic.add(id);break;}visited.add(n.source.id);n=heads.get(n.source.id);}
  }
  for(const id of cyclic)heads.delete(id);
+ const closed=[];
+ for(const entry of p.closedSentences){
+  const group=entry.nodeIds.map(id=>byNode.get(id));
+  if(group.some(n=>!n)||!closedTeacherSentence(group.map(n=>({anchor:n.anchor,node:n.source})),unit))continue;
+  if(group.some(n=>n.source.sentence!==entry.sentence))continue;
+  const localHeads=new Map(group.filter(n=>heads.has(n.source.id)).map(n=>[n.source.id,heads.get(n.source.id)]));
+  closed.push({group,heads:localHeads});
+ }
+ return {nodes,heads,closed};
+}
+function teacherSyntaxEvidence(unit,projection,run,byOccurrence,wanted){
+ const graph=teacherSyntaxGraph(unit,run,byOccurrence);
+ if(!graph)return [];
+ const {nodes,heads,closed}=graph,source=run.payload.source,out=[],unitId=projection.unitId;
+ const idOf=a=>JSON.stringify([unitId,a.start,a.end]);
+ const projected=new Map(projection.tokens.map(t=>[t.occurrenceId,t]));
  function emit(concept,rule,parts,revision=BASIC_RULE_REVISION){
   if(!wanted.has(concept)||!KNOWN.has(concept))return;
   const tokens=parts.map(n=>projected.get(idOf(n.anchor)));
@@ -292,13 +311,7 @@ function teacherSyntaxEvidence(unit,projection,run,byOccurrence,wanted){
   out.push({concept,status:'external',primary,ranges:[...ranges].sort((a,b)=>a.start-b.start),rule,ruleRevision:TEACHER_SYNTAX_REVISION,sourceRuleRevision:revision,runKey:run.key,sourceId:source.id,sourceUrl:source.url,sourceLicense:source.license,sourceAnalysis:n.analysis,sourceNode:n.id,sourceNodes:parts.map(x=>x.source.id),postag:n.postag,relation:n.relation,originalOccurrenceId:idOf(parts[0].anchor),originalOccurrenceIds:parts.map(x=>idOf(x.anchor))});
  }
  if(TEACHER_PAIR_CONCEPTS.some(c=>wanted.has(c)))for(const x of nodes){const h=heads.get(x.source.id);if(h)structuralPairProposals(x,h,emit);}
- if(COMPLEX_CONCEPTS.some(c=>wanted.has(c)))for(const entry of p.closedSentences){
-  const group=entry.nodeIds.map(id=>byNode.get(id));
-  if(group.some(n=>!n)||!closedTeacherSentence(group.map(n=>({anchor:n.anchor,node:n.source})),unit))continue;
-  if(group.some(n=>n.source.sentence!==entry.sentence))continue;
-  const localHeads=new Map(group.filter(n=>heads.has(n.source.id)).map(n=>[n.source.id,heads.get(n.source.id)]));
-  complexProposals(group,localHeads,emit);
- }
+ if(COMPLEX_CONCEPTS.some(c=>wanted.has(c)))for(const entry of closed)complexProposals(entry.group,entry.heads,emit);
  return out;
 }
 // Use the original occurrence identity and project offsets into the actual
@@ -338,10 +351,87 @@ export function projectTeacherGrammar(texts,inventory,runs,concepts,filters={}){
  }
  return results;
 }
+async function readTeacherGrammarRuns(store,inventory){
+ const ids=new Set(inventory.records.map(r=>r.unitId)),runs=[];
+ if(ids.size)await store.scanRuns((u,r)=>{if(u.layer==='teacher:original'&&ids.has(u.id)&&r.unitId===u.id&&r.kind==='external-morphology'&&r.status==='automatic')runs.push(r);},{kind:'external-morphology'});
+ return runs;
+}
 export async function searchTeacherGrammar(store,texts,concepts,filters={}){
  if(!filters.includePending||!concepts.length)return [];
- const inventory=await buildTeacherInventory(texts),ids=new Set(inventory.records.map(r=>r.unitId)),runs=[];
- if(!ids.size)return [];
- await store.scanRuns((u,r)=>{if(u.layer==='teacher:original'&&ids.has(u.id)&&r.unitId===u.id&&r.kind==='external-morphology')runs.push(r);},{kind:'external-morphology'});
+ const inventory=await buildTeacherInventory(texts),runs=await readTeacherGrammarRuns(store,inventory);
  return projectTeacherGrammar(texts,inventory,runs,concepts,filters);
+}
+
+export const TEACHER_GRAMMAR_AUDIT='kibotos/teacher-grammar-audit/v1';
+export function teacherGrammarCapability(concept){
+ if(TEACHER_MORPH_CONCEPTS.includes(concept))return 'postag';
+ if(TEACHER_PAIR_CONCEPTS.includes(concept))return 'dependency-pair';
+ if(COMPLEX_CONCEPTS.includes(concept))return 'closed-sentence';
+ return 'not-implemented';
+}
+// Aggregate-only, reproducible snapshot of the same search rules used by the
+// application. Neither absent evidence nor rule availability means mastery,
+// official syllabus coverage, or philological correctness.
+export function auditTeacherGrammar(texts,inventory,runs,taxonomy){
+ const concepts=validateTaxonomy(taxonomy).categories.flatMap(g=>g.concepts.map(concept=>({concept,category:g.group,rule:teacherGrammarCapability(concept)})));
+ const names=concepts.map(c=>c.concept),authors=[...new Set(inventory.records.map(r=>r.author))];
+ const coverage=morphologyCoverage(inventory,runs),byOccurrence=new Map(coverage.rows.map(r=>[r.id,r]));
+ const units=new Map(inventory.units.map(u=>[JSON.stringify([u.key,u.textSha256,u.tokenizer]),u]));
+ const records=new Map(inventory.records.map(r=>[r.unitId,r]));
+ const projected=new Map();
+ for(const p of inventory.projections.filter(p=>p.translation)){
+  if(!projected.has(p.unitId))projected.set(p.unitId,[]);
+  projected.get(p.unitId).push(new Set(p.tokens.map(t=>t.occurrenceId)));
+ }
+ const scopes=[{key:'all',translationOnly:false},{key:'translation',translationOnly:true}];
+ function bucket(){
+  return {passages:new Set(),occurrences:new Set(),documented:new Set(),pending:new Set(),divergent:new Set(),closedSpans:new Set(),closedTokens:new Set(),syntaxPassages:new Set(),concepts:new Map(names.map(c=>[c,{passages:new Set(),occurrences:new Set(),anchors:new Set(),manual:new Set(),automatic:new Set()}]))};
+ }
+ const aggregate=Object.fromEntries(scopes.map(s=>[s.key,{total:bucket(),authors:new Map(authors.map(a=>[a,bucket()]))}]));
+ function each(scope,author,fn){const g=aggregate[scope];fn(g.total);const x=g.authors.get(author);if(x)fn(x);}
+ for(const s of scopes){
+  for(const p of inventory.projections.filter(p=>s.translationOnly?p.translation:p.kind==='original')){
+   const author=records.get(p.unitId)?.author;each(s.key,author,x=>x.passages.add(p.textId));
+  }
+  for(const r of coverage.rows.filter(r=>!s.translationOnly||r.translation)){
+   each(s.key,r.author,x=>{x.occurrences.add(r.id);x[morphologyStatus(r)].add(r.id);});
+  }
+  const found=projectTeacherGrammar(texts,inventory,runs,names,{includePending:true,translationOnly:s.translationOnly,mode:'any'});
+  for(const row of found)for(const e of row.evidence){
+   const ids=e.originalOccurrenceIds||[e.originalOccurrenceId];
+   const signature=JSON.stringify([e.originalOccurrenceId,[...ids].sort()]);
+   each(s.key,row.author,x=>{
+    const c=x.concepts.get(e.concept);if(!c)return;
+    c.passages.add(row.id);c.occurrences.add(e.originalOccurrenceId);c.anchors.add(signature);
+    if(e.sourceAnalysis==='manual')c.manual.add(e.originalOccurrenceId);
+    if(e.sourceAnalysis==='auto')c.automatic.add(e.originalOccurrenceId);
+    if(e.ruleRevision===TEACHER_SYNTAX_REVISION)x.syntaxPassages.add(row.id);
+   });
+  }
+ }
+ for(const run of runs){
+  const u=units.get(run.unitId),record=records.get(run.unitId);if(!u||!record)continue;
+  const graph=teacherSyntaxGraph(u,run,byOccurrence);if(!graph)continue;
+  for(const s of graph.closed){
+   const ids=s.group.map(n=>JSON.stringify([run.unitId,n.anchor.start,n.anchor.end])),key=JSON.stringify(ids);
+   const add=x=>{x.closedSpans.add(key);for(const id of ids)x.closedTokens.add(id);};
+   each('all',record.author,add);
+   if((projected.get(run.unitId)||[]).some(p=>ids.every(id=>p.has(id))))each('translation',record.author,add);
+  }
+ }
+ const count=x=>({
+  passages:x.passages.size,occurrences:x.occurrences.size,documented:x.documented.size,pending:x.pending.size,divergent:x.divergent.size,
+  closedSpans:x.closedSpans.size,closedTokens:x.closedTokens.size,syntaxPassages:x.syntaxPassages.size,
+  concepts:concepts.map(c=>{const y=x.concepts.get(c.concept);return {...c,passages:y.passages.size,occurrences:y.occurrences.size,anchors:y.anchors.size,manual:y.manual.size,automatic:y.automatic.size,status:c.rule==='not-implemented'?'not-implemented':y.occurrences.size?'documented':'no-evidence'};})
+ });
+ const sources=new Map();
+ for(const r of runs)if(units.has(r.unitId)&&r.kind==='external-morphology'&&r.status==='automatic'){
+  const p=r.payload,s=p.source,key=JSON.stringify([s.id,s.blob,p.rules]);
+  if(!sources.has(key))sources.set(key,{id:s.id,blob:s.blob,sha256:s.sha256,rules:p.rules,layer:s.annotationLayer});
+ }
+ return {schema:TEACHER_GRAMMAR_AUDIT,revisions:{morphology:TEACHER_GRAMMAR_REVISION,syntax:TEACHER_SYNTAX_REVISION},taxonomy:taxonomy.schema,originals:inventory.counts.originals,excluded:inventory.issues.length,sources:[...sources.values()],scopes:Object.fromEntries(scopes.map(s=>{const g=aggregate[s.key];return [s.key,{total:count(g.total),authors:[...g.authors].map(([author,x])=>({author,...count(x)}))}];})),limitations:['No evidence does not establish absence.','Counts are unique original primary occurrences and anchor combinations, not votes from sources.','Manual and automatic source counts can overlap.','Closed spans count distinct complete lexical source sequences; different segmentations may overlap.','No teacher texts, individual annotations, or personal identifiers are included.']};
+}
+export async function readTeacherGrammarAudit(store,texts,taxonomy){
+ const inventory=await buildTeacherInventory(texts),runs=await readTeacherGrammarRuns(store,inventory);
+ return auditTeacherGrammar(texts,inventory,runs,taxonomy);
 }

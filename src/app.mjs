@@ -10,7 +10,7 @@ import {prepareTeacherMorphology,morphologyCoverage,morphologyStatus,filterMorph
 import {describeExternalPostag} from './teacher-morphology-record.mjs';
 import {unitVersionKey} from './analysis-records.mjs';
 import {sha256Text} from './corpus-units.mjs';
-import {validateTaxonomy,filterConcepts,stateLabel,searchBankGrammar,searchExternalGrammar,searchTeacherGrammar,ratifiedTag} from './grammar-search.mjs';
+import {validateTaxonomy,filterConcepts,stateLabel,searchBankGrammar,searchExternalGrammar,searchTeacherGrammar,readTeacherGrammarAudit,ratifiedTag} from './grammar-search.mjs';
 import {teacherScopeLabel,verifyTeacherBundle,teacherCorpusGroups,teacherCorpusKey} from './teacher-readings.mjs';
 import {clearCvSlot,cvProfileErrors,TOPICS,cvQuestionLocked,setCvQuestionLock,PROFILES} from './pau-cv.mjs';
 import {cvQuestionCandidates,regenerateCvQuestion} from './exam-selection.mjs';
@@ -852,12 +852,42 @@ function renderLexicon(){
    disclosure('Por obra',...inventory.groups.map(g=>p(g.author+' · '+g.work+': '+g.originals+' originales, '+g.translationOccurrences+'/'+g.occurrences+' ocurrencias'))),
    p('Las ocurrencias de los extractos remiten al original. No se duplican ni se cuentan como otro testimonio. Las formas se agrupan en NFC, sin lematizar ni eliminar acentos.','muted'),
    inventory.issues.length?p(inventory.issues.length+' fichas sin original anclado, excluidas del inventario de análisis.','notice'):null,
-   row(register,registration,btn('Cotejar ediciones',()=>showTeacherCollation(inventory),'',{disabled:!n.originals}),btn('Morfología del corpus',()=>showTeacherMorphology(inventory,refreshRegistration),'',{disabled:!n.originals}))),div('split',panel(h(2,'Formas atestiguadas'),
+   row(register,registration,btn('Cotejar ediciones',()=>showTeacherCollation(inventory),'',{disabled:!n.originals}),btn('Morfología del corpus',()=>showTeacherMorphology(inventory,refreshRegistration),'',{disabled:!n.originals}),btn('Auditar gramática',showTeacherGrammarAudit,'',{disabled:!n.originals}))),div('split',panel(h(2,'Formas atestiguadas'),
     field('Buscar forma griega',el('input',{type:'search',lang:'grc',oninput:e=>{query=e.target.value;reset();}})),
     el('label',{class:'row'},el('input',{type:'checkbox',checked:true,style:'width:auto',onchange:e=>{translationOnly=e.target.checked;reset();}}),'Sólo traducción'),
     summary,list),detail));
   draw();await refreshRegistration();
  });
+}
+async function showTeacherGrammarAudit(){
+ const d=el('dialog',{class:'panel',style:'width:min(980px,95vw);max-height:90vh;overflow:auto'}),content=div('stack',p('Calculando la cobertura local…','muted'));
+ const close=btn('Cerrar',()=>d.close());
+ d.append(row(h(2,'Cobertura gramatical del corpus docente'),close),content);
+ d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();
+ try{
+  const taxonomy=await getGrammarTaxonomy(),texts=state.texts,s=await openAnalysisStore();
+  let report;try{report=await readTeacherGrammarAudit(s,texts,taxonomy);}finally{s.close();}
+  if(!d.isConnected)return;
+  let scope='translation',author='',status='all',query='';
+  const body=div('stack'),summary=p('','muted');
+  const label={postag:'Etiqueta morfológica','dependency-pair':'Dependencia anclada','closed-sentence':'Oración cerrada','not-implemented':'Sin regla'};
+  const stateName={documented:'Con evidencias','no-evidence':'Sin evidencia localizada','not-implemented':'Sin regla'};
+  function draw(){
+   const data=report.scopes[scope],x=author?data.authors.find(a=>a.author===author)||data.total:data.total;
+   const supported=x.concepts.filter(c=>c.rule!=='not-implemented').length,found=x.concepts.filter(c=>c.status==='documented').length;
+   summary.textContent=found+' de '+x.concepts.length+' conceptos con evidencias · '+supported+' con regla · '+(x.concepts.length-supported)+' sin regla';
+   const filtered=x.concepts.filter(c=>(status==='all'||c.status===status)&&(!query||M.searchKey(c.category+' '+c.concept).includes(M.searchKey(query))));
+   body.replaceChildren(panel(row(chip(x.passages+' pasajes'),chip(x.occurrences+' ocurrencias'),chip(x.documented+' documentadas sin divergencia'),chip(x.pending+' pendientes'),chip(x.divergent+' divergentes')),
+    p(x.closedSpans+' secuencias cerradas distintas · '+x.closedTokens+' ocurrencias en ellas · '+x.syntaxPassages+' pasajes con propuestas sintácticas','muted')),
+    ...taxonomy.categories.map(g=>({name:g.group,rows:filtered.filter(c=>c.category===g.group)})).filter(g=>g.rows.length).map(g=>panel(h(3,g.name),...g.rows.map(c=>div('item',row(c.occurrences?btn(c.concept,()=>{d.close();return showGrammarSearch({scope:'teacher',concepts:[c.concept],includePending:true,translationOnly:scope==='translation',author,work:'',origin:'',query:'',region:'',year:'',session:'',difficulty:'',unusedOnly:false,mode:'all'});}):el('strong',{},c.concept),chip(stateName[c.status])),
+     p(label[c.rule]+(c.occurrences?' · '+c.occurrences+' ocurrencias principales · '+c.passages+' pasajes · '+c.anchors+' ámbitos de evidencia · '+c.manual+' manuales de origen · '+c.automatic+' automáticas':''),'muted'))))));
+   if(!filtered.length)body.append(p('No hay coincidencias.','muted'));
+  }
+  content.replaceChildren(p('Auditoría de propuestas externas, no de conocimientos exigibles ni de análisis ratificados. Sin evidencia localizada no significa ausencia de la construcción. Los recuentos de fuentes manuales y automáticas pueden solaparse.','notice'),
+   row(field('Ámbito de auditoría',select([['translation','Sólo traducción'],['all','Corpus completo']],scope,v=>{scope=v;draw();})),field('Autor de auditoría',select([['','Todos'],...report.scopes.all.authors.map(a=>[a.author,a.author])],author,v=>{author=v;draw();})),field('Estado de cobertura',select([['all','Todos'],['documented','Con evidencias'],['no-evidence','Sin evidencia localizada'],['not-implemented','Sin regla']],status,v=>{status=v;draw();}))),
+   row(field('Buscar concepto de auditoría',el('input',{type:'search',oninput:e=>{query=e.target.value.trim();draw();}})),btn('Exportar resumen sin textos',()=>download('Kibotos-auditoria-gramatical.json',JSON.stringify(report,null,2)))),
+   summary,report.excluded?p(report.excluded+' fichas sin original anclado, excluidas de la auditoría.','notice'):null,body);draw();
+ }catch(e){if(d.isConnected)content.replaceChildren(p(e.message||String(e),'notice'));}
 }
 async function showTeacherCollation(inventory){
  const d=el('dialog',{class:'panel',style:'width:min(980px,95vw);max-height:90vh;overflow:auto'}),content=div('stack',p('Cargando las ediciones verificadas de Biblioteca…','muted'));

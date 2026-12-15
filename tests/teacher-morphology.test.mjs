@@ -6,7 +6,8 @@ import {buildTeacherInventory} from '../src/teacher-corpus.mjs';
 import {buildTeacherMorphology,makeTeacherMorphologyBackup,morphologyCoverage,morphologyStatus,filterMorphologyRows,morphologyReviewByAuthor} from '../src/teacher-morphology.mjs';
 import {describeExternalPostag,LEGACY_TEACHER_MORPHOLOGY_RULES,TEACHER_MORPHOLOGY_RULES} from '../src/teacher-morphology-record.mjs';
 import {validateAnalysisBackup,planAnalysisMerge} from '../src/analysis-backup.mjs';
-import {projectTeacherGrammar,searchTeacherGrammar,TEACHER_GRAMMAR_REVISION,TEACHER_SYNTAX_REVISION} from '../src/grammar-search.mjs';
+import {projectTeacherGrammar,searchTeacherGrammar,TEACHER_GRAMMAR_REVISION,TEACHER_SYNTAX_REVISION,auditTeacherGrammar,readTeacherGrammarAudit,teacherGrammarCapability,TEACHER_MORPH_CONCEPTS,explicitMorphConcepts} from '../src/grammar-search.mjs';
+import {readFile} from 'node:fs/promises';
 const urn='urn:cts:greekLit:tlg0540.tlg001.perseus-grc2',sha='a'.repeat(64),git='b'.repeat(40);
 async function fixture(){
  const common={author:'Lisias',work:'Discurso',genre:'prose',canonicalUrn:urn,group:'Docente',heading:'Pasaje',literalMarkers:true};
@@ -166,4 +167,40 @@ test('positive pair rules accept partial anchored sentences but not self cycles 
  const found=await rows(tree);assert.equal(found.length,1);assert.equal(found[0].evidence.length,1);assert.deepEqual(found[0].evidence[0].ranges.map(r=>r.text),['παιδὸς','ἔμεινε']);
  const cycle=M.clone(tree);cycle.tokens[5].head='6';cycle.tokens[5].headId='6';assert.deepEqual(await rows(cycle),[]);
  const cross=M.clone(tree);cross.tokens[5].sentence='3';assert.deepEqual(await rows(cross),[]);
+});
+
+test('grammar audit uses the real search rules, counts originals once and exports only aggregates',async()=>{
+ const {s,inventory,parsed,source,tree}=await syntaxFixture(),comparison=await buildTeacherMorphology(inventory,parsed,source,tree);
+ const first=await makeTeacherMorphologyBackup(comparison,1);
+ const autoTree=M.clone(tree);autoTree.tokens.forEach(n=>{n.analysis='auto';});
+ const autoSource={...source,id:'fixture-auto',blob:'e'.repeat(40),sha256:'f'.repeat(64),annotationLayer:'auto'};
+ const second=await makeTeacherMorphologyBackup(await buildTeacherMorphology(inventory,parsed,autoSource,autoTree),2);
+ const taxonomy=JSON.parse(await readFile(new URL('../data/grammar-taxonomy.json',import.meta.url))),before=M.clone(s),runs=[...first.runs,...second.runs,...first.runs];
+ const report=auditTeacherGrammar(s.texts,inventory,runs,taxonomy),all=report.scopes.all.total,translation=report.scopes.translation.total;
+ assert.equal(report.originals,1);assert.equal(all.passages,1);assert.equal(all.occurrences,6);assert.equal(translation.passages,1);assert.equal(translation.occurrences,4);
+ assert.equal(all.closedSpans,2);assert.equal(all.closedTokens,6);assert.equal(translation.closedSpans,1);assert.equal(translation.closedTokens,4);
+ assert.equal(translation.documented,4);assert.equal(translation.pending,0);assert.equal(translation.divergent,0);
+ const concept=(scope,name)=>scope.concepts.find(c=>c.concept===name);
+ assert.equal(all.concepts.length,taxonomy.categories.flatMap(c=>c.concepts).length);
+ assert.equal(concept(all,'Artículo').occurrences,2);assert.equal(concept(translation,'Artículo').occurrences,1);
+ const gen=concept(translation,'Genitivo absoluto');
+ assert.deepEqual(gen,{concept:'Genitivo absoluto',category:'Formas no personales',rule:'closed-sentence',passages:1,occurrences:1,anchors:1,manual:1,automatic:1,status:'documented'});
+ assert.equal(concept(translation,'Subordinada final').status,'no-evidence');assert.equal(concept(translation,'Participio temporal').status,'not-implemented');
+ assert.equal(report.sources.length,2);
+ assert(!JSON.stringify(report).includes('φεύγοντος'));assert(!JSON.stringify(report).includes('fixture.docx'));assert(!JSON.stringify(report).includes(inventory.records[0].unitId));
+ assert.deepEqual(s,before);
+ const store={scanRuns:async (visit,options)=>{assert.deepEqual(options,{kind:'external-morphology'});for(const r of runs)visit(first.units[0],r);}};
+ assert.deepEqual(await readTeacherGrammarAudit(store,s.texts,taxonomy),report);
+ const empty=auditTeacherGrammar(s.texts,inventory,[],taxonomy).scopes.translation.total;
+ assert.equal(empty.pending,4);assert.equal(empty.closedSpans,0);assert.equal(concept(empty,'Artículo').status,'no-evidence');
+ const cut=await syntaxFixture({cut:true}),cutReport=auditTeacherGrammar(cut.s.texts,cut.inventory,runs,taxonomy).scopes.translation.total;
+ assert.equal(cutReport.closedSpans,0);assert.equal(concept(cutReport,'Genitivo absoluto').status,'no-evidence');
+});
+test('capability inventory covers every emitted morphology concept and separates unknown ones',()=>{
+ const found=new Set();
+ for(const pos of 'nplmadv')for(const number of 'spd-')for(const tense of 'pifarl-')for(const mood of 'isompn-')for(const voice of 'ampe-')for(const casus of 'v-')for(const degree of 'cs-'){
+  for(const concept of explicitMorphConcepts(pos+'-'+number+tense+mood+voice+'m'+casus+degree))found.add(concept);
+ }
+ assert.deepEqual([...found].sort(),[...TEACHER_MORPH_CONCEPTS].sort());
+ assert.equal(teacherGrammarCapability('Genitivo absoluto'),'closed-sentence');assert.equal(teacherGrammarCapability('Nominativo sujeto'),'dependency-pair');assert.equal(teacherGrammarCapability('Primera declinación'),'not-implemented');
 });
