@@ -34,6 +34,7 @@ test('analysis backup merge, atomic conflicts and separate academic workspace',a
  expect(result.again.existing).toBe(4);expect(result.conflict).toBe(true);expect(result.after).toEqual(result.before);
  expect(result.academicUnchanged).toBe(true);
  await page.getByRole('button',{name:'Historial',exact:true}).click();
+ await page.getByText('Copias avanzadas',{exact:true}).click();
  await expect(page.getByRole('heading',{name:'Copias de análisis'})).toBeVisible();
  await expect(page.getByText('1 unidades · 1 resultados · 1 revisiones · 0 pendientes · 0 fallidos',{exact:true})).toBeVisible();
 });

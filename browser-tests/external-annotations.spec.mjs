@@ -21,7 +21,7 @@ test('external comparison is anchored, private, idempotent and not a grammar dec
  });
  expect(result.matched).toBe(1);expect(result.first.runs).toBe(1);expect(result.second.runs).toBe(0);expect(result.automatic).toBe(true);expect(result.reviews).toBe(0);
  await page.getByRole('button',{name:'Biblioteca',exact:true}).first().click();
- await page.getByLabel('Edición').selectOption({label:'Pseudo-Apolodoro · Biblioteca · incluida'});
+ await page.getByLabel('Edición').selectOption({label:'Pseudo-Apolodoro · Biblioteca'});
  await page.getByRole('button',{name:'Abrir / descargar obra'}).click();
  await page.getByRole('button',{name:'Consultar anotaciones guardadas',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Anotaciones externas · 1.1.1'})).toBeVisible();

@@ -56,6 +56,7 @@ test('cumulative selection keeps unreviewed cards out and invalidates exact scop
  });
  await page.reload();await page.getByRole('button',{name:'Cuadernos',exact:true}).click();
  await page.getByLabel('Mis cuadernos').selectOption(id);
+ await page.getByText('Programación gramatical',{exact:true}).filter({visible:true}).first().click();
  await page.getByRole('button',{name:'Selección acumulativa',exact:true}).click();
  const d=page.getByRole('dialog');await expect(d.getByText('Candidato presente',{exact:true})).toBeVisible();await expect(d.getByText('Candidato aoristo',{exact:true})).toHaveCount(0);
  page.once('dialog',x=>x.accept());await d.getByRole('button',{name:'Revisar e incorporar'}).click();await expect(d).toHaveCount(0);

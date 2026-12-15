@@ -21,7 +21,7 @@ import {providerLabel,sourceAttribution} from './library-source.mjs';
 import {normalizeCollectionTitle,changeCollectionMembership} from './collections-model.mjs';
 const $=id=>document.getElementById(id);
 const app=$('app'),status=$('status');
-let state,lex,catalog,page='bank',selected='',filters={query:'',author:'',origin:'',tag:'',difficulty:'',region:'',year:'',session:'',collection:''},workIndex=0,workData=null,range=[0,0],libQuery='',libGroup='',libLimit=120,libEditorial=null,libRangeMode=false,activePass='a',lexMode='general',lexQuery='',lexUnit='UD8',lexTarget=null,installPrompt=null;
+let state,lex,catalog,page='bank',selected='',filters={query:'',author:'',origin:'',tag:'',difficulty:'',region:'',year:'',session:'',collection:''},workIndex=0,workData=null,range=[0,0],libQuery='',libGroup='',libLimit=120,libEditorial=null,libRangeMode=false,notebookProgramOpen=false,activePass='a',lexMode='general',lexQuery='',lexUnit='UD8',lexTarget=null,installPrompt=null;
 const el=(tag,attrs={},...children)=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(v===null||v===undefined)continue;if(k==='class')n.className=v;else if(k==='text')n.textContent=v;else if(k.startsWith('on'))n.addEventListener(k.slice(2),v);else if(k==='checked'||k==='disabled'||k==='hidden')n[k]=v;else if(k==='value')n.value=v;else n.setAttribute(k,String(v));}for(const c of children.flat(Infinity))if(c!==null&&c!==undefined)n.append(c instanceof Node?c:document.createTextNode(String(c)));return n;};
 const div=(cl,...c)=>el('div',{class:cl},...(cl==='meta'?c.flat(Infinity).filter(x=>x!==''&&x!==null&&x!==undefined).map(x=>typeof x==='string'||typeof x==='number'?el('span',{},x):x):c)),panel=(...c)=>div('panel stack',...c),row=(...c)=>div('row',...c);
 const h=(n,t)=>el('h'+n,{text:t}),p=(t,cl='')=>el('p',{class:cl,text:t});
@@ -87,7 +87,7 @@ function renderBank(){
  bankList=div('list');bankDetail=div('stack');
  const more=disclosure('Más opciones del banco',row(btn('Crear colección',newCollection),btn('Importar lecturas docentes',()=>pickFile(bundle=>{let r;mutate(s=>{r=M.importTeacherReadings(s,bundle);});say(r.added+' lecturas añadidas; '+r.existing+' ya presentes.');})),state.texts.some(t=>t.origin==='library'&&!t.tags.length&&t.difficulty==='?')?btn('Retirar fichas iniciales',showLegacyExamples):null));
  app.append(div('section-heading',h(1,'Banco de textos'),row(btn('Nuevo texto',()=>{if(selectBank('new'))render();},'primary'),btn('Buscador gramatical',()=>showGrammarSearch()))),
-  div('split bank-layout'+(!state.texts.length&&selected!=='new'?' bank-empty':''),panel(state.texts.length?search:null,state.texts.length?disclosure('Filtros',div('filters',fields),btn('Limpiar filtros',()=>{for(const k of Object.keys(filters))filters[k]='';render();})):null,bankList,more),bankDetail));
+  div('split bank-layout'+(!state.texts.length?(selected==='new'?' bank-empty-new':' bank-empty'):''),panel(state.texts.length?search:null,state.texts.length?disclosure('Filtros',div('filters',fields),btn('Limpiar filtros',()=>{for(const k of Object.keys(filters))filters[k]='';render();})):null,bankList,more),bankDetail));
  renderBankList();renderBankDetail();
 }
 async function showLegacyExamples(){
@@ -185,7 +185,7 @@ async function showExamBankPicker(slot){
  const selectFilter=(label,key,values)=>field(label,select([['','Todos'],...values],'',v=>{prefs[key]=v;limit=80;draw();}));
  function drawDetail(t){
   detail.replaceChildren();
-  if(!t){detail.append(p('Selecciona una ficha para previsualizarla sin incorporarla al examen.','muted'));return;}
+  if(!t){detail.append(p(state.texts.length?'Selecciona una ficha para previsualizarla.':'El banco está vacío. Crea un texto propio o guarda un pasaje desde Biblioteca.','muted'));return;}
   const uses=academicUseCount(t);
   detail.append(h(3,t.title),div('meta',t.author,t.work,t.reference,chip(tagLabel[t.origin]),chip('Dificultad '+t.difficulty)),p(t.text,'greek'),uses?row(chip('Usos anteriores: '+uses),btn('Ver usos anteriores',()=>showAcademicUses(t))):null,
    btn('Incorporar como '+slot.toUpperCase(),async()=>{
@@ -206,7 +206,7 @@ async function showExamBankPicker(slot){
  d.append(row(h(2,'Banco de textos · opción '+slot.toUpperCase()),btn('Cerrar',()=>d.close())),field('Buscar',q),row(selectFilter('Autor','author',unique(eligible().map(t=>t.author)).map(v=>[v,v])),selectFilter('Procedencia','origin',Object.entries(tagLabel)),selectFilter('Dificultad','difficulty',[['?','Sin revisar'],['B','Básica'],['M','Media'],['A','Alta']])),el('label',{class:'row'},el('input',{type:'checkbox',style:'width:auto',checked:true,onchange:e=>{prefs.unusedOnly=e.target.checked;limit=80;draw();}}),'Excluir utilizados'),summary,div('split',panel(list),panel(detail)));
  d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);draw();d.showModal();
 }
-let libList,libPreview,libStatus;
+let libList,libPreview,libStatus,libSearch,libLayout;
 async function externalInventory(){const r=await fetch('data/annotated-source-inventory.json');if(!r.ok)throw Error('Inventario de anotaciones no disponible.');return (await r.json()).files;}
 async function showExternalImporter(){
  const sources=await externalInventory(),w=workData?.source||catalog[workIndex];
@@ -374,12 +374,15 @@ function showPauArchive(docId){const docs=state.pauDocuments||[];const d=el('dia
 function renderLibrary(){
  const selectWork=select(catalog.map((w,i)=>[String(i),w.author+' · '+w.work+(w.genre==='poetry'?' · poesía':'')]),String(workIndex),v=>{workIndex=Number(v);workData=null;range=[0,0];libQuery='';libGroup='';libLimit=120;libEditorial=null;libRangeMode=false;render();});
  libList=div('list');libPreview=div('stack');libStatus=el('span',{class:'muted'});
- app.append(h(1,'Biblioteca griega'),panel(row(field('Edición',selectWork,'wide-select'),btn('Abrir / descargar obra',openWork,'primary')),libStatus,p('Elige una obra y guarda únicamente los pasajes que quieras incorporar al banco.','muted'),disclosure('Herramientas de consulta',row(btn('Cotejar anotaciones',showExternalImporter),btn('Buscador gramatical',()=>showGrammarSearch({scope:'corpus'}))))),div('split',panel(field('Buscar referencia o palabras',el('input',{type:'search',value:libQuery,oninput:e=>{libQuery=e.target.value;libLimit=120;drawLibrary();}})),libList),libPreview));drawLibrary();
+ libSearch=field('Buscar referencia o palabras',el('input',{type:'search',value:libQuery,oninput:e=>{libQuery=e.target.value;libLimit=120;drawLibrary();}}));
+ libLayout=div('split library-layout',panel(libSearch,libList),libPreview);
+ app.append(h(1,'Biblioteca griega'),panel(row(field('Edición',selectWork,'wide-select'),btn('Abrir / descargar obra',openWork,'primary')),libStatus,p('Elige una obra y guarda únicamente los pasajes que quieras incorporar al banco.','muted'),disclosure('Herramientas de consulta',row(btn('Cotejar anotaciones',showExternalImporter),btn('Buscador gramatical',()=>showGrammarSearch({scope:'corpus'}))))),libLayout);drawLibrary();
 }
 async function openWork(){const i=workIndex,w=catalog[i];libStatus.textContent='Leyendo '+w.work+'…';const data=await loadWork(w);if(page!=='library'||workIndex!==i)return;workData=data;range=[0,0];libGroup='';libLimit=120;libEditorial=null;libRangeMode=false;libStatus.textContent=data.parts.length+' pasajes'+(data.canonical?' · '+data.canonical.units.length+' referencias canónicas':'')+' · '+providerLabel(w)+' · '+w.edition;drawLibrary();}
 function drawLibrary(){
- libList.replaceChildren();libPreview.replaceChildren();
+ libList.replaceChildren();libPreview.replaceChildren();libLayout.classList.toggle('has-work',!!workData);libSearch.hidden=!workData;
  if(!workData){libList.append(p('Abre una obra para recorrer sus pasajes.','muted'));return;}
+ libStatus.textContent=workData.parts.length+' pasajes · '+workData.source.author+' · '+workData.source.work;
  libList.append(row(btn(libRangeMode?'Terminar selección de tramo':'Seleccionar tramo',()=>{libRangeMode=!libRangeMode;drawLibrary();},'',{'aria-pressed':libRangeMode})));
  const q=M.searchKey(libQuery),canonical=workData.canonical;
  const inGroup=ref=>!libGroup||ref===libGroup||ref.startsWith(libGroup+'.');
@@ -646,7 +649,8 @@ function renderNotebookEditor(){
  }),e.programReview?btn('Retirar revisión',()=>notebookChange(y=>{delete y.entries.find(a=>a.id===e.id).programReview;},true)):null):null,
  btn('Selección acumulativa',notebookProgramPicker,'primary',{disabled:!n.planning?.academicYear||!stages.length||!!(progress.unreviewed||progress.stale||progress.outOfOrder)}));
  notebookPreview=div('stack',notebookSheet(n));
- return div('stack',meta,div('split',div('stack',cards,editor,disclosure('Programación gramatical',program)),notebookPreview));
+ const programSection=disclosure('Programación gramatical',program);programSection.open=notebookProgramOpen;programSection.addEventListener('toggle',()=>{if(programSection.isConnected)notebookProgramOpen=programSection.open;});
+ return div('stack',meta,div('split',div('stack',cards,editor,programSection),notebookPreview));
 }
 function renderNotebooks(){
  const epoch=++notebookEpoch;notebookList=div('stack',p('Cargando cuadernos…','muted'));
@@ -796,10 +800,11 @@ function renderHistory(){
  };
  const choose=(label,key,options)=>field(label,select(options,historyPrefs[key],v=>{historyPrefs[key]=v;draw();}));
  const dates=(label,key)=>field(label,input(historyPrefs[key],v=>{historyPrefs[key]=v;draw();},{type:'date'}));
- app.append(div('section-heading',h(1,'Historial académico'),row(btn('Exportar copia JSON',()=>download('Kibotos-copia-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(state,null,2))),btn('Importar copia JSON',()=>pickFile(raw=>{requireSavedAcademic();workspace.assertWritable();M.validateState(raw);if(!confirm('La importación sustituirá el espacio local. Se descargará una copia del actual antes de continuar.'))return;download('Kibotos-anterior.json',JSON.stringify(state,null,2));store(M.clone(raw));bankDraft=null;selected='';render();})))),
+ const legacyBackup=row(btn('Exportar copia JSON',()=>download('Kibotos-copia-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(state,null,2))),btn('Importar copia JSON',()=>pickFile(raw=>{requireSavedAcademic();workspace.assertWritable();M.validateState(raw);if(!confirm('La importación sustituirá el espacio local. Se descargará una copia del actual antes de continuar.'))return;download('Kibotos-anterior.json',JSON.stringify(state,null,2));store(M.clone(raw));bankDraft=null;selected='';render();})));
+ app.append(h(1,'Historial académico'),
  panel(field('Buscar en historial',el('input',{type:'search',value:historyPrefs.query,placeholder:'Título, autor, texto A o B',oninput:e=>{historyPrefs.query=e.target.value;draw();}})),row(choose('Asignatura','course',[['','Todas'],['greek1','Griego I'],['greek2','Griego II']]),choose('Tipo','type',[['','Todos'],...Object.entries(typeLabel)]),dates('Desde','dateFrom'),dates('Hasta','dateTo')),el('label',{class:'row'},el('input',{type:'checkbox',style:'width:auto',checked:historyPrefs.showUsedVersions,onchange:e=>{historyPrefs.showUsedVersions=e.target.checked;draw();}}),'Mostrar versiones ya registradas'),counts),
  div('split',panel(h(2,'Usos académicos'),p('Exámenes o repasos registrados expresamente.','muted'),uses),panel(h(2,'Versiones de borradores'),p('Recuperar crea un borrador independiente. Las versiones ya registradas se ocultan, no se borran.','muted'),versions)));
- draw();app.append(notebookUsesPanel(),academicBackupPanel(),analysisBackupPanel());
+ draw();app.append(notebookUsesPanel(),academicBackupPanel(),disclosure('Copias avanzadas',legacyBackup,analysisBackupPanel()));
 }
 function showSnapshot(a){
  const d=el('dialog',{class:'panel',style:'max-width:min(850px,95vw);max-height:90vh;overflow:auto'},row(btn('Cerrar',()=>d.close()),btn('Word del documento',()=>downloadExamWord(a.exam)),btn('Descargar .examen',()=>download('Kibotos-'+a.exam.id+'.examen',JSON.stringify({schema:'kibotos-exam/v1',exam:a.exam},null,2)))),sheet(a.exam));

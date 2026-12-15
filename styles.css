@@ -81,3 +81,6 @@ select{max-width:100%;text-overflow:ellipsis}
 .topbar .brand small{display:none}
 @media(max-width:850px){.topbar .brand{width:auto}.topbar nav{order:3;flex:1 0 100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.3rem}.topbar nav button{min-width:0;padding:.4rem .3rem}.topbar .tools{flex:1;justify-content:flex-end;gap:.25rem}.topbar .tools button,.topbar .tools .button{padding:.35rem .45rem;font-size:.75rem}.bank-layout .list{max-height:36vh}}
 @media(max-width:480px){.topbar .brand{font-size:.88rem}.topbar .brand span{font-size:1.55rem}.topbar .tools{flex-basis:100%;justify-content:flex-start}.disclosure{padding:.4rem .55rem}}
+
+.bank-layout.bank-empty-new,.library-layout:not(.has-work){grid-template-columns:1fr}
+.bank-layout.bank-empty-new>div:first-child,.library-layout:not(.has-work)>div:last-child:empty,.field[hidden]{display:none}
