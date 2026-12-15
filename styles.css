@@ -191,3 +191,9 @@ select{max-width:100%;text-overflow:ellipsis}
   h2{font-size:1.24rem}
  }
 }
+
+/* RC3.1 — las referencias y licencias pueden contener URL sin espacios.
+   No truncar ni ocultar la atribución: partir únicamente cuando haga falta. */
+@media screen {
+ .panel p,.panel h1,.panel h2,.panel h3,.panel summary{min-width:0;overflow-wrap:anywhere;word-break:normal}
+}
