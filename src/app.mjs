@@ -5,6 +5,7 @@ import {annotationUrl,prepareExternalComparison,EXTERNAL_LIMIT} from './external
 import {createCorpusUnit} from './corpus-units.mjs';
 import {buildTeacherInventory,searchTeacherForms,teacherConcordance} from './teacher-corpus.mjs';
 import {collateTeacherInventory} from './teacher-collation.mjs';
+import {teacherBoundaryCandidates} from './teacher-boundary-collation.mjs';
 import {prepareTeacherMorphology,morphologyCoverage} from './teacher-morphology.mjs';
 import {describeExternalPostag} from './teacher-morphology-record.mjs';
 import {unitVersionKey} from './analysis-records.mjs';
@@ -869,7 +870,7 @@ async function showTeacherCollation(inventory){
   }
   const report=await collateTeacherInventory(inventory,editions);
   if(!d.isConnected)return;
-  const s=report.summary,details=div('stack'),list=div('stack');let onlyDifferences=true;
+  const boundary=teacherBoundaryCandidates(inventory,editions,report),s=report.summary,details=div('stack'),list=div('stack');let onlyDifferences=true;
   const markRanges=(text,ranges)=>{
    const node=el('p',{lang:'grc',class:'greek'});let end=0;
    for(const r of [...ranges].sort((a,b)=>a.start-b.start)){if(r.start<end||r.end>text.length||text.slice(r.start,r.end)!==r.word)continue;node.append(text.slice(end,r.start),el('mark',{title:r.kind==='normalized'?'Variante de codificación o apóstrofo':r.kind==='case-variant'?'Variante de mayúsculas/minúsculas':'Sin ancla segura'},r.word));end=r.end;}
@@ -880,6 +881,7 @@ async function showTeacherCollation(inventory){
     p('Sin ancla segura: '+row0.counts.unmatchedLocal+' en el cuaderno y '+row0.counts.unmatchedRemote+' en la edición. No significa automáticamente error. También se resaltan las variantes de codificación, apóstrofo y mayúsculas.','notice'),
     div('split',div('stack',h(3,'Cuaderno docente'),...row0.records.map(r=>div('item',p(r.title,'muted'),markRanges(r.text,[...row0.unmatchedLocal.filter(x=>x.unitId===r.unitId),...row0.pairs.filter(x=>x.unitId===r.unitId&&x.kind!=='literal')])))),
      div('stack',h(3,row0.edition.name),...row0.sourceRefs.map(p0=>div('item',p(p0.ref,'muted'),markRanges(p0.text,[...row0.unmatchedRemote.filter(x=>x.ref===p0.ref),...row0.pairs.filter(x=>x.ref===p0.ref&&x.kind!=='literal').map(x=>({start:x.sourceStart,end:x.sourceEnd,word:x.sourceWord,kind:x.kind}))]))))),
+    ...boundary.gaps.filter(g=>g.group===row0.group&&g.candidates.some(p=>row0.records.some(r=>r.unitId===p.unitId))).map(g=>disclosure('Posibles cambios de límite · no ratificados',...g.candidates.filter(p=>row0.records.some(r=>r.unitId===p.unitId)).map(p0=>div('item',row(el('strong',{lang:'grc'},p0.word),chip(p0.declaredRef+' → '+p0.sourceRef)),p('Correspondencia propuesta con '+p0.sourceWord+'; no se transfiere morfología.','muted'))))),
     p(row0.edition.license+' · '+row0.edition.name,'muted'),
     el('a',{href:row0.edition.url,target:'_blank',rel:'noopener noreferrer'},'Consultar fuente TEI')));
   };
@@ -891,10 +893,11 @@ async function showTeacherCollation(inventory){
   content.replaceChildren(p('Cotejo de ocurrencias por referencia. Se alinean sólo parejas forzadas por la secuencia; no se corrigen textos, no se transfieren análisis ni se certifica el ámbito oficial.','notice'),
    row(chip((s.matched||0)+' ancladas'),chip((s.unmatchedLocal||0)+' sin ancla docente'),chip((s.matchedTranslation||0)+'/'+(s.translation||0)+' de traducción')),
    ...report.groups.map(g=>p(g.author+': '+(g.matched||0)+'/'+(g.local||0)+' ancladas · '+(g.unmatchedLocal||0)+' sin ancla')),
+   ...(boundary.summary.candidates?[p(boundary.summary.candidates+' posibles correspondencias por límites contiguos · '+boundary.summary.translationCandidates+' de traducción. No se suman a las anclas estrictas.','notice')]:[]),
    ...(missing.length?[p('Ediciones no disponibles: '+missing.join(' · '),'notice')]:[]),
    ...(report.issues.length?[p(report.issues.length+' incidencias de referencia o disponibilidad, excluidas del recuento.','notice')]:[]),
    row(el('label',{class:'row'},el('input',{type:'checkbox',checked:true,style:'width:auto',onchange:e=>{onlyDifferences=e.target.checked;draw();}}),'Sólo diferencias'),
-    btn('Exportar cotejo privado',()=>download('Kibotos-cotejo-docente.json',JSON.stringify(report,null,2)))),
+    btn('Exportar cotejo privado',()=>download('Kibotos-cotejo-docente.json',JSON.stringify({...report,boundary},null,2)))),
    div('split',list,details));draw();
  }catch(e){if(d.isConnected)content.replaceChildren(p(e.message||String(e),'notice'));}
 }

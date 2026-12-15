@@ -7,7 +7,7 @@ export const COLLATION_REVISION='teacher-ref-collation-v1+'+ALIGNMENT_REVISION;
 const ensure=(ok,msg)=>{if(!ok)throw Error(msg);};
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const sortOrder=(a,b)=>a.paragraphNumber-b.paragraphNumber;
-function referencesFor(record,unit){
+export function referencesFor(record,unit){
  const refs=record.canonicalRefs;
  if(refs.length===1)return unit.tokens.map((t,i)=>({...t,ref:refs[0],id:record.occurrences[i].id}));
  // Do not guess the limits between two Stephanus references. The teacher

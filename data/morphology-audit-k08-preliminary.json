@@ -1,0 +1,112 @@
+{
+  "schema": "kibotos/teacher-morphology-audit/v1",
+  "checked": "2026-12-15",
+  "method": "Read private corpus bundle in the project; reconstruct exact Git blobs from connector text and verify SHA-1 and SHA-256; independently reproduce TEI extraction and strict two-stage forced alignment; all 48 original paragraph hashes verified; no user text or individual annotations in this report. Not a real-browser import or ratification.",
+  "rows": [
+    {
+      "source": "glaux-epitome",
+      "originals": 15,
+      "total": 692,
+      "translation": 692,
+      "strict": 685,
+      "strictTranslation": 685,
+      "proposed": 683,
+      "translationProposed": 683,
+      "sourceLayer": "auto",
+      "translationPending": 9,
+      "boundaryCandidates": 0,
+      "boundaryTranslation": 0,
+      "boundaryCrossReference": 0,
+      "boundaryTranslationCrossReference": 0,
+      "libraryAligned": 688,
+      "sourceLexical": 693
+    },
+    {
+      "source": "glaux-lysias-1",
+      "originals": 22,
+      "total": 1075,
+      "translation": 812,
+      "strict": 934,
+      "strictTranslation": 725,
+      "proposed": 930,
+      "translationProposed": 722,
+      "sourceLayer": "manual",
+      "translationPending": 90,
+      "boundaryCandidates": 122,
+      "boundaryTranslation": 73,
+      "boundaryCrossReference": 122,
+      "boundaryTranslationCrossReference": 73,
+      "libraryAligned": 1066,
+      "sourceLexical": 1085
+    },
+    {
+      "source": "glaux-protagoras",
+      "originals": 11,
+      "total": 668,
+      "translation": 668,
+      "strict": 596,
+      "strictTranslation": 596,
+      "proposed": 596,
+      "translationProposed": 596,
+      "sourceLayer": "auto",
+      "translationPending": 72,
+      "boundaryCandidates": 57,
+      "boundaryTranslation": 57,
+      "boundaryCrossReference": 54,
+      "boundaryTranslationCrossReference": 54,
+      "libraryAligned": 740,
+      "sourceLexical": 742
+    }
+  ],
+  "summary": {
+    "originals": 48,
+    "occurrences": 2435,
+    "translation": 2172,
+    "strict": 2215,
+    "strictTranslation": 2006,
+    "proposed": 2209,
+    "translationProposed": 2001,
+    "unproposed": 226,
+    "translationUnproposed": 171,
+    "manual": 930,
+    "automatic": 1279,
+    "manualTranslation": 722,
+    "automaticTranslation": 1279,
+    "missingTreebank": 6,
+    "libraryAligned": 2494,
+    "sourceLexical": 2520,
+    "boundaryCandidates": 179,
+    "boundaryTranslation": 130,
+    "boundaryCrossReference": 176,
+    "boundaryTranslationCrossReference": 127
+  },
+  "sources": [
+    {
+      "id": "glaux-epitome",
+      "ref": "b077d8f6ff429a5c7245954bc16bb7d1d7948823",
+      "blob": "7ebf8857c9eb0c3c0e288531ca2269d215358316",
+      "sha256": "5ca8f31911ea17b791c7bd9fac51222600a3dfa8b8ad80aacd6bfa184b083928",
+      "bytes": 1521771
+    },
+    {
+      "id": "glaux-lysias-1",
+      "ref": "b077d8f6ff429a5c7245954bc16bb7d1d7948823",
+      "blob": "4cbc05ec20afcedea71847340e2729d2bf1537b3",
+      "sha256": "31e79c70780facb09583446baa0a9ab00baeffd35a32bff850b1ac9daf0c6ac8",
+      "bytes": 405445
+    },
+    {
+      "id": "glaux-protagoras",
+      "ref": "b077d8f6ff429a5c7245954bc16bb7d1d7948823",
+      "blob": "0c23356a516b2b3fc46d7350b8854aba885f06c3",
+      "sha256": "c8d38c63a91a290346f82b2c3f48f1282c5abababf52c4f528bc2dbac2527867",
+      "bytes": 4611741
+    }
+  ],
+  "limitations": [
+    "External source annotations are not correctness or teacher decisions; no Lexicon Classicum output, school glosses or paradigms.",
+    "Boundary proposals are not added to strict coverage and cannot transfer annotations automatically.",
+    "Private comparison only; no source XML or private corpus rows are committed.",
+    "No browser import of the actual private corpus has been performed yet."
+  ]
+}
