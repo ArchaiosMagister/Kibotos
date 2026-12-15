@@ -36,6 +36,7 @@
     "src/corpus-units.mjs",
     "src/docx-zip.mjs",
     "src/dropbox-journal.mjs",
+    "src/dropbox-local.mjs",
     "src/dropbox-plan.mjs",
     "src/dropbox-sync.mjs",
     "src/dropbox-transport.mjs",

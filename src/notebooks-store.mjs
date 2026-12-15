@@ -3,6 +3,8 @@ import {newRevision,validateNotebook,validateRevision,notebookHead,validateNoteb
 export const NOTEBOOK_DB='kibotos-notebooks-v1';
 const ensure=(v,m)=>{if(!v)throw Error(m);},req=r=>new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const cmp=(a,b)=>a<b?-1:a>b?1:0;
+const normalizedBackups=rows=>clone(rows).sort((a,b)=>cmp(a.notebookId,b.notebookId)).map(b=>({...b,uses:b.uses.sort((a,b)=>cmp(a.id,b.id))}));
 async function run(db,names,mode,fn){
  const t=db.transaction(names,mode),done=new Promise((resolve,reject)=>{t.oncomplete=resolve;t.onabort=()=>reject(t.error||Error('Transacción abortada.'));});done.catch(()=>{});
  try{const value=await fn(Object.fromEntries(names.map(k=>[k,t.objectStore(k)])));await done;return value;}catch(e){try{t.abort();}catch{}await done.catch(()=>{});throw e;}
@@ -91,7 +93,7 @@ export async function openNotebooks(){
    const b=validateNotebookBackup(clone(raw));
    return tx(['heads','revisions','uses'],'readwrite',s=>mergeOne(s,b));
   },
-  async importAll(raw){
+  async importAll(raw,{expected}={}){
    ensure(Array.isArray(raw)&&raw.length<=1000,'Inventario de cuadernos inválido.');
    const backups=raw.map(x=>validateNotebookBackup(clone(x))),notebooks=new Set(),revisions=new Set(),uses=new Set();
    for(const b of backups){
@@ -99,7 +101,12 @@ export async function openNotebooks(){
     for(const r of b.revisions){ensure(!revisions.has(r.id),'Identidad de revisión repetida en la copia.');revisions.add(r.id);}
     for(const u of b.uses){ensure(!uses.has(u.id),'Identidad de uso repetida en la copia.');uses.add(u.id);}
    }
+   const expectedRows=expected===undefined?null:normalizedBackups(expected.map(x=>validateNotebookBackup(clone(x))));
    return tx(['heads','revisions','uses'],'readwrite',async(s)=>{
+    if(expectedRows!==null){
+     const local=[];for(const head of await req(s.heads.getAll()))local.push(await exportOne(s,head));
+     ensure(same(normalizedBackups(local),expectedRows),'Los diarios locales han cambiado desde la revisión. No se ha aplicado ninguna fusión.');
+    }
     const report={notebooks:backups.length,added:0,uses:0,advanced:0};
     for(const b of backups){const result=await mergeOne(s,b);report.added+=result.added;report.uses+=result.uses;report.advanced+=Number(result.advanced);}
     return report;
