@@ -46,6 +46,7 @@
     "src/pau-archive.mjs",
     "src/pau-cv.mjs",
     "src/teacher-readings.mjs",
+    "src/workspace-editor.mjs",
     "src/workspace-layout.mjs",
     "src/workspace-session.mjs",
     "src/workspace-store.mjs",

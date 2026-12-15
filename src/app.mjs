@@ -10,7 +10,8 @@ import {teacherScopeLabel} from './teacher-readings.mjs';
 import {clearCvSlot,cvProfileErrors,TOPICS,cvQuestionLocked,setCvQuestionLock,PROFILES} from './pau-cv.mjs';
 import {cvQuestionCandidates,regenerateCvQuestion} from './exam-selection.mjs';
 import {planPassageBankUpdate,planExamBankUpdate,approveExamBankUpdate} from './editorial-update.mjs';
-import {createWorkspaceSession} from './workspace-session.mjs';
+import {createEditorWorkspace} from './workspace-editor.mjs';
+import {AUTHORITY_KEY} from './workspace-transition.mjs';
 import {makeAcademicArchive,inspectAcademicArchive,ACADEMIC_MAX} from './academic-backup.mjs';
 import * as M from './model.mjs';
 import {makeDocx,makeNotebookDocx} from './export-docx.mjs';
@@ -37,30 +38,46 @@ const textarea=(v,fn,attrs={})=>el('textarea',{...attrs,onchange:e=>safe(()=>fn(
 const select=(options,v,fn)=>{const n=el('select',{onchange:e=>safe(()=>fn(e.target.value))},options.map(x=>el('option',{value:x[0]},x[1])));n.value=v??'';return n;};
 const tagLabel={own:'Propio',library:'Biblioteca',pau:'PAU',teacher:'Lectura docente'};
 const typeLabel={partial:'Examen parcial',final:'Examen final',review:'Repaso'};
-const say=(t,error=false)=>{status.textContent=t;status.className=error?'status-error':'';};
-async function safe(fn){try{await fn();}catch(e){say(e.message||String(e),true);}}
-const workspace=createWorkspaceSession(localStorage,navigator.locks,renderWorkspaceStatus);
+let delayedStatus=null;
+const say=(t,error=false)=>{
+ if(!error&&workspace.status().pending){delayedStatus=t;status.textContent='Guardando cambios…';status.className='';return;}
+ delayedStatus=null;status.textContent=t;status.className=error?'status-error':'';
+};
+async function safe(fn){try{await fn();if(workspace.status().pending||workspace.status().failed)await workspace.flush();}catch(e){say(e.message||String(e),true);}}
+// Development opt-in for K06b. Once migrated, the marker makes IndexedDB
+// authoritative even without the flag. Never silently switch back.
+const indexedPreview=new URLSearchParams(location.search).get('storage')==='idb'||localStorage.getItem(AUTHORITY_KEY)!==null;
+const workspaceChannel=typeof BroadcastChannel==='function'?new BroadcastChannel('kibotos-workspace-revisions-v2'):null;
+const workspace=createEditorWorkspace(localStorage,navigator.locks,{indexed:indexedPreview,channel:workspaceChannel,onChange:renderWorkspaceStatus});
 function renderWorkspaceStatus(){
  const target=$('workspace-status');if(!target)return;
- const s=workspace.status();target.replaceChildren();target.hidden=s.editable&&!s.hasRejected;
+ const s=workspace.status();target.replaceChildren();target.hidden=s.editable&&!s.hasRejected&&!s.pending;
+ if(s.failed){delayedStatus=null;status.textContent='No se ha confirmado el guardado: '+(s.error||'error de almacenamiento');status.className='status-error';}
+ else if(!s.pending&&delayedStatus!==null&&!s.conflict){const done=delayedStatus;delayedStatus=null;status.textContent=done;status.className='';}
  if(target.hidden)return;
- const message=!s.supported?'Este navegador no dispone de bloqueo seguro de escritura. Banco y exámenes en sólo lectura.':s.conflict?'Los datos locales han cambiado. No se sobrescribirán desde esta pestaña.':s.owned?'Hay un intento de guardado pendiente de recuperar.':'Banco y exámenes en sólo lectura: otra pestaña puede estar editando.';
- target.append(p(message),row(s.supported&&!s.editable?btn('Recuperar edición',recoverWorkspaceEdition,'primary'):null,s.hasRejected?btn('Descargar intento no guardado',()=>download('Kibotos-intento-no-guardado.json',workspace.rejected())):null,s.hasRejected?btn('Descartar intento',()=>{if(confirm('¿Descartar sólo la copia del intento de guardado?'))workspace.clearRejected();}):null));
+ const message=s.failed?'Hay un guardado fallido. Descarga el intento antes de recuperar la edición.':s.pending?'Guardando cambios en IndexedDB…':!s.supported?'Este navegador no dispone de bloqueo seguro de escritura. Banco y exámenes en sólo lectura.':s.conflict?'Los datos locales han cambiado. No se sobrescribirán desde esta pestaña.':s.owned?'Hay un intento de guardado pendiente de recuperar.':'Banco y exámenes en sólo lectura: otra pestaña puede estar editando.';
+ target.append(p(message),row(s.supported&&!s.editable&&!s.pending?btn('Recuperar edición',recoverWorkspaceEdition,'primary'):null,s.hasRejected?btn('Descargar intento no guardado',()=>download('Kibotos-intento-no-guardado.json',workspace.rejected())):null,s.hasRejected&&!s.failed?btn('Descartar intento',()=>{if(confirm('¿Descartar sólo la copia del intento de guardado?'))workspace.clearRejected();}):null,s.conflict&&indexedPreview?btn('Descargar datos guardados en IndexedDB',downloadDurableRecovery):null));
+}
+async function downloadDurableRecovery(){
+ const saved=await workspace.durableRecovery();
+ if(!saved)throw Error('No hay un espacio IndexedDB que recuperar.');
+ download('Kibotos-IndexedDB-recuperacion.json',JSON.stringify(saved,null,2));
 }
 async function recoverWorkspaceEdition(){
  if(!confirm('¿Recargar el banco y los exámenes guardados en el dispositivo? Los campos aún sin guardar de esta pestaña no se incorporarán automáticamente. Descarga antes el intento no guardado, si lo necesitas.'))return;
  if(!await workspace.acquire()){say('Cierra la otra pestaña de edición y vuelve a intentarlo.',true);return;}
- const current=workspace.read();
+ const current=await workspace.read();
  if(current)state=current;
  else if(state&&state.texts.length){throw Error('No hay banco guardado. Recarga Kibotos para iniciar un espacio nuevo.');}
  else {location.reload();return;}
  bankDraft=null;selected='';render();say('Edición recuperada.');
 }
-window.addEventListener('storage',e=>{if(e.key===M.KEY||e.key===null)workspace.observe();});
-window.addEventListener('pagehide',()=>workspace.close());
+window.addEventListener('storage',e=>{if(e.key===M.KEY||e.key===AUTHORITY_KEY||e.key===null)void workspace.observe();});
+window.addEventListener('focus',()=>void workspace.observe());
+window.addEventListener('pagehide',()=>{void workspace.close();});
 window.addEventListener('pageshow',e=>{if(e.persisted){workspace.observe();renderWorkspaceStatus();}});
 function store(next){state=workspace.write(next);}
-function mutate(fn,redraw=true){const next=M.clone(state);fn(next);store(next);if(redraw)render();else if(page==='exam')refreshPreview();say('Guardado en este dispositivo.');}
+function mutate(fn,redraw=true){if(academicOperation)throw Error('Termina la operación académica antes de editar el banco.');const next=M.clone(state);fn(next);store(next);if(redraw)render();else if(page==='exam')refreshPreview();say('Guardado en este dispositivo.');}
 function nav(p){page=p;location.hash=p;render();if(p==='bank')safe(async()=>{await refreshNotebookUsed();if(page==='bank'&&bankList?.isConnected)renderBankList();});}
 function render(){if(!state)return;for(const b of document.querySelectorAll('nav button')){if(b.dataset.page===page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current');}app.replaceChildren();({bank:renderBank,library:renderLibrary,exam:renderExam,notebooks:renderNotebooks,lexicon:renderLexicon,history:renderHistory}[page]||renderBank)();app.setAttribute('aria-busy','false');}
 function download(name,data,type='application/json'){const url=URL.createObjectURL(new Blob([data],{type})),a=el('a',{href:url,download:name});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000);}
@@ -102,9 +119,11 @@ async function showLegacyExamples(){
  const d=el('dialog',{class:'panel',style:'width:min(650px,95vw)'});
  let prior=false;const picked=new Set(),apply=btn('Retirar seleccionadas',async()=>{
   requireSavedAcademic();workspace.assertWritable();
-  if(!prior||!picked.size||state!==initial||localStorage.getItem(M.KEY)!==current.raw)throw Error('La selección o el banco han cambiado.');
+  if(!prior||!picked.size||state!==initial)throw Error('La selección o el banco han cambiado.');
+  await workspace.assertSnapshot(current.revision);
   const latest=await withNotebooks(db=>db.exportAll());
-  if(state!==initial||localStorage.getItem(M.KEY)!==current.raw)throw Error('El banco ha cambiado.');
+  await workspace.assertSnapshot(current.revision);
+  if(state!==initial)throw Error('El banco ha cambiado.');
   const allowed=new Set(M.legacyExampleCandidates(state,examples,latest).map(t=>t.id));
   if([...picked].some(id=>!allowed.has(id)))throw Error('Alguna ficha ya no puede retirarse. Vuelve a revisar la selección.');
   if(!confirm('¿Retirar únicamente las '+picked.size+' fichas seleccionadas del banco?'))return;
@@ -479,7 +498,7 @@ function renderExam(){
   app.append(h(1,'Δοκιμαστής · Creador de exámenes'),panel(h(2,'Borrador histórico de Griego I'),p('Se conserva intacto. Kibotos sólo permite preparar nuevos documentos de Griego II.','notice'),row(btn('Archivar y crear examen de Griego II',()=>{if(confirm('¿Conservar el borrador histórico y empezar otro de Griego II?'))mutate(s=>M.archiveLegacyDraft(s));},'primary'),btn('Descargar .examen',()=>download('Kibotos-'+e.id+'.examen',JSON.stringify({schema:'kibotos-exam/v1',exam:e},null,2)))),sheet(e)));
   return;
  }
- const e=state.exam,pass=e[activePass];preview=div('preview');examTotal=el('span',{class:'chip'});const buttons=row(btn('Nuevo',()=>{if(confirm('¿Crear un examen nuevo? Se conserva una versión del actual.')){activePass='a';mutate(s=>{M.saveVersion(s);s.exam=M.createExamForModel(e.cvProfile?.mode||'',e.lang);});}}),btn('Guardar versión',()=>{let existing=false;mutate(s=>{const count=s.versions.length;M.saveVersion(s);existing=s.versions.length===count;});say(existing?'Ya existe esta versión exacta.':'Versión guardada.');}),disclosure('Archivos de examen',row(btn('Abrir examen',()=>pickFile(raw=>{const candidate=raw.exam||raw;M.validateExam(candidate);if(candidate.course==='greek1'){if(confirm('¿Incorporar el examen histórico al archivo de sólo consulta sin cambiar el borrador activo?'))mutate(s=>M.archiveExam(s,candidate));return;}if(confirm('¿Abrir como borrador independiente?'))mutate(s=>{M.saveVersion(s);s.exam={...M.clone(candidate),id:M.id()};});})),btn('Descargar .examen',()=>download('Kibotos-'+e.id+'.examen',JSON.stringify({schema:'kibotos-exam/v1',exam:state.exam},null,2))))),btn('Word',()=>downloadExamWord(M.clone(state.exam)),'primary'),btn('Imprimir / PDF',printExam),btn('Registrar uso',()=>{if(confirm('¿Registrar este examen o repaso como utilizado, con todas sus opciones presentes?')){let existing=false;mutate(s=>{const count=s.uses.length;M.markUsed(s);existing=s.uses.length===count;});say(existing?'Esta versión ya está registrada para esa fecha y tipo.':'Uso académico registrado.');}}));
+ const e=state.exam,pass=e[activePass];preview=div('preview');examTotal=el('span',{class:'chip'});const buttons=row(btn('Nuevo',()=>{if(confirm('¿Crear un examen nuevo? Se conserva una versión del actual.')){activePass='a';mutate(s=>{M.saveVersion(s);s.exam=M.createExamForModel(e.cvProfile?.mode||'',e.lang);});}}),btn('Guardar versión',()=>{let existing=false;mutate(s=>{const count=s.versions.length;M.saveVersion(s);existing=s.versions.length===count;});say(existing?'Ya existe esta versión exacta.':'Versión guardada.');}),disclosure('Archivos de examen',row(btn('Abrir examen',()=>pickFile(raw=>{const candidate=raw.exam||raw;M.validateExam(candidate);if(candidate.course==='greek1'){if(confirm('¿Incorporar el examen histórico al archivo de sólo consulta sin cambiar el borrador activo?'))mutate(s=>M.archiveExam(s,candidate));return;}if(confirm('¿Abrir como borrador independiente?'))mutate(s=>{M.saveVersion(s);s.exam={...M.clone(candidate),id:M.id()};});})),btn('Descargar .examen',async()=>{const snapshot=M.clone(state.exam);if(workspace.status().pending||workspace.status().failed)await workspace.flush();download('Kibotos-'+snapshot.id+'.examen',JSON.stringify({schema:'kibotos-exam/v1',exam:snapshot},null,2));}))),btn('Word',()=>downloadExamWord(M.clone(state.exam)),'primary'),btn('Imprimir / PDF',printExam),btn('Registrar uso',()=>{if(confirm('¿Registrar este examen o repaso como utilizado, con todas sus opciones presentes?')){let existing=false;mutate(s=>{const count=s.uses.length;M.markUsed(s);existing=s.uses.length===count;});say(existing?'Esta versión ya está registrada para esa fecha y tipo.':'Uso académico registrado.');}}));
  const meta=panel(row(field('Tipo',select(Object.entries(typeLabel),e.type,v=>changeExam(x=>x.type=v))),field('Fecha',input(e.date,v=>changeExam(x=>x.date=v),{type:'date'}))),row(field('Título',input(e.title,v=>changeExam(x=>x.title=v))),field('Unidad / evaluación',input(e.unit,v=>changeExam(x=>x.unit=v))),field('Lengua del documento',select([['es','Castellano'],['va','Valenciano (enunciados editables)']],e.lang,v=>changeExam(x=>M.setLanguage(x,v),true)))),field('Modelo de examen',select(PROFILES,e.cvProfile?.mode||'',v=>{
   if(v===(e.cvProfile?.mode||''))return;
   if(!confirm('¿Crear un nuevo borrador con este modelo? El documento actual se conservará íntegro como versión independiente.')){render();return;}
@@ -512,7 +531,7 @@ function glossEditor(pass){let entry='',meaning='';const list=div('stack',pass.g
 function renderMarked(pass){const node=el('p',{class:'greek',lang:'grc'});let end=0;M.words(pass.text).forEach((w,i)=>{node.append(pass.text.slice(end,w.start),pass.marks.includes(i)?el('u',{},w.word):w.word);end=w.end;});node.append(pass.text.slice(end));return node;}
 function sheet(e){const n=div('preview',el('h2',{},e.title),p([e.course==='greek1'?'Griego I':'Griego II',typeLabel[e.type],e.unit,e.date].filter(Boolean).join(' · ')),p(e.lang==='va'?'Nom i cognoms: __________________________________':'Nombre y apellidos: __________________________________'));if(e.common)n.append(p(e.common));if(e.cvProfile){const q=M.examQuestions(e)[0];n.append(div('question',el('strong',{},'1. '+q.prompt+' ('+q.points+' p.)'),p(q.body)));}for(const [slot,pass] of [['A',e.a],['B',e.b]]){if(!pass)continue;n.append(h(3,(e.b?'Texto '+slot+' · ':'')+M.passageTitle(pass)),renderMarked(pass),p([pass.source.author,pass.source.work,pass.source.reference].filter(Boolean).join(', '),'reference'));if(pass.syntax)n.append(p((e.lang==='va'?'Fragment per a l’anàlisi sintàctica: ':'Fragmento para análisis sintáctico: ')+pass.syntax,'greek'));if(pass.glossary.length)n.append(p(pass.glossary.map(x=>x.entry+': '+x.meaning).join(' · '),'gloss'));}M.examQuestions(e).forEach((q,i)=>{if(e.cvProfile&&i===0)return;n.append(div('question',el('strong',{},(i+1)+'. '+q.prompt+' ('+q.points+' p.)'),q.body?p(q.body):null));});if([e.a,e.b].some(pass=>pass?.source.source))n.append(h(3,'Fuentes / Fonts'));for(const pass of [e.a,e.b])if(pass?.source.source){const s=pass.source.source;n.append(p(sourceAttribution(s)+' · '+s.edition+' · '+s.urn+' · '+pass.source.reference+' · '+s.license+' · '+s.url,'gloss'));}return n;}
 function refreshPreview(){if(!preview||page!=='exam')return;preview.replaceChildren(...sheet(state.exam).childNodes);examTotal.textContent=M.total(state.exam)+' / 10';examTotal.className='chip'+(M.total(state.exam)!==10?' status-error':'');const issues=$('profile-issues');if(issues){const errs=cvProfileErrors(state.exam);issues.textContent=errs.length?errs.join(' · '):'Modelo completo: 10 puntos.';}}
-function printExam(){M.assertExportReady(state.exam);$('print').replaceChildren(sheet(state.exam));window.print();}
+async function printExam(){const snapshot=M.clone(state.exam);if(workspace.status().pending||workspace.status().failed)await workspace.flush();M.assertExportReady(snapshot);$('print').replaceChildren(sheet(snapshot));window.print();}
 function renderLexicon(){
  app.append(h(1,'Léxico de Griego II'),panel(h(2,'Repertorio del corpus'),p('Aún no se ha incorporado un repertorio léxico propio de Griego II. Las glosas de cada examen o cuaderno se conservan y se pueden editar en el documento.','muted')));
 }
@@ -521,6 +540,7 @@ let notebookDraft=null,notebookRevision=null,notebookEntryId='',notebookDirty=fa
 async function withNotebooks(fn){const s=await openNotebooks();try{return await fn(s);}finally{s.close();}}
 function notebookSet(r){notebookRevision=r.id;notebookDraft=M.clone(r.content);notebookEntryId=notebookDraft.entries[0]?.id||'';notebookDirty=false;}
 async function notebookSave(){
+ if(workspace.status().pending||workspace.status().failed)await workspace.flush();
  if(notebookDraft)M.assertActiveGreek2(notebookDraft);
  if(!notebookDraft||notebookSaving)throw Error('Abre un cuaderno o termina el guardado actual.');
  const snapshot=M.clone(notebookDraft),expected=notebookRevision;notebookSaving=true;
@@ -543,6 +563,7 @@ async function notebookCreate(){
  const n=N.newNotebook(title),r=await withNotebooks(s=>s.save(n));notebookSet(r);nav('notebooks');
 }
 async function addToNotebook(t){
+ if(workspace.status().pending||workspace.status().failed)await workspace.flush();
  if(!M.isTranslationEligible(t))throw Error('El pasaje no está habilitado para traducción.');
  if(notebookDraft?.course==='greek1'){notebookDraft=null;notebookRevision=null;notebookEntryId='';}
  if(!notebookDraft){
@@ -697,7 +718,7 @@ function notebookUsesPanel(){
  safe(async()=>{const uses=await withNotebooks(s=>s.uses());list.replaceChildren(...(uses.length?uses.map(u=>div('item',row(el('strong',{},u.content.title),chip(u.createdAt.slice(0,10))),p(u.content.entries.length+' tarjetas','muted'),btn('Ver cuaderno exacto',()=>{const d=el('dialog',{class:'panel',style:'width:min(800px,95vw);max-height:90vh;overflow:auto'},btn('Cerrar',()=>d.close()),notebookSheet(u.content));d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();}))):[p('No hay usos de cuadernos registrados.','muted')]));});
  return panel(h(2,'Usos de cuadernos'),list);
 }
-window.addEventListener('beforeunload',e=>{if(bankDraftDirty()||notebookDirty||workspace.status().hasRejected||academicOperation){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(bankDraftDirty()||notebookDirty||notebookSaving||workspace.status().pending||workspace.status().hasRejected||academicOperation){e.preventDefault();e.returnValue='';}});
 
 let academicOperation=false;
 function requireSavedAcademic(){
@@ -707,13 +728,13 @@ function requireSavedAcademic(){
 }
 async function captureAcademic(){
  requireSavedAcademic();
- const raw=localStorage.getItem(M.KEY);
- if(raw===null)throw Error('No hay banco guardado.');
- const saved=M.validateState(JSON.parse(raw)),notebooks=await withNotebooks(db=>db.exportAll());
- if(localStorage.getItem(M.KEY)!==raw||bankDraftDirty()||notebookDirty||notebookSaving)throw Error('Los datos han cambiado mientras se preparaba la copia. Repite la operación.');
+ const {revision,state:saved}=await workspace.flush();
+ requireSavedAcademic();await workspace.assertSnapshot(revision);
+ const notebooks=await withNotebooks(db=>db.exportAll());
+ await workspace.assertSnapshot(revision);requireSavedAcademic();
  const archive=await makeAcademicArchive(saved,notebooks);
- if(localStorage.getItem(M.KEY)!==raw||bankDraftDirty()||notebookDirty||notebookSaving)throw Error('El banco o el borrador ha cambiado mientras se preparaba la copia.');
- return {raw,saved,notebooks,...archive};
+ await workspace.assertSnapshot(revision);requireSavedAcademic();
+ return {revision,saved,notebooks,...archive};
 }
 function academicCounts(saved,notebooks){
  const revisions=notebooks.reduce((n,b)=>n+b.revisions.length,0),uses=notebooks.reduce((n,b)=>n+b.uses.length,0);
@@ -745,7 +766,7 @@ function showAcademicRestore(incoming,current){
  const apply=btn('Restaurar copia verificada',async()=>{
   if(working||academicOperation)return;
   requireSavedAcademic();workspace.assertWritable();
-  if(localStorage.getItem(M.KEY)!==current.raw)throw Error('El banco ha cambiado. Cierra y vuelve a preparar la copia previa.');
+  await workspace.assertSnapshot(current.revision);
   if(!downloaded||!review.checked)throw Error('Conserva y confirma la copia previa antes de restaurar.');
   working=true;academicOperation=true;apply.disabled=true;cancel.disabled=true;saveBefore.disabled=true;review.disabled=true;
   let merged=false,workspaceApplied=false;
@@ -757,8 +778,8 @@ function showAcademicRestore(incoming,current){
    // additive and idempotent; if the workspace write fails, do not roll
    // back by deleting notebook revisions or overwrite newer local data.
    workspace.assertWritable();
-   if(localStorage.getItem(M.KEY)!==current.raw)throw Error('El banco ha cambiado durante la restauración.');
-   store(M.clone(incoming.workspace));workspaceApplied=true;
+   await workspace.assertSnapshot(current.revision);
+   store(M.clone(incoming.workspace));await workspace.flush();workspaceApplied=true;
    notebookDraft=null;notebookRevision=null;notebookEntryId='';notebookDirty=false;notebookEpoch++;
    bankDraft=null;selected='';
    try{await refreshNotebookUsed();}catch(e){console.warn('Índice de usos pendiente de recarga',e);}
@@ -803,6 +824,7 @@ function editAcademicUse(a){
  d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();
 }
 async function downloadExamWord(snapshot){
+ if(workspace.status().pending||workspace.status().failed)await workspace.flush();
  const e=M.clone(snapshot),blob=await makeDocx(e);
  download('Kibotos-'+e.id+'.docx',blob,'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
 }
@@ -829,7 +851,7 @@ function renderHistory(){
  };
  const choose=(label,key,options)=>field(label,select(options,historyPrefs[key],v=>{historyPrefs[key]=v;draw();}));
  const dates=(label,key)=>field(label,input(historyPrefs[key],v=>{historyPrefs[key]=v;draw();},{type:'date'}));
- const legacyBackup=row(btn('Exportar copia JSON',()=>download('Kibotos-copia-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(state,null,2))),btn('Importar copia JSON',()=>pickFile(raw=>{requireSavedAcademic();workspace.assertWritable();M.validateState(raw);if(!confirm('La importación sustituirá el espacio local. Se descargará una copia del actual antes de continuar.'))return;download('Kibotos-anterior.json',JSON.stringify(state,null,2));store(M.clone(raw));bankDraft=null;selected='';render();})));
+ const legacyBackup=row(btn('Exportar copia JSON',async()=>{requireSavedAcademic();const saved=await workspace.flush();await workspace.assertSnapshot(saved.revision);download('Kibotos-copia-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(saved.state,null,2));}),btn('Importar copia JSON',()=>pickFile(async raw=>{requireSavedAcademic();workspace.assertWritable();M.validateState(raw);const saved=await workspace.flush();if(!confirm('La importación sustituirá el espacio local. Se descargará una copia del actual antes de continuar.'))return;await workspace.assertSnapshot(saved.revision);download('Kibotos-anterior.json',JSON.stringify(saved.state,null,2));store(M.clone(raw));await workspace.flush();bankDraft=null;selected='';render();})));
  app.append(h(1,'Historial académico'),
  panel(field('Buscar en historial',el('input',{type:'search',value:historyPrefs.query,placeholder:'Título, autor, texto A o B',oninput:e=>{historyPrefs.query=e.target.value;draw();}})),row(choose('Tipo','type',[['','Todos'],...Object.entries(typeLabel)]),dates('Desde','dateFrom'),dates('Hasta','dateTo')),el('label',{class:'row'},el('input',{type:'checkbox',style:'width:auto',checked:historyPrefs.showUsedVersions,onchange:e=>{historyPrefs.showUsedVersions=e.target.checked;draw();}}),'Mostrar versiones ya registradas'),[...state.uses,...state.versions].some(x=>x.exam.course==='greek1')?el('label',{class:'row'},el('input',{type:'checkbox',style:'width:auto',checked:historyPrefs.course==='greek1',onchange:e=>{historyPrefs.course=e.target.checked?'greek1':'greek2';draw();}}),'Consultar archivo histórico de Griego I'):null,counts),
  div('split',panel(h(2,'Usos académicos'),p('Exámenes o repasos registrados expresamente.','muted'),uses),panel(h(2,'Versiones de borradores'),p('Recuperar crea un borrador independiente. Las versiones ya registradas se ocultan, no se borran.','muted'),versions)));
@@ -850,7 +872,7 @@ $('zoom').onclick=()=>{const a=['1','1.1','1.2','0.9'];const next=a[(a.indexOf(p
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('install').hidden=false;});
 $('install').onclick=()=>safe(async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;}else say('En iPad o iPhone: menú Compartir → Añadir a pantalla de inicio.');});
 function pendingReload(){
- return bankDraftDirty()||notebookDirty||notebookSaving||workspace.status().hasRejected||academicOperation||!!document.querySelector('dialog[open]')||!!document.activeElement?.matches('input:not([type=button]),textarea,select');
+ return bankDraftDirty()||notebookDirty||notebookSaving||workspace.status().pending||workspace.status().hasRejected||academicOperation||!!document.querySelector('dialog[open]')||!!document.activeElement?.matches('input:not([type=button]),textarea,select');
 }
 async function requestWorkerActivation(worker){
  const channel=new MessageChannel();
@@ -880,10 +902,10 @@ navigator.serviceWorker?.addEventListener('controllerchange',()=>{
  }else hasController=true;
 });
 async function start(){
- try{const b=await fetch('data/catalog.json');if(!b.ok)throw Error('No se pudo cargar el catálogo de fábrica.');catalog=await b.json();await workspace.acquire();const raw=workspace.read();if(raw!==null){state=raw;}else{state=M.emptyState();if(workspace.status().editable)store(state);}
+ try{const b=await fetch('data/catalog.json');if(!b.ok)throw Error('No se pudo cargar el catálogo de fábrica.');catalog=await b.json();await workspace.acquire();const raw=await workspace.read();if(raw!==null){state=raw;}else{state=M.emptyState();if(workspace.status().editable)store(state);}
  try{await refreshNotebookUsed();}catch(e){console.warn('Historial de cuadernos no disponible',e);}
  page=['bank','library','exam','notebooks','lexicon','history'].includes(location.hash.slice(1))?location.hash.slice(1):'bank';render();renderWorkspaceStatus();
  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(e=>say('PWA: '+e.message,true));
- }catch(e){app.replaceChildren(panel(h(1,'No se ha podido abrir Kibotos'),p(String(e.message||e)),p('Los datos locales no se han sobrescrito.'),btn('Descargar datos locales originales',()=>download('Kibotos-recuperacion.json',localStorage.getItem(M.KEY)||''))));app.setAttribute('aria-busy','false');say('Error de inicio',true);}
+ }catch(e){await workspace.close();app.replaceChildren(panel(h(1,'No se ha podido abrir Kibotos'),p(String(e.message||e)),p('Los datos locales no se han sobrescrito.'),btn('Descargar datos locales originales',()=>download('Kibotos-recuperacion.json',localStorage.getItem(M.KEY)||'')),indexedPreview?btn('Descargar datos guardados en IndexedDB',downloadDurableRecovery):null));app.setAttribute('aria-busy','false');say('Error de inicio',true);}
 }
 start();
