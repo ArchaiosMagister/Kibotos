@@ -15,6 +15,7 @@ import {AUTHORITY_KEY} from './workspace-transition.mjs';
 import {makeAcademicArchive,inspectAcademicArchive,ACADEMIC_MAX} from './academic-backup.mjs';
 import {makeBankPartial,inspectBankPartial,planBankPartial,applyBankPartial} from './bank-partial.mjs';
 import {makeTagExchange,inspectTagExchange,planTagExchange,applyTagExchange} from './tag-exchange.mjs';
+import {readTeacherDocx,selectDocxPassage,makeDocxReading} from './teacher-docx.mjs';
 import * as M from './model.mjs';
 import {makeDocx,makeNotebookDocx} from './export-docx.mjs';
 import * as N from './notebooks-model.mjs';
@@ -105,7 +106,7 @@ function renderBank(){
  const search=field('Buscar',el('input',{type:'search',placeholder:'Autor, griego, título…',value:filters.query,oninput:e=>{filters.query=e.target.value;bankOffset=0;bankReveal=false;renderBankList();}}));
  const fields=[field('Autor',select([['','Todos'],...unique(state.texts.map(t=>t.author)).map(x=>[x,x])],filters.author,v=>setFilter('author',v))),field('Procedencia',select([['','Todas'],...Object.entries(tagLabel).filter(([k])=>state.texts.some(t=>t.origin===k))],filters.origin,v=>setFilter('origin',v))),field('Gramática',select([['','Todas'],...M.TAGS.map(t=>[t,t])],filters.tag,v=>setFilter('tag',v)),'wide-select'),field('Dificultad',select([['','Todas'],['?','Sin revisar'],['B','Básica'],['M','Media'],['A','Alta']],filters.difficulty,v=>setFilter('difficulty',v))),field('Colección',select([['','Todas'],...state.collections.map(c=>[c.id,c.title])],filters.collection,v=>setFilter('collection',v)))];
  bankList=div('list');bankDetail=div('stack');
- const more=disclosure('Más opciones del banco',row(btn('Crear colección',newCollection),btn('Copias parciales',showBankPartial),btn('Importar lecturas docentes',()=>pickFile(bundle=>{let r;mutate(s=>{r=M.importTeacherReadings(s,bundle);});say(r.added+' lecturas añadidas; '+r.existing+' ya presentes.');})),state.texts.some(t=>t.origin==='library'&&!t.tags.length&&t.difficulty==='?')?btn('Retirar fichas iniciales',showLegacyExamples):null));
+ const more=disclosure('Más opciones del banco',row(btn('Crear colección',newCollection),btn('Copias parciales',showBankPartial),btn('Importar Word',pickTeacherDocx),btn('Importar lecturas docentes',()=>pickFile(bundle=>{let r;mutate(s=>{r=M.importTeacherReadings(s,bundle);});say(r.added+' lecturas añadidas; '+r.existing+' ya presentes.');})),state.texts.some(t=>t.origin==='library'&&!t.tags.length&&t.difficulty==='?')?btn('Retirar fichas iniciales',showLegacyExamples):null));
  app.append(div('section-heading',h(1,'Banco de textos'),row(btn('Nuevo texto',()=>{if(selectBank('new'))render();},'primary'),btn('Buscador gramatical',()=>showGrammarSearch()))),
   div('split bank-layout'+(!state.texts.length?(selected==='new'?' bank-empty-new':' bank-empty'):''),panel(state.texts.length?search:null,state.texts.length?disclosure('Filtros',div('filters',fields),btn('Limpiar filtros',()=>{for(const k of Object.keys(filters))filters[k]='';bankOffset=0;bankReveal=false;render();})):null,bankList,more),bankDetail));
  renderBankList();renderBankDetail();
@@ -251,6 +252,102 @@ async function showTagExchangeImport(raw){
  d.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
  d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);draw();d.showModal();
 }
+// Word is read locally; each passage has explicit paragraph selections and
+// a separate staging step. No source or question is added silently.
+function pickTeacherDocx(){
+ requireSavedAcademic();workspace.assertWritable();
+ const picker=el('input',{type:'file',accept:'.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document',onchange:()=>safe(async()=>{
+  if(!picker.files[0])return;
+  say('Leyendo Word localmente…');const parsed=await readTeacherDocx(picker.files[0]);await showTeacherDocx(parsed);
+ })});picker.click();
+}
+function docxUnderlinedText(text,ranges){
+ const node=el('p',{lang:'grc',class:'greek'});let end=0;
+ for(const r of ranges){node.append(text.slice(end,r.start),el('u',{},text.slice(r.start,r.end)));end=r.end;}
+ node.append(text.slice(end));return node;
+}
+function docxReadingInfo(t){
+ const m=t?.docxImport;if(!m)return null;
+ return disclosure('Original Word · datos docentes',p(m.document.filename+' · párrafos '+m.paragraphs[0]+'–'+m.paragraphs.at(-1),'muted'),
+  p('Testimonio local; no es una delimitación oficial. Las preguntas originales son referencia docente, no se incorporan automáticamente al examen.','muted'),
+  p(m.marks.length+' palabras subrayadas · '+m.glossary.length+' glosas · '+m.questionParagraphs.length+' párrafos de preguntas','muted'),
+  m.glossary.length?div('stack',h(3,'Glosas originales'),...m.glossary.map(g=>p(g.entry+': '+g.meaning))):null,
+  m.ignoredGlosses.length?div('stack',h(3,'Vocabulario pendiente'),...m.ignoredGlosses.map(g=>p('Párrafo '+g.number+': '+g.text))):null,
+  m.questionParagraphs.length?div('stack',h(3,'Preguntas originales'),...m.questionParagraphs.map(q=>p(q.text))):null);
+}
+async function showTeacherDocx(parsed){
+ requireSavedAcademic();workspace.assertWritable();const snapshot=await workspace.flush();await workspace.assertSnapshot(snapshot.revision);
+ const initial=state,first=parsed.paragraphs.find(p=>p.greekWords>=3)||parsed.paragraphs.find(p=>p.greekWords>0),staged=[];
+ const draft={textSelection:String(first.number),glossSelection:'',questionSelection:'',title:parsed.document.filename.replace(/\.docx$/iu,'')+' · '+first.number,author:'',work:'',reference:'',genre:'unknown',syntax:''};
+ const d=el('dialog',{class:'panel',style:'width:min(980px,95vw);max-height:90vh;overflow:auto'}),preview=div('stack'),staging=div('stack'),list=div('list'),counter=p('','muted'),message=p('','muted');
+ let busy=false,offset=Math.floor((first.number-1)/40)*40,valid=false;
+ const cancel=btn('Cancelar',()=>{if(!busy&&(!staged.length||confirm('¿Descartar los pasajes preparados sin incorporarlos?')))d.close();});
+ const apply=btn('Incorporar fichas',async()=>{
+  if(busy||!staged.length)return;
+  requireSavedAcademic();workspace.assertWritable();busy=true;drawStaged();cancel.disabled=true;
+  const approved=staged.slice();
+  try{
+   await workspace.assertSnapshot(snapshot.revision);
+   if(state!==initial||staged.length!==approved.length||staged.some((t,i)=>t!==approved[i]))throw Error('El banco o la selección ha cambiado. Repite la importación.');
+   const next=M.clone(state);for(const t of approved)M.addText(next,t);
+   store(next);await workspace.flush();
+   selected=approved[0].id;bankReveal=true;bankDraft=null;d.close();nav('bank');say(approved.length+' fichas de Word incorporadas.');
+  }finally{busy=false;cancel.disabled=false;drawStaged();}
+ },'primary');
+ const stage=btn('Añadir pasaje a la selección',async()=>{
+  if(busy||!valid)return;busy=true;stage.disabled=true;cancel.disabled=true;
+  const chosen={...draft};
+  try{
+   if(staged.length>=100)throw Error('Máximo de 100 pasajes por importación.');
+   const t=await makeDocxReading(parsed,chosen,chosen);
+   const other=M.findImportDuplicate([...initial.texts,...staged],t);
+   if(other)throw Error('Este testimonio Word ya está presente: '+other.title);
+   staged.push(t);message.textContent='Pasaje preparado. Puedes seleccionar otro tramo del mismo Word.';drawStaged();
+  }finally{busy=false;cancel.disabled=false;refresh();}
+ },'primary');
+ function textControl(key,attrs={}){
+  return el('input',{value:draft[key],...attrs,oninput:e=>{draft[key]=e.target.value;refresh();}});
+ }
+ const textSelector=textControl('textSelection',{placeholder:'4–6'}),titleInput=textControl('title');
+ function refresh(){
+  preview.replaceChildren();valid=false;
+  try{
+   const p0=selectDocxPassage(parsed,draft);
+   if(!draft.title.trim())throw Error('Escribe un título.');
+   if(draft.syntax&&!p0.text.includes(draft.syntax))throw Error('El fragmento sintáctico debe aparecer literalmente en el pasaje.');
+   valid=true;
+   preview.append(h(3,'Vista previa del pasaje'),docxUnderlinedText(p0.text,p0.underlines),
+    p(p0.marks.length+' palabras subrayadas completas · '+p0.glossary.length+' glosas · '+p0.questionParagraphs.length+' párrafos de preguntas','muted'),
+    p0.glossary.length?div('stack',...p0.glossary.map(g=>p(g.entry+': '+g.meaning))):null,
+    p0.ignoredGlosses.length?disclosure('Glosas pendientes de revisión',...p0.ignoredGlosses.map(r=>p('Párrafo '+r.number+': '+r.text))):null,
+    p0.questionParagraphs.length?disclosure('Preguntas seleccionadas',...p0.questionParagraphs.map(r=>p('Párrafo '+r.number+': '+r.text))):null,
+    p0.warnings.length?div('stack',...p0.warnings.map(x=>p(x,'notice'))):null);
+  }catch(e){preview.append(p(e.message||String(e),'muted'));}
+  stage.disabled=busy||!valid;
+ }
+ function drawParagraphs(){
+  list.replaceChildren(...parsed.paragraphs.slice(offset,offset+40).map(r=>div('item',row(chip(String(r.number)),chip(r.greekWords+' formas griegas'),r.greekWords?btn('Elegir párrafo '+r.number,()=>{
+   draft.textSelection=String(r.number);textSelector.value=draft.textSelection;
+   draft.title=parsed.document.filename.replace(/\.docx$/iu,'')+' · '+r.number;titleInput.value=draft.title;refresh();
+  }):null),r.text?docxUnderlinedText(r.text,r.underlines):p('(Párrafo vacío)','muted'))));
+  if(parsed.paragraphs.length>40)list.append(row(btn('Anterior',()=>{offset=Math.max(0,offset-40);drawParagraphs();},'',{disabled:offset===0}),chip((offset+1)+'–'+Math.min(offset+40,parsed.paragraphs.length)+' de '+parsed.paragraphs.length),btn('Siguiente',()=>{offset+=40;drawParagraphs();},'',{disabled:offset+40>=parsed.paragraphs.length})));
+ }
+ function drawStaged(){
+  staging.replaceChildren(...staged.map((t,i)=>div('item',row(el('strong',{},t.title),chip(t.docxImport.paragraphs.join(', ')),btn('Retirar',()=>{if(!busy){staged.splice(i,1);drawStaged();}},'danger',{disabled:busy})),p(t.text,'greek'))));
+  counter.textContent=staged.length+' pasajes preparados';apply.disabled=busy||!staged.length;apply.textContent='Incorporar '+staged.length+' fichas';
+ }
+ d.append(row(h(2,'Importar Word docente'),cancel),p(parsed.document.filename+' · '+parsed.paragraphs.length+' párrafos','muted'),
+  p('Selecciona el tramo continuo de griego y, si procede, sus glosas y preguntas. Los números corresponden a los párrafos del Word. No se asigna automáticamente a la PAU.','notice'),
+  disclosure('Párrafos del documento',list),
+  row(field('Párrafos del texto',textSelector),field('Párrafos del vocabulario',textControl('glossSelection',{placeholder:'8, 10–12'})),field('Párrafos de preguntas',textControl('questionSelection',{placeholder:'13–15'}))),
+  field('Título del pasaje',titleInput),
+  disclosure('Referencia y fragmento sintáctico',row(field('Autor',textControl('author')),field('Obra',textControl('work')),field('Referencia',textControl('reference'))),
+   field('Género',select([['unknown','Sin clasificar'],['prose','Prosa'],['poetry','Poesía']],draft.genre,v=>{draft.genre=v;refresh();})),
+   field('Fragmento sintáctico literal',textControl('syntax',{lang:'grc'}))),
+  preview,stage,message,h(3,'Pasajes preparados'),counter,staging,apply);
+ d.addEventListener('cancel',e=>{if(busy||staged.length&&!confirm('¿Descartar los pasajes preparados sin incorporarlos?'))e.preventDefault();});
+ d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);drawParagraphs();drawStaged();refresh();d.showModal();say('Word leído; revisa los pasajes antes de incorporarlos.');
+}
 function newCollection(){const title=prompt('Nombre de la colección');if(title===null)return;const normalized=normalizeCollectionTitle(title);if(state.collections.some(c=>M.searchKey(c.title)===M.searchKey(normalized)))throw Error('Ya existe una colección con ese nombre.');mutate(s=>s.collections.push({id:M.id(),title:normalized,members:[],recordedAt:new Date().toISOString()}));}
 function renderBankDetail(){
  bankDetail.replaceChildren();
@@ -261,7 +358,7 @@ function renderBankDetail(){
   bankDraft={key:selected,value,initial:JSON.stringify(value),original:t?JSON.stringify(t):null};
  }
  const draft=bankDraft,d=draft.value;
- const fixed=t&&t.origin!=='own';
+ const fixed=t&&(t.origin!=='own'||!!t.docxImport);
  const set=(k,v)=>d[k]=v;
  const pau=div('stack');function pauFields(){pau.replaceChildren();if(d.origin==='pau'){d.pau??={region:'',year:2026,session:'',source:''};for(const [k,label] of [['region','Comunidad'],['year','Año'],['session','Convocatoria'],['source','Referencia del documento original']])pau.append(field(label,bankInput(d.pau[k],v=>d.pau[k]=k==='year'?Number(v):v,{disabled:!!fixed,type:k==='year'?'number':'text'})));}}
  pauFields();
@@ -302,6 +399,7 @@ function renderBankDetail(){
  bankDraft={key:'new',value:{...empty,title:t.title+' · adaptación',text:t.text,author:t.author,work:t.work,reference:t.reference},initial:JSON.stringify(empty),original:null};
  render();
  })),state.collections.length?div('stack',h(3,'Colecciones'),state.collections.map(c=>el('label',{class:'row'},el('input',{type:'checkbox',style:'width:auto',checked:c.members.includes(t.id),onchange:e=>safe(()=>mutate(s=>{const dest=s.collections.find(x=>x.id===c.id),r=changeCollectionMembership({title:dest.title,members:dest.members,recordedAt:dest.recordedAt},t,[],e.target.checked,new Date().toISOString());Object.assign(dest,r);} ))}),c.title))):null));
+  if(t.docxImport)bankDetail.append(docxReadingInfo(t));
  }
 }
 async function toExam(t,slot){
@@ -614,7 +712,7 @@ function renderExam(){
   activePass='a';mutate(s=>{M.saveVersion(s);s.exam=M.createExamForModel(v,e.lang);});
  }),'wide-select'),e.cvProfile?p('Modelo estructurado: revisa las preguntas y la optatividad antes de exportar.','muted'):null);
  const options=panel(div('section-heading',h(2,'Texto '+activePass.toUpperCase()),row(btn('A',()=>{activePass='a';render();},activePass==='a'?'primary':''),btn('B',()=>{activePass='b';render();},activePass==='b'?'primary':''))),row(btn('Banco de textos…',()=>showExamBankPicker(activePass),'primary'),btn('Buscar gramática',()=>showGrammarSearch({translationOnly:true})),pass?btn('Quitar '+activePass.toUpperCase(),()=>{if(confirm('¿Quitar este texto del examen?'))changeExam(x=>{x[activePass]=null;clearCvSlot(x,activePass);},true);},'danger'):null));
- if(pass){let syntaxValue=pass.syntax;options.append(div('meta',pass.source.author,pass.source.work,pass.source.reference,chip(tagLabel[pass.source.origin])),field('Título del pasaje',input(M.passageTitle(pass),v=>changePass(x=>{if(v.trim())x.editorialTitle=v.trim();else delete x.editorialTitle;},true))),btn('Actualizar desde el banco',()=>updateExamFromBank(activePass),'',{disabled:!state.texts.some(t=>t.id===pass.source.id)}),field('Copia editable del pasaje (el banco no cambia)',textarea(pass.text,v=>{if(v===pass.text)return;if((pass.marks.length||pass.syntax||pass.glossary.length||e.cvProfile)&&!confirm('Al editar el texto se borrarán las marcas, el glosario y las preguntas vinculadas de esta opción. ¿Continuar?')){render();return;}changeExam(x=>{M.replacePassageText(x[activePass],v);clearCvSlot(x,activePass);},true);},{class:'greek',lang:'grc',rows:5})),p('Pulsa las palabras que quieras subrayar para el análisis morfológico.','muted'),wordEditor(pass),field('Fragmento de análisis sintáctico (literal)',input(syntaxValue,v=>{changePass(x=>x.syntax=v,true);},{lang:'grc'})),h(3,'Vocabulario del pasaje'),glossEditor(pass));}
+ if(pass){let syntaxValue=pass.syntax;options.append(div('meta',pass.source.author,pass.source.work,pass.source.reference,chip(tagLabel[pass.source.origin])),field('Título del pasaje',input(M.passageTitle(pass),v=>changePass(x=>{if(v.trim())x.editorialTitle=v.trim();else delete x.editorialTitle;},true))),btn('Actualizar desde el banco',()=>updateExamFromBank(activePass),'',{disabled:!state.texts.some(t=>t.id===pass.source.id)}),field('Copia editable del pasaje (el banco no cambia)',textarea(pass.text,v=>{if(v===pass.text)return;if((pass.marks.length||pass.syntax||pass.glossary.length||e.cvProfile)&&!confirm('Al editar el texto se borrarán las marcas, el glosario y las preguntas vinculadas de esta opción. ¿Continuar?')){render();return;}changeExam(x=>{M.replacePassageText(x[activePass],v);clearCvSlot(x,activePass);},true);},{class:'greek',lang:'grc',rows:5})),p('Pulsa las palabras que quieras subrayar para el análisis morfológico.','muted'),wordEditor(pass),field('Fragmento de análisis sintáctico (literal)',input(syntaxValue,v=>{changePass(x=>x.syntax=v,true);},{lang:'grc'})),h(3,'Vocabulario del pasaje'),glossEditor(pass),docxReadingInfo(pass.source));}
  const qs=e.cvProfile?cvEditor(e):panel(div('section-heading',h(2,'Preguntas comunes'),examTotal),...e.questions.map((q,i)=>div('q',field('Enunciado '+(i+1),input(q.prompt,v=>changeExam(x=>x.questions[i].prompt=v))),field('Puntos',input(q.points,v=>changeExam(x=>x.questions[i].points=Number(v)),{type:'number',step:'0.25',min:'0',max:'10'})),btn('Quitar',()=>changeExam(x=>{if(x.questions.length===1)throw Error('Debe existir alguna pregunta.');x.questions.splice(i,1);},true),'danger'),textarea(q.body,v=>changeExam(x=>x.questions[i].body=v),{rows:2,placeholder:'Subpreguntas o ejercicios concretos (sin soluciones)'}))),btn('Añadir pregunta',()=>changeExam(x=>x.questions.push({kind:'custom',prompt:'Nueva pregunta',points:0,body:''}),true)),field('Instrucciones generales',textarea(e.common,v=>changeExam(x=>x.common=v),{rows:2})));
  app.append(div('section-heading',h(1,'Δοκιμαστής · Creador de exámenes'),buttons),div('split',div('stack',meta,options,qs),div('stack sticky',h(2,'Vista previa'),preview)));refreshPreview();
 }
