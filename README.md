@@ -33,3 +33,7 @@ Corpus prioritario íntegro de Apolodoro y Jenofonte, jerarquía canónica y apa
 ## K05 — Griego II exclusivamente
 
 [Alcance y plan de equiparación](docs/K05-GRIEGO-II.md). La aplicación no crea ni recupera como activos documentos de Griego I. Los formatos anteriores permanecen legibles y exportables: ningún documento docente se elimina ni se reasigna de curso automáticamente. El corpus obligatorio valenciano es prioritario; el archivo histórico PAU queda para la fase final como relación documental de apariciones y preguntas, no como banco nacional prioritario.
+
+## K06a — almacenamiento académico
+
+[Fundación IndexedDB y requisitos de corte](docs/K06-ALMACENAMIENTO.md). Módulos independientes bajo prueba; la migración del editor activo aún no se habilita. Se conserva localStorage y el esquema de intercambio anterior.
