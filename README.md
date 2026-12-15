@@ -1,12 +1,12 @@
 # Κιβωτός · Kibotos
 
-Banco de textos griegos y creador de exámenes **Δοκιμαστής (Dokimastes)**, aplicación hermana de Scrinium. La rama de desarrollo prepara 1.0.0-rc.1, candidato de prueba local. No es una publicación estable ni una autorización para usar datos reales sin copia previa.
+Banco de textos griegos y creador de exámenes **Δοκιμαστής (Dokimastes)**, aplicación hermana de Scrinium. La web pública está en fase de aceptación docente. RC3 prepara una identidad visual helénica sin cambios de funcionalidad, sobre la base de RC2 (banco vacío, descargas voluntarias y controles PAU retirados). No es una certificación física ni una autorización para usar datos reales sin copia previa.
 
 ## Ejecutar
 
 Node 22+: `npm test`. Para probar la interfaz: `python3 -m http.server 8123` y abrir http://localhost:8123/. No se debe abrir mediante file:// (módulos ES y PWA requieren un servidor).
 
-El ZIP del candidato sólo se genera en CI tras aprobar las pruebas unitarias y de navegador sobre el mismo commit. Incluye una carpeta `site/`, instrucciones de prueba y un inventario SHA-256. No publica GitHub Pages. Véase [prueba del candidato](docs/PRUEBA-CANDIDATO.md).
+CI comprueba el empaquetado con `site/`, instrucciones de prueba e inventario SHA-256. La publicación de main en GitHub Pages exige superar unitarias y navegador, y verifica después todos los recursos publicados. Véase [prueba del candidato](docs/PRUEBA-CANDIDATO.md).
 
 ## Alcance y fuentes
 
@@ -26,6 +26,6 @@ K01: DOCX nativo mediante OpenXML y JSZip reutilizado de Scrinium (MIT/GPL, lice
 
 ## K02 — PAU valenciana de Griego II
 
-Modelo docente y PAU CV 2027 seleccionables en el editor, con puntuación y optatividad estructuradas, validación previa a la exportación y borradores anteriores preservados. La propuesta PAU 2028 permanece documental. La biblioteca incluye 37 ediciones catalogadas (6 locales; 37 auditadas en K02.5); el importador de lecturas vigentes incorpora referencias de Perseus, no transcripciones de convocatorias ni extractos ratificados. Véase [documentación PAU](docs/PAU-GRIEGO-II.md). No se incluyen los archivos docentes privados.
+Modelo docente en el editor ordinario. El modelo PAU CV 2027 se conserva en los borradores ya existentes e importados, con puntuación y optatividad estructuradas; su creación desde la interfaz queda aplazada. La propuesta PAU 2028 permanece documental. La biblioteca incluye 37 ediciones catalogadas (6 locales; 37 auditadas en K02.5); el importador de lecturas vigentes incorpora referencias de Perseus, no transcripciones de convocatorias ni extractos ratificados. Véase [documentación PAU](docs/PAU-GRIEGO-II.md). No se incluyen los archivos docentes privados.
 
 Corpus prioritario íntegro de Apolodoro y Jenofonte, jerarquía canónica y aparato editorial separado. [Contrato filológico y criterios de aceptación](docs/CONTRATO-FILOLOGICO.md). La integración de análisis automático está pendiente de cualificar el motor común; no se distribuye otro lector.

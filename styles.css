@@ -84,3 +84,110 @@ select{max-width:100%;text-overflow:ellipsis}
 
 .bank-layout.bank-empty-new,.library-layout:not(.has-work){grid-template-columns:1fr}
 .bank-layout.bank-empty-new>div:first-child,.library-layout:not(.has-work)>div:last-child:empty,.field[hidden]{display:none}
+
+/* RC3 — identidad helénica. Sólo pantalla: las hojas impresas y Word
+   conservan la composición, los márgenes y las fuentes de RC2.
+   Gentium Book Plus ya se distribuye bajo OFL en los tres subconjuntos. */
+@media screen {
+ :root {
+  --font-editorial:Gentium,'New Athena Unicode','GFS Didot','Palatino Linotype',Palatino,serif;
+  --bg:#f3eee3;--panel:#fffdf7;--ink:#243448;--muted:#5e645e;
+  --border:#d6cbb8;--accent:#22466d;--strong:#142d4d;--soft:#ece6d8;
+  --heading:#142d4d;--gold:#a47b36;--ornament:#e7b96b;--control:#fffcf3;
+  --primary-bg:#22466d;--primary-fg:#fffdf7;--selected:#f1e7d2;
+  --item-bg:#fffcf4;--danger:#943945;--shadow:0 2px 7px #3d352708;
+ }
+ :root[data-theme=dark] {
+  --bg:#111a26;--panel:#1a2635;--ink:#edf0f3;--muted:#bac5ce;
+  --border:#405063;--accent:#b4d2ec;--strong:#142d4d;--soft:#26384c;
+  --heading:#f5e6ca;--gold:#e7b96b;--control:#131e2b;
+  --primary-bg:#315a82;--primary-fg:#fffdf7;--selected:#26394c;
+  --item-bg:#192533;--danger:#ffadb4;--shadow:none;
+ }
+ :root[data-theme=oled] {
+  --bg:#000;--panel:#10151d;--ink:#edf0f3;--muted:#b9c5d0;
+  --border:#354250;--accent:#b4d2ec;--strong:#0d1927;--soft:#1d2c3c;
+  --heading:#f5e6ca;--gold:#e7b96b;--control:#090e15;
+  --primary-bg:#315a82;--primary-fg:#fffdf7;--selected:#1c2b3b;
+  --item-bg:#0d131b;--danger:#ffadb4;--shadow:none;
+ }
+ /* An editorial hierarchy, not decorative pseudo-Greek lettering. */
+ h1,h2,h3 {
+  font-family:var(--font-editorial);font-weight:400;color:var(--heading);
+  line-height:1.18;
+ }
+ h1{font-size:1.78rem;letter-spacing:-.012em}
+ h2{font-size:1.34rem}
+ h3{font-size:1.14rem}
+ main>h1,.section-heading>h1{border-inline-start:3px solid var(--gold);padding-inline-start:.6rem}
+ .greek,[lang=grc]{font-family:var(--font-editorial);font-style:normal}
+ .greek{line-height:1.65}
+ /* Deep Aegean blue, ivory wordmark and one continuous meander frieze. */
+ .topbar{
+  background-color:var(--strong);
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 10'%3E%3Cpath d='M0 8H5V2H25V8H11V5H19M25 8H32' fill='none' stroke='%23e7b96b' stroke-opacity='.62' stroke-width='1' stroke-linejoin='miter'/%3E%3C/svg%3E");
+  background-position:left bottom 1px;background-repeat:repeat-x;background-size:32px 10px;
+  padding-bottom:.95rem;box-shadow:0 2px 8px #0002;
+ }
+ .topbar .brand{
+  display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;
+  align-items:center;gap:0 .52rem;white-space:nowrap;flex:none;width:auto;color:#fff4dc;
+ }
+ .brand img{grid-row:1/3;width:2.55rem;height:2.55rem;border-radius:.42rem;display:block}
+ .brand span{font-family:var(--font-editorial);font-weight:400;line-height:.96;font-size:2rem;color:#fff4dc}
+ .topbar .brand small{display:block;color:#e7b96b;opacity:1;font-size:.57rem;line-height:1.25;letter-spacing:.18em}
+ nav button,.tools button,.tools .button{
+  background:transparent;border-color:#7893ab55;color:#f5eddf;border-radius:.4rem;
+ }
+ nav button{border-color:transparent}
+ nav button[lang=grc]{font-family:var(--font-editorial);font-size:.98rem}
+ nav button[aria-current=page]{background:#fff4dc;color:#142d4d;border-color:#fff4dc;box-shadow:inset 0 -2px 0 #e7b96b}
+ .topbar button:hover,.topbar .button:hover{border-color:#e7b96b;color:#fff4dc;background:#ffffff0d}
+ nav button[aria-current=page]:hover{color:#142d4d;background:#fff4dc}
+ .topbar :focus-visible{outline-color:#e7b96b}
+ /* Filological index cards and warm reading surfaces. */
+ .panel{border-radius:.48rem;box-shadow:var(--shadow)}
+ .item{border-radius:.38rem;background:var(--item-bg)}
+ .item.selected{border:1px solid var(--gold);box-shadow:inset 3px 0 0 var(--gold);background:var(--selected)}
+ .bank-layout .item>button{
+  font-family:var(--font-editorial);font-size:1.15rem;font-weight:400;
+  line-height:1.22;color:var(--heading);min-height:1.8rem;
+ }
+ .bank-layout .item>button:hover{text-decoration:underline;text-underline-offset:.14em;color:var(--accent)}
+ .library-layout .item>.row>button:first-child{font-family:var(--font-editorial);font-size:1.05rem}
+ .meta{gap:.4rem}
+ .chip{border-radius:.26rem;font-size:.74rem;background:var(--soft);color:var(--accent)}
+ .notice{border-inline-start-color:var(--gold)}
+ .disclosure{border-radius:.38rem}
+ .disclosure>summary{color:var(--accent)}
+ /* Controls deliberately retain system-ui, except Greek text fields. */
+ button,.button{border-radius:.4rem}
+ button.primary{background:var(--primary-bg);border-color:var(--primary-bg);color:var(--primary-fg)}
+ button.primary:hover{box-shadow:inset 0 0 0 1px var(--ornament);color:var(--primary-fg)}
+ input,textarea,select{background-color:var(--control);border-radius:.35rem}
+ textarea.greek{border-color:var(--border)}
+ .word{border-radius:.15rem}
+ .word[aria-pressed=true]{color:var(--ink);background:var(--soft)}
+ .word:focus-visible{outline-offset:1px}
+ .empty-state h2{font-size:1.5rem}
+ /* A screen preview is still a paper document even in dark mode. */
+ .preview{background:#fff;color:#172131;border-color:#d6cbb8;border-radius:.3rem;box-shadow:none}
+ .preview h2{color:#172131;font-size:1.3rem;font-weight:700;line-height:normal}
+ .preview h3{color:#172131;font-size:1rem;font-weight:700;line-height:normal}
+ .preview .muted,.preview small,.preview .meta{color:#46586a}
+ .preview .greek{line-height:1.65}
+ .preview a{color:#22466d}
+ footer{border-top-color:var(--border)}
+ @media(max-width:850px){
+  .topbar{padding-bottom:.95rem}
+  .brand img{width:2.3rem;height:2.3rem}
+  .brand span{font-size:1.8rem}
+  nav button[lang=grc]{font-size:.95rem}
+ }
+ @media(max-width:480px){
+  .topbar .brand span{font-size:1.7rem}
+  .brand img{width:2.15rem;height:2.15rem}
+  h1{font-size:1.58rem}
+  h2{font-size:1.24rem}
+ }
+}

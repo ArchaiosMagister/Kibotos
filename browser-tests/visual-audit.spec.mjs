@@ -20,7 +20,7 @@ for(const [size,width,height] of cases){
    const layout=await page.evaluate(dialog=>{
     const root=document.documentElement,visible=n=>n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden';
     const target=dialog?document.querySelector('dialog[open]'):document.querySelector('main');
-    const over=target?[...target.querySelectorAll('button:not(.word),.button,.field,.gloss-row,.panel')].filter(n=>visible(n)&&n.clientWidth>0&&n.scrollWidth>n.clientWidth+3).slice(0,12).map(n=>({class:n.className||n.tagName,text:n.textContent.slice(0,100),extra:n.scrollWidth-n.clientWidth,children:[...n.children].map(c=>({tag:c.tagName,width:Math.round(c.getBoundingClientRect().width),scroll:c.scrollWidth,client:c.clientWidth,appearance:getComputedStyle(c).appearance}))})):[];
+    const over=target?[...target.querySelectorAll('button:not(.word),.button,.field,.gloss-row,.panel'),...(!dialog?document.querySelectorAll('.topbar button,.topbar .button,.topbar .brand'):[])].filter(n=>visible(n)&&n.clientWidth>0&&n.scrollWidth>n.clientWidth+3).slice(0,12).map(n=>({class:n.className||n.tagName,text:n.textContent.slice(0,100),extra:n.scrollWidth-n.clientWidth,children:[...n.children].map(c=>({tag:c.tagName,width:Math.round(c.getBoundingClientRect().width),scroll:c.scrollWidth,client:c.clientWidth,appearance:getComputedStyle(c).appearance}))})):[];
     const d=dialog?target?.getBoundingClientRect():null;
     return {width:root.clientWidth,scroll:root.scrollWidth,over,dialog:d?{left:d.left,right:d.right,top:d.top,bottom:d.bottom,height:innerHeight}:null};
    },dialog);
@@ -32,12 +32,12 @@ for(const [size,width,height] of cases){
   const nav=async(name,heading)=>{await page.locator('nav').getByRole('button',{name,exact:true}).click();await expect(page.getByRole('heading',{name:heading,exact:true})).toBeVisible();};
   for(const theme of ['light','dark','oled']){
    await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
-   await nav('Banco','Banco de textos');await page.locator('.list').getByRole('button',{name:fixture.title,exact:true}).click();await audit('bank',theme,{capture:theme==='light'});
+   await nav('Banco','Banco de textos');await page.locator('.list').getByRole('button',{name:fixture.title,exact:true}).click();await audit('bank',theme,{capture:theme!=='oled'});
    await page.getByRole('button',{name:'Buscador gramatical',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();await audit('grammar',theme,{dialog:true,capture:theme==='dark'});await page.getByRole('dialog').getByRole('button',{name:'Cerrar',exact:true}).click();
-   await nav('Biblioteca','Biblioteca griega');await audit('library',theme,{capture:theme==='light'});
+   await nav('Biblioteca','Biblioteca griega');await page.getByLabel('Edición',{exact:true}).selectOption({label:'Platón · Critón'});await page.getByRole('button',{name:'Abrir / descargar obra',exact:true}).click();await expect(page.getByRole('button',{name:'Guardar en el banco',exact:true})).toBeVisible();await audit('library',theme,{capture:theme!=='oled'});
    await nav('Δοκιμαστής','Δοκιμαστής · Creador de exámenes');await audit('exam',theme,{capture:true});
    await page.getByRole('button',{name:'Banco de textos…',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();await audit('picker',theme,{dialog:true,capture:theme==='dark'});await page.getByRole('dialog').getByRole('button',{name:'Cerrar',exact:true}).click();
-   await nav('Cuadernos','Cuadernos');await page.getByLabel('Mis cuadernos').selectOption(fixture.id);await expect(page.getByRole('heading',{name:'Editar tarjeta',exact:true})).toBeVisible();await audit('notebooks',theme,{capture:theme==='light'});const advanced=page.locator('details.disclosure').filter({has:page.locator('summary').filter({hasText:/^Programación gramatical$/})});if(!await advanced.evaluate(n=>n.open))await advanced.locator('summary').click();await audit('notebook-program',theme,{capture:theme==='light'});await advanced.locator('summary').click();
+   await nav('Cuadernos','Cuadernos');await page.getByLabel('Mis cuadernos').selectOption(fixture.id);await expect(page.getByRole('heading',{name:'Editar tarjeta',exact:true})).toBeVisible();await audit('notebooks',theme,{capture:theme!=='oled'});const advanced=page.locator('details.disclosure').filter({has:page.locator('summary').filter({hasText:/^Programación gramatical$/})});if(!await advanced.evaluate(n=>n.open))await advanced.locator('summary').click();await audit('notebook-program',theme,{capture:theme==='light'});await advanced.locator('summary').click();
    await nav('Léxico','Léxico de GeneradorExamenes');await audit('lexicon',theme,{capture:theme==='oled'});
    await nav('Historial','Historial académico');await audit('history',theme,{capture:theme==='light'});
    if(theme!=='oled')await page.getByRole('button',{name:'Tema',exact:true}).click();
