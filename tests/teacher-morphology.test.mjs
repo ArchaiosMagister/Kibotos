@@ -6,7 +6,7 @@ import {buildTeacherInventory} from '../src/teacher-corpus.mjs';
 import {buildTeacherMorphology,makeTeacherMorphologyBackup,morphologyCoverage,morphologyStatus,filterMorphologyRows,morphologyReviewByAuthor} from '../src/teacher-morphology.mjs';
 import {describeExternalPostag,LEGACY_TEACHER_MORPHOLOGY_RULES,TEACHER_MORPHOLOGY_RULES} from '../src/teacher-morphology-record.mjs';
 import {validateAnalysisBackup,planAnalysisMerge} from '../src/analysis-backup.mjs';
-import {projectTeacherGrammar,searchTeacherGrammar,TEACHER_GRAMMAR_REVISION,TEACHER_SYNTAX_REVISION,auditTeacherGrammar,readTeacherGrammarAudit,teacherGrammarCapability,TEACHER_MORPH_CONCEPTS,explicitMorphConcepts,TEACHER_ADDITIONAL_PAIR_CONCEPTS,TEACHER_ADDITIONAL_CLOSED_CONCEPTS,TEACHER_ADDITIONAL_RULE_REVISION,TEACHER_CLASS_REVISION,TEACHER_LEMMA_CLASS_CONCEPTS,TEACHER_FORM_CLASS_CONCEPTS,explicitMorphClassProposals} from '../src/grammar-search.mjs';
+import {projectTeacherGrammar,searchTeacherGrammar,TEACHER_GRAMMAR_REVISION,TEACHER_SYNTAX_REVISION,auditTeacherGrammar,readTeacherGrammarAudit,teacherGrammarCapability,TEACHER_MORPH_CONCEPTS,explicitMorphConcepts,TEACHER_ADDITIONAL_PAIR_CONCEPTS,TEACHER_ADDITIONAL_CLOSED_CONCEPTS,TEACHER_ADDITIONAL_RULE_REVISION,TEACHER_CLASS_REVISION,TEACHER_LEMMA_CLASS_CONCEPTS,TEACHER_FORM_CLASS_CONCEPTS,explicitMorphClassProposals,TEACHER_CONTEXT_CONCEPTS,TEACHER_CONTEXT_RULE_REVISION} from '../src/grammar-search.mjs';
 import {readFile} from 'node:fs/promises';
 const urn='urn:cts:greekLit:tlg0540.tlg001.perseus-grc2',sha='a'.repeat(64),git='b'.repeat(40);
 async function fixture(){
@@ -185,7 +185,7 @@ test('grammar audit uses the real search rules, counts originals once and export
  assert.equal(concept(all,'Artículo').occurrences,2);assert.equal(concept(translation,'Artículo').occurrences,1);
  const gen=concept(translation,'Genitivo absoluto');
  assert.deepEqual(gen,{concept:'Genitivo absoluto',category:'Formas no personales',rule:'closed-sentence',passages:1,occurrences:1,anchors:1,manual:1,automatic:1,status:'documented'});
- assert.equal(concept(translation,'Subordinada final').status,'no-evidence');assert.equal(concept(translation,'Participio temporal').status,'not-implemented');
+ assert.equal(concept(translation,'Subordinada final').status,'no-evidence');assert.equal(concept(translation,'Participio temporal').status,'no-evidence');
  assert.equal(report.sources.length,2);
  assert(!JSON.stringify(report).includes('φεύγοντος'));assert(!JSON.stringify(report).includes('fixture.docx'));assert(!JSON.stringify(report).includes(inventory.records[0].unitId));
  assert.deepEqual(s,before);
@@ -202,7 +202,7 @@ test('capability inventory covers every emitted morphology concept and separates
   for(const concept of explicitMorphConcepts(pos+'-'+number+tense+mood+voice+'m'+casus+degree))found.add(concept);
  }
  assert.deepEqual([...found].sort(),[...TEACHER_MORPH_CONCEPTS].sort());
- assert.equal(teacherGrammarCapability('Genitivo absoluto'),'closed-sentence');assert.equal(teacherGrammarCapability('Nominativo sujeto'),'dependency-pair');assert.equal(teacherGrammarCapability('Aumento'),'not-implemented');
+ assert.equal(teacherGrammarCapability('Genitivo absoluto'),'closed-sentence');assert.equal(teacherGrammarCapability('Nominativo sujeto'),'dependency-pair');assert.equal(teacherGrammarCapability('Elipsis'),'not-implemented');
 });
 
 async function additionalFixture(text,rows){
@@ -269,7 +269,7 @@ test('additional rule catalogue is represented in the audit and does not infer u
  assert.equal(TEACHER_ADDITIONAL_CLOSED_CONCEPTS.length,13);
  for(const c of TEACHER_ADDITIONAL_PAIR_CONCEPTS)assert.equal(teacherGrammarCapability(c),'dependency-pair');
  for(const c of TEACHER_ADDITIONAL_CLOSED_CONCEPTS)assert.equal(teacherGrammarCapability(c),'closed-sentence');
- assert.equal(teacherGrammarCapability('Condicional irreal'),'not-implemented');
+ assert.equal(teacherGrammarCapability('Condicional irreal'),'closed-sentence');
 });
 
 test('class proposals depend on exact documented lemma, POS and features, not word ending or folded accent',()=>{
@@ -312,7 +312,7 @@ test('class proposals depend on exact documented lemma, POS and features, not wo
  assert.notDeepEqual(get('τίς','τί','p-s---na-'),get('τις','τι','p-s---na-'));
 });
 test('aorist subtype is an exact lemma and form combination with compatible tense and voice',()=>{
- const types=(lemma,form,postag)=>explicitMorphClassProposals({lemma,form,postag}).filter(x=>TEACHER_FORM_CLASS_CONCEPTS.includes(x.concept)).map(x=>x.concept);
+ const types=(lemma,form,postag)=>explicitMorphClassProposals({lemma,form,postag}).filter(x=>TEACHER_FORM_CLASS_CONCEPTS.includes(x.concept)&&!['Aumento','Reduplicación'].includes(x.concept)).map(x=>x.concept);
  const examples=[
   ['ἵστημι','ἔστησα','v1saia---','Aoristo sigmático'],['ἵστημι','ἔστη','v3saia---','Aoristo radical atemático'],
   ['λαμβάνω','λαβών','v-sapamn-','Aoristo temático'],
@@ -346,10 +346,82 @@ test('lemma and form classes participate in the real search and audit without ch
  assert.equal(audit.revisions.classes,TEACHER_CLASS_REVISION);
  assert.equal(audit.scopes.translation.total.concepts.find(x=>x.concept==='Aoristo temático').rule,'form-class');
  assert.equal(audit.scopes.translation.total.concepts.find(x=>x.concept==='Tercera declinación').occurrences,1);
- assert.equal(audit.scopes.translation.total.concepts.filter(x=>x.rule!=='not-implemented').length,98);
+ assert.equal(audit.scopes.translation.total.concepts.filter(x=>x.rule!=='not-implemented').length,119);
  const other=M.clone(f.tree);other.tokens[2].lemma='λαμβάνομαι';
  const second=await makeTeacherMorphologyBackup(await buildTeacherMorphology(f.inventory,f.parsed,{...f.source,id:'other',blob:'e'.repeat(40),sha256:'f'.repeat(64)},other),2);
  assert.equal(projectTeacherGrammar(f.s.texts,f.inventory,[...first.runs,...second.runs],['Aoristo temático'],filters).length,0);
  assert.deepEqual(f.s,baseline);
- assert.equal(TEACHER_LEMMA_CLASS_CONCEPTS.length,21);assert.equal(TEACHER_FORM_CLASS_CONCEPTS.length,8);
+ assert.equal(TEACHER_LEMMA_CLASS_CONCEPTS.length,21);assert.equal(TEACHER_FORM_CLASS_CONCEPTS.length,10);
+});
+
+test('visible augment and reduplication require exact compatible forms, not a prefix guess',()=>{
+ const has=(lemma,form,postag,c)=>explicitMorphClassProposals({lemma,form,postag}).some(x=>x.concept===c);
+ assert(has('λύω','ἔλυσα','v1saia---','Aumento'));
+ assert(has('ἀδικέω','ἠδίκουν','v1siia---','Aumento'));
+ assert(has('γράφω','γέγραφα','v1sria---','Reduplicación'));
+ assert(!has('λύω','ἔλυσα','v-sapamn-','Aumento'));
+ assert(!has('λύω','λύσας','v-sapamn-','Aumento'));
+ assert(!has('γράφω','γράφω','v1spia---','Reduplicación'));
+ assert(!has('γιγνώσκω','ἔγνωκα','v1sria---','Reduplicación'));
+});
+async function contextResults(text,rows,concepts,mutate=null){
+ const f=await additionalFixture(text,rows),tr=M.clone(f.tree);
+ if(mutate)mutate(tr.tokens);
+ const backup=await validateAnalysisBackup(await makeTeacherMorphologyBackup(await buildTeacherMorphology(f.inventory,f.parsed,f.source,tr),1));
+ const evidence=projectTeacherGrammar(f.s.texts,f.inventory,backup.runs,concepts,{includePending:true,translationOnly:true,mode:'any'}).flatMap(r=>r.evidence);
+ for(const e of evidence){assert.equal(e.sourceRuleRevision,TEACHER_CONTEXT_RULE_REVISION);assert.equal(e.status,'external');assert(e.ranges.every(r=>f.s.texts[0].text.slice(r.start,r.end)===r.text));}
+ return evidence.map(e=>e.concept).sort();
+}
+test('positive contextual nominal patterns and counterexamples',async()=>{
+ const duration=['τρεῖς ἡμέρας ἔμεινε.',[['m-p---fa-','ATR',2,'τρεῖς'],['n-p---fa-','ADV',3,'ἡμέρα'],['v3saia---','PRED',0,'μένω']],['Acusativo de extensión']];
+ const poss=['ἡ οἰκία μου μένει.',[['l-s---fn-','ATR',2,'ὁ'],['n-s---fn-','SBJ',4,'οἰκία'],['p1s---cg-','ATR',2,'ἐγώ'],['v3spia---','PRED',0,'μένω']],['Genitivo posesivo']];
+ const part=['οὐδεὶς ἀνθρώπων φεύγει.',[['p-s---mn-','SBJ',3,'οὐδείς'],['n-p---mg-','ATR',1,'ἄνθρωπος'],['v3spia---','PRED',0,'φεύγω']],['Genitivo partitivo']];
+ const comp=['μείζων τούτου ἐστίν.',[['a-s---mnc','PNOM',3,'μέγας'],['p-s---mg-','ADV',1,'οὗτος'],['v3spia---','PRED',0,'εἰμί']],['Genitivo de comparación']];
+ const dat=['ἐμοὶ ἔστιν οἰκία.',[['p1s---cd-','ADV',2,'ἐγώ'],['v3spia---','PRED',0,'εἰμί'],['n-s---fn-','SBJ',2,'οἰκία']],['Dativo de posesión']];
+ const agent=['ὑπὸ στρατιώτου ἐλύθη.',[['r--------','AuxP',3,'ὑπό'],['n-s---mg-','OBJ',1,'στρατιώτης'],['v3saip---','PRED',0,'λύω']],['Complemento agente']];
+ for(const args of [duration,poss,part,comp,dat,agent])assert.deepEqual(await contextResults(...args),args[2]);
+ assert.deepEqual(await contextResults(...duration,a=>a[1].relation='OBJ'),[]);
+ assert.deepEqual(await contextResults(...poss,a=>a[2].lemma='οὗτος'),[]);
+ assert.deepEqual(await contextResults(...part,a=>a[1].postag='n-s---mg-'),[]);
+ assert.deepEqual(await contextResults(...comp,a=>a[0].postag='a-s---mn-'),[]);
+ assert.deepEqual(await contextResults(...dat,a=>a[2].lemma='χρόνος'),[]);
+ assert.deepEqual(await contextResults(...agent,a=>a[2].postag='v3saia---'),[]);
+});
+test('marked participial values and motion purpose require explicit construction evidence',async()=>{
+ for(const [marker,concept] of [['ἅτε','Participio causal'],['καίπερ','Participio concesivo'],['ἅμα','Participio temporal']]){
+  const args=[marker+' φεύγων ἔγραψε.',[['g--------','AuxY',2,marker],['v-sppamn-','ADV',3,'φεύγω'],['v3saia---','PRED',0,'γράφω']],[concept]];
+  assert.deepEqual(await contextResults(...args),[concept]);
+  assert.deepEqual(await contextResults(...args,a=>Object.assign(a[0],{head:'3',headId:'3'})),[]);
+ }
+ const p=['ὁ παῖς ἦλθεν γράψων.',[['l-s---mn-','ATR',2,'ὁ'],['n-s---mn-','SBJ',3,'παῖς'],['v3saia---','PRED',0,'ἔρχομαι'],['v-sfpamn-','ADV',3,'γράφω']],['Participio final']];
+ assert.deepEqual(await contextResults(...p),p[2]);
+ assert.deepEqual(await contextResults(...p,a=>a[3].postag='v-sppamn-'),[]);
+ const i=['ὁ παῖς ἦλθεν γράψαι.',[['l-s---mn-','ATR',2,'ὁ'],['n-s---mn-','SBJ',3,'παῖς'],['v3saia---','PRED',0,'ἔρχομαι'],['v--ana---','ADV',3,'γράφω']],['Infinitivo final']];
+ assert.deepEqual(await contextResults(...i),i[2]);
+ assert.deepEqual(await contextResults(...i,a=>a[2].lemma='μένω'),[]);
+});
+test('conditional subtypes, indirect question, reported speech and correlation use a closed graph',async()=>{
+ const real=['εἰ λέγει, γράφει.',[['c--------','AuxC',3,'εἰ'],['v3spia---','ADV',1,'λέγω'],['v3spia---','PRED',0,'γράφω']],['Condicional real']];
+ assert.deepEqual(await contextResults(...real),real[2]);
+ assert.deepEqual(await contextResults(...real,a=>a[1].postag='v3spoa---'),[]);
+ const unreal=['εἰ ἔλεγεν, ἂν ἔγραφεν.',[['c--------','AuxC',4,'εἰ'],['v3siia---','ADV',1,'λέγω'],['g--------','AuxY',4,'ἄν'],['v3siia---','PRED',0,'γράφω']],['Condicional irreal']];
+ assert.deepEqual(await contextResults(...unreal),unreal[2]);
+ assert.deepEqual(await contextResults(...unreal,a=>a[2].relation='ATR'),[]);
+ const eventual=['ἐὰν ἔλθῃ, φεύξεται.',[['c--------','AuxC',3,'ἐάν'],['v3sasa---','ADV',1,'ἔρχομαι'],['v3sfim---','PRED',0,'φεύγω']],['Subjuntivo eventual']];
+ assert.deepEqual(await contextResults(...eventual),eventual[2]);
+ const concessive=['εἰ καὶ λέγει, γράφει.',[['c--------','AuxC',4,'εἰ'],['b--------','AuxY',1,'καί'],['v3spia---','ADV',1,'λέγω'],['v3spia---','PRED',0,'γράφω']],['Subordinada concesiva','Condicional real']];
+ assert.deepEqual(await contextResults(...concessive),['Subordinada concesiva']);
+ const q=['ἠρώτησε τί γράφοι.',[['v3saia---','PRED',0,'ἐρωτάω'],['p-s---na-','OBJ',3,'τίς'],['v3spoa---','OBJ',1,'γράφω']],['Interrogativa indirecta','Optativo oblicuo']];
+ assert.deepEqual(await contextResults(...q),q[2]);
+ assert.deepEqual(await contextResults(...q,a=>a[1].lemma='τις'),[]);
+ const speech=['φησὶ τὸν παῖδα γράφειν.',[['v3spia---','PRED',0,'φημί'],['l-s---ma-','ATR',3,'ὁ'],['n-s---ma-','SBJ',4,'παῖς'],['v--pna---','OBJ',1,'γράφω']],['Discurso indirecto']];
+ assert.deepEqual(await contextResults(...speech),speech[2]);
+ assert.deepEqual(await contextResults(...speech,a=>a[0].lemma='δύναμαι'),[]);
+ const finiteSpeech=['λέγει ὅτι γράφει.',[['v3spia---','PRED',0,'λέγω'],['c--------','AuxC',1,'ὅτι'],['v3spia---','OBJ',2,'γράφω']],['Discurso indirecto']];
+ assert.deepEqual(await contextResults(...finiteSpeech),finiteSpeech[2]);
+ const corr=['λέγει μὲν δὲ γράφει.',[['v3spia---','PRED_CO',3,'λέγω'],['g--------','AuxY',3,'μέν'],['b--------','COORD',0,'δέ'],['v3spia---','PRED_CO',3,'γράφω']],['Correlación μέν… δέ']];
+ assert.deepEqual(await contextResults(...corr),corr[2]);
+ assert.deepEqual(await contextResults(...corr,a=>a[1].relation='ATR'),[]);
+ assert.equal(TEACHER_CONTEXT_CONCEPTS.length,19);
+ for(const c of TEACHER_CONTEXT_CONCEPTS)assert.equal(teacherGrammarCapability(c),'closed-sentence');
 });
