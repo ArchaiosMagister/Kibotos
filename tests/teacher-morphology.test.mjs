@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as M from '../src/model.mjs';
 import {sha256Text} from '../src/corpus-units.mjs';
 import {buildTeacherInventory} from '../src/teacher-corpus.mjs';
-import {buildTeacherMorphology,makeTeacherMorphologyBackup,morphologyCoverage,morphologyStatus,filterMorphologyRows,morphologyReviewByAuthor,buildTeacherLemmaIndex,searchTeacherLemmas,teacherLemmaConcordance,readTeacherLemmaIndex,TEACHER_LEMMA_INDEX} from '../src/teacher-morphology.mjs';
+import {buildTeacherMorphology,makeTeacherMorphologyBackup,morphologyCoverage,morphologyStatus,filterMorphologyRows,morphologyReviewByAuthor,buildTeacherLemmaIndex,searchTeacherLemmas,teacherLemmaConcordance,readTeacherLemmaIndex,teacherLemmaFeatureGroups,teacherLemmaFrequencies,TEACHER_LEMMA_INDEX} from '../src/teacher-morphology.mjs';
 import {describeExternalPostag,LEGACY_TEACHER_MORPHOLOGY_RULES,TEACHER_MORPHOLOGY_RULES} from '../src/teacher-morphology-record.mjs';
 import {validateAnalysisBackup,planAnalysisMerge} from '../src/analysis-backup.mjs';
 import {projectTeacherGrammar,searchTeacherGrammar,TEACHER_GRAMMAR_REVISION,TEACHER_SYNTAX_REVISION,auditTeacherGrammar,readTeacherGrammarAudit,teacherGrammarCapability,TEACHER_MORPH_CONCEPTS,explicitMorphConcepts,TEACHER_ADDITIONAL_PAIR_CONCEPTS,TEACHER_ADDITIONAL_CLOSED_CONCEPTS,TEACHER_ADDITIONAL_RULE_REVISION,TEACHER_CLASS_REVISION,TEACHER_LEMMA_CLASS_CONCEPTS,TEACHER_FORM_CLASS_CONCEPTS,explicitMorphClassProposals,TEACHER_CONTEXT_CONCEPTS,TEACHER_CONTEXT_RULE_REVISION,TEACHER_ORTHOGRAPHIC_CONCEPTS,TEACHER_ORTHOGRAPHIC_REVISION,explicitOrthographicProposals,TEACHER_RATIFIED_REVISION} from '../src/grammar-search.mjs';
@@ -538,4 +538,41 @@ test('K10a retains distinct feature readings of one lemma and one spelling as al
  assert.equal(detail.entries.length,1);assert.equal(detail.documented,0);assert.equal(detail.divergent,1);
  assert.deepEqual(detail.forms.map(f=>[f.postag,f.documented,f.divergent]).sort(),[['n-s---mn-',0,1],['n-s---mv-',0,1]]);
  assert.equal(teacherLemmaConcordance(f.inventory,index,row.key).entries.length,0);
+});
+
+test('K10b filters source POS, orders lexically and groups only attested tags with exact source occurrences',async()=>{
+ const {inventory,parsed,source,tree}=await fixture(),backup=await makeTeacherMorphologyBackup(await buildTeacherMorphology(inventory,parsed,source,tree),1);
+ const index=buildTeacherLemmaIndex(inventory,[...backup.runs,...backup.runs]);
+ const filtered=searchTeacherLemmas(index,{pos:'n',translationOnly:false,sort:'alphabetical'});
+ assert.equal(filtered.total,3);assert(filtered.rows.every(r=>r.pos==='n'));
+ assert.deepEqual(filtered.rows.map(x=>x.lemma),['γυνή','θεός','λόγος']);
+ const ranked=searchTeacherLemmas(index,{sort:'forms',translationOnly:false});
+ assert.equal(ranked.rows[0].lemma,'ὁ');assert.equal(ranked.rows[0].forms,2);
+ assert.equal(searchTeacherLemmas(index,{pos:'v'}).total,0);
+ assert.throws(()=>searchTeacherLemmas(index,{sort:'unknown'}),/Orden léxico/);
+ const article=ranked.rows[0],detail=teacherLemmaConcordance(inventory,index,article.key,{translationOnly:false});
+ const groups=teacherLemmaFeatureGroups(detail);
+ assert.deepEqual(groups.map(g=>[g.postag,g.documented,g.divergent,g.forms.map(f=>f.form)]),[['l-s---mn-',2,0,['ὁ']],['l-s---fn-',1,0,['ἡ']]]);
+ assert.equal(teacherLemmaFeatureGroups(teacherLemmaConcordance(inventory,index,article.key)).reduce((n,g)=>n+g.documented,0),2);
+});
+test('K10c uses whole scope denominators and reports incomplete and absent author data without counting alternatives',async()=>{
+ const {inventory,parsed,source,tree}=await fixture(),first=await makeTeacherMorphologyBackup(await buildTeacherMorphology(inventory,parsed,source,tree),1);
+ const other=M.clone(tree);other.tokens[2].postag='p-s---fn-';
+ const second=await makeTeacherMorphologyBackup(await buildTeacherMorphology(inventory,parsed,{...source,id:'other',blob:'e'.repeat(40),sha256:'f'.repeat(64)},other),2);
+ // Add an unannotated comparison author to the synthetic read-only coverage,
+ // with separate occurrence identities (not another copy of a passage).
+ const index=buildTeacherLemmaIndex(inventory,[...first.runs,...second.runs,...first.runs]);
+ const article=searchTeacherLemmas(index).rows.find(r=>r.lemma==='ὁ');
+ const otherRows=index.rows.slice(0,2).map((r,i)=>({...r,id:'another-'+i,author:'Otro',translation:i===1,proposals:[]}));
+ const combined={...index,authors:[...index.authors,'Otro'],rows:[...index.rows,...otherRows]};
+ const stats=teacherLemmaFrequencies(combined,article.key);
+ assert.equal(stats.all.total,8);assert.equal(stats.all.documented,2);assert.equal(stats.all.divergent,1);assert.equal(stats.all.covered,6);assert.equal(stats.all.pending,2);assert.equal(stats.all.unresolved,1);assert.equal(stats.all.perThousand,250);
+ assert.equal(stats.translation.total,5);assert.equal(stats.translation.documented,1);assert.equal(stats.translation.divergent,1);assert.equal(stats.translation.perThousand,200);
+ const lysias=stats.authors.find(a=>a.author==='Lisias');assert.equal(lysias.all.total,6);assert.equal(lysias.translation.total,4);assert.equal(lysias.translation.perThousand,250);
+ const unknown=stats.authors.find(a=>a.author==='Otro');assert.equal(unknown.all.perThousand,null);assert.equal(unknown.translation.perThousand,null);assert.equal(unknown.all.pending,2);
+ const noTranslation={...combined,rows:combined.rows.map(r=>({...r,translation:false}))};
+ assert.equal(teacherLemmaFrequencies(noTranslation,article.key).translation.perThousand,null);
+ assert.equal(teacherLemmaFrequencies(index,'unknown'),null);
+ const detail=teacherLemmaConcordance(inventory,index,article.key,{includeDivergent:true});
+ const group=teacherLemmaFeatureGroups(detail).find(g=>g.postag==='l-s---fn-');assert.equal(group.divergent,1);assert.equal(group.documented,0);
 });

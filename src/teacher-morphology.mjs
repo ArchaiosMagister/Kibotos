@@ -168,16 +168,18 @@ export function buildTeacherLemmaIndex(inventory,runs){
  return {schema:TEACHER_LEMMA_INDEX,groups:[...groups.values()].sort(lemmaSort),rows:coverage.rows,authors:[...new Set(coverage.rows.map(r=>r.author))].sort((a,b)=>a.localeCompare(b,'es'))};
 }
 export function searchTeacherLemmas(index,filters={}){
- const {query='',offset=0,limit=60}=filters;
+ const {query='',pos='',sort='frequency',offset=0,limit=60}=filters;
+ ensure(['frequency','alphabetical','forms'].includes(sort),'Orden léxico inválido.');
  ensure(Number.isSafeInteger(offset)&&offset>=0&&Number.isSafeInteger(limit)&&limit>0&&limit<=200,'Página léxica inválida.');
  const term=query.trim().normalize('NFC'),scoped=index.rows.filter(r=>lemmaScope(r,filters)),rows=[];
  for(const g of index.groups){
+  if(pos&&g.pos!==pos)continue;
   const entries=g.entries.filter(r=>lemmaEntryScope(r,filters));
   if(!entries.length||term&&!g.lemma.includes(term)&&!entries.some(r=>r.word.normalize('NFC').includes(term)))continue;
   const documented=entries.filter(r=>r.status==='documented').length,divergent=entries.length-documented;
   rows.push({key:g.key,lemma:g.lemma,pos:g.pos,documented,divergent,forms:new Set(entries.map(r=>r.word.normalize('NFC'))).size});
  }
- rows.sort((a,b)=>b.documented-a.documented||b.divergent-a.divergent||lemmaSort(a,b));
+ rows.sort((a,b)=>sort==='alphabetical'?lemmaSort(a,b):sort==='forms'?b.forms-a.forms||b.documented-a.documented||lemmaSort(a,b):b.documented-a.documented||b.divergent-a.divergent||lemmaSort(a,b));
  return {rows:rows.slice(offset,offset+limit),total:rows.length,offset,nextOffset:offset+limit<rows.length?offset+limit:null,counts:countLemmaRows(scoped)};
 }
 export function teacherLemmaConcordance(inventory,index,key,filters={}){
@@ -210,4 +212,42 @@ export async function readTeacherLemmaIndex(store,inventory){
   if(u.layer==='teacher:original'&&ids.has(u.id)&&r.unitId===u.id&&r.kind==='external-morphology'&&r.status==='automatic')runs.push(r);
  },{kind:'external-morphology'});
  return buildTeacherLemmaIndex(inventory,runs);
+}
+
+// K10b/c: documentary inflection groups and comparable lower-bound
+// frequencies. Denominators include all original occurrences (also pending).
+// No unattested paradigm slots, headwords or resolved homonyms are inferred.
+export function teacherLemmaFeatureGroups(concordance){
+ const groups=new Map();
+ for(const r of concordance.entries){
+  for(const postag of new Set(r.matching.map(p=>p.node.postag))){
+   if(!groups.has(postag))groups.set(postag,{postag,documented:0,divergent:0});
+   groups.get(postag)[r.status]++;
+  }
+ }
+ return [...groups.values()].map(g=>({...g,forms:concordance.forms.filter(f=>f.postag===g.postag)}))
+  .sort((a,b)=>b.documented-a.documented||b.divergent-a.divergent||a.postag.localeCompare(b.postag));
+}
+export function teacherLemmaFrequencies(index,key){
+ const g=index.groups.find(g=>g.key===key);if(!g)return null;
+ const matches=new Map(g.entries.map(r=>[r.id,r.status]));
+ const empty=()=>({total:0,covered:0,documented:0,divergent:0,pending:0,unresolved:0});
+ const summary=()=>({all:empty(),translation:empty()});
+ const total=summary(),authors=new Map(index.authors.map(author=>[author,{author,...summary()}]));
+ function add(scope,row){
+  const status=morphologyStatus(row),match=matches.get(row.id);
+  scope.total++;
+  if(status==='pending')scope.pending++;else scope.covered++;
+  if(status==='divergent')scope.unresolved++;
+  if(match==='documented')scope.documented++;
+  if(match==='divergent')scope.divergent++;
+ }
+ for(const r of index.rows){
+  const a=authors.get(r.author);
+  add(total.all,r);add(a.all,r);
+  if(r.translation){add(total.translation,r);add(a.translation,r);}
+ }
+ const rate=s=>({...s,perThousand:s.total&&s.covered?1000*s.documented/s.total:null});
+ const finish=s=>({...s,all:rate(s.all),translation:rate(s.translation)});
+ return {key,...finish(total),authors:[...authors.values()].map(finish)};
 }

@@ -133,6 +133,17 @@ test('K08 imports byte-verified treebank proposals, keeps pending tokens and sur
  await d.getByRole('button',{name:fixture.contractWord,exact:true}).click();
  await expect(d.getByRole('button',{name:'Todas las formas',exact:true})).toBeVisible();
  await expect(d.locator('mark')).toHaveText(fixture.contractWord);
+ await d.getByLabel('Agrupar flexiones',{exact:true}).selectOption('tag');
+ await d.getByRole('button',{name:/^Verbo · /}).click();
+ await expect(d.getByRole('button',{name:'Todas las formas',exact:true})).toBeVisible();
+ await expect(d.locator('mark')).toHaveText(fixture.contractWord);
+ await d.getByText('Comparar frecuencias por autor',{exact:true}).click();
+ await expect(d.getByText('Traducción: 1/'+fixture.count+' ocurrencias documentadas',{exact:false}).first()).toBeVisible();
+ await expect(d.getByText('Corpus completo: 1/'+fixture.count+' ocurrencias documentadas',{exact:false}).first()).toBeVisible();
+ await d.getByLabel('Categoría de origen',{exact:true}).selectOption('n');
+ await expect(d.getByRole('button',{name:'ποιέω',exact:true})).toHaveCount(0);
+ await d.getByLabel('Categoría de origen',{exact:true}).selectOption('v');
+ await d.getByLabel('Orden léxico',{exact:true}).selectOption('alphabetical');
  await d.getByLabel('Autor de concordancia',{exact:true}).selectOption('Lisias');
  await expect(d.getByRole('button',{name:'ποιέω',exact:true})).toBeVisible();
  expect(await readSaved(page)).toEqual(fixture.state);expect((await readAnalysis()).runs).toEqual(first.runs);
