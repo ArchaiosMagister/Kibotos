@@ -4,6 +4,7 @@ import {ALIGNMENT_REVISION} from './annotation-alignment.mjs';
 import {SEMANTIC_REVISION} from './external-annotations.mjs';
 import {buildTeacherInventory} from './teacher-corpus.mjs';
 import {morphologyCoverage,morphologyStatus} from './teacher-morphology.mjs';
+import {TEACHER_MORPHOLOGY_RULES,closedTeacherSentence,validDependencyFields,literalComparisonKey} from './teacher-morphology-record.mjs';
 export const GRAMMAR_RULE_REVISION='agdt-explicit-2';
 const BASIC_RULE_REVISION='agdt-explicit-1';
 export const COMPLEX_CONCEPTS=Object.freeze(['Genitivo absoluto','Participio concertado','Participio atributivo','Participio sustantivado','Participio predicativo','Participio completivo','Infinitivo articular','Acusativo con infinitivo','Infinitivo no concertado','Subordinada de relativo','Subordinada completiva','Subordinada temporal','Subordinada causal','Subordinada final','Subordinada condicional','Subordinada consecutiva','Infinitivo consecutivo']);
@@ -150,6 +151,18 @@ function semanticProposals(clean,heads,push){
   if(finite(tag)&&['SBJ','OBJ'].includes(rel)&&a==='dpn'&&b==='sbs_cls'&&c==='stt')emit('Subordinada completiva');
  }
 }
+function structuralPairProposals(x,head,push){
+ const tag=x.source.postag,rel=relation(x.source.relation);
+  const htag=head.source.postag;
+  if(nominal(tag)&&tag[7]==='n'&&rel==='SBJ'&&htag[0]==='v')push('Nominativo sujeto','SBJ+n',[x,head]);
+  if(nominal(tag)&&tag[7]==='n'&&rel==='PNOM'&&htag[0]==='v')push('Nominativo atributo','PNOM+n',[x,head]);
+  if(nominal(tag)&&tag[7]==='a'&&rel==='OBJ'&&htag[0]==='v')push('Acusativo de objeto directo','OBJ+a',[x,head]);
+  if(nominal(tag)&&nominal(htag)&&rel==='APOS')push('Aposición','APOS',[x,head]);
+  if(nominal(tag)&&['ADV','ATR','OBJ'].includes(rel)&&htag[0]==='r'&&head.source.relation==='AuxP'){
+   const label=({a:'Preposición con acusativo',g:'Preposición con genitivo',d:'Preposición con dativo'})[tag[7]];
+   if(label)push(label,'AuxP+case',[head,x]);
+  }
+}
 export function externalGrammarEvidence(unit,run,concepts){
  const payload=run?.payload;
  const semantic=run?.kind==='external-semantics'&&payload?.schema==='kibotos/external-semantics/v1'&&payload.semanticRevision===SEMANTIC_REVISION&&payload.source?.format==='agdt';
@@ -168,7 +181,7 @@ export function externalGrammarEvidence(unit,run,concepts){
   out.push({concept,status:'external',ranges,primary,rule,ruleRevision:revision,...(sourceSemantic?{sourceSemantic}:{}),runKey:run.key,sourceId:payload.source.id,sourceUrl:payload.source.url,sourceLicense:payload.source.license,sourceAnalysis:nodes[0].source.analysis,postag:nodes[0].source.postag,relation:nodes[0].source.relation,sourceNode:nodes[0].source.id,sourceNodes:nodes.map(n=>n.source.id)});
  };
  for(const x of clean){
-  const tag=x.source.postag,rel=relation(x.source.relation);
+  const tag=x.source.postag;
   if(!semantic)for(const c of explicitMorphConcepts(tag))push(c,'postag:'+tag,[x]);
   const head=x.source.headId&&cleanIds.get(x.source.headId);
   // Only dependencies whose two endpoints are in the same canonical unit,
@@ -176,15 +189,7 @@ export function externalGrammarEvidence(unit,run,concepts){
   if(!head||head===x||x.source.sentence!==head.source.sentence||x.head?.status!=='anchored'||!x.head.anchor||['unitId','ref','start','end','word','kind'].some(k=>x.head.anchor[k]!==head.anchor[k]))continue;
   heads.set(x.source.id,head);
   if(semantic)continue;
-  const htag=head.source.postag;
-  if(nominal(tag)&&tag[7]==='n'&&rel==='SBJ'&&htag[0]==='v')push('Nominativo sujeto','SBJ+n',[x,head]);
-  if(nominal(tag)&&tag[7]==='n'&&rel==='PNOM'&&htag[0]==='v')push('Nominativo atributo','PNOM+n',[x,head]);
-  if(nominal(tag)&&tag[7]==='a'&&rel==='OBJ'&&htag[0]==='v')push('Acusativo de objeto directo','OBJ+a',[x,head]);
-  if(nominal(tag)&&nominal(htag)&&rel==='APOS')push('Aposición','APOS',[x,head]);
-  if(nominal(tag)&&['ADV','ATR','OBJ'].includes(rel)&&htag[0]==='r'&&head.source.relation==='AuxP'){
-   const label=({a:'Preposición con acusativo',g:'Preposición con genitivo',d:'Preposición con dativo'})[tag[7]];
-   if(label)push(label,'AuxP+case',[head,x]);
-  }
+  structuralPairProposals(x,head,push);
  }
  if(semantic)semanticProposals(clean,heads,push);
  else if(COMPLEX_CONCEPTS.some(c=>wanted.has(c)))complexProposals(clean,heads,push);
@@ -249,6 +254,53 @@ export function ratifiedTag(text,proposal){
 }
 
 export const TEACHER_GRAMMAR_REVISION='teacher-postag-projection-1';
+export const TEACHER_SYNTAX_REVISION='teacher-dependency-projection-1';
+const TEACHER_PAIR_CONCEPTS=['Nominativo sujeto','Nominativo atributo','Acusativo de objeto directo','Aposición','Preposición con acusativo','Preposición con genitivo','Preposición con dativo'];
+// Never combine nodes from different runs. Positive two-node constructions
+// need both endpoints; rules relying on complete child sets are only evaluated
+// on a closed source sentence, before clipping to a selectable extract.
+function teacherSyntaxEvidence(unit,projection,run,byOccurrence,wanted){
+ const p=run.payload;
+ if(run.status!=='automatic'||run.kind!=='external-morphology'||p?.rules!==TEACHER_MORPHOLOGY_RULES||!Array.isArray(p.closedSentences))return [];
+ const source=p.source,out=[],unitId=projection.unitId;
+ const idOf=a=>JSON.stringify([unitId,a.start,a.end]);
+ const projected=new Map(projection.tokens.map(t=>[t.occurrenceId,t]));
+ const originalTokens=new Map(unit.tokens.map(t=>[t.start,t]));
+ const nodes=p.occurrences.filter(o=>{
+  const a=o.anchor,n=o.node,r=byOccurrence.get(idOf(a)),t=originalTokens.get(a.start);
+  return a.unitId===unitId&&t?.end===a.end&&t.word===a.word&&o.status==='external-proposal'&&r&&morphologyStatus(r)==='documented'&&n.analysis===source.annotationLayer&&n.lexical===true&&!n.artificial&&validDependencyFields(n)&&validTag(n.postag)&&typeof n.form==='string'&&literalComparisonKey(n.form)===literalComparisonKey(a.word);
+ }).map(o=>({anchor:o.anchor,source:o.node}));
+ const byNode=new Map(nodes.map(n=>[n.source.id,n]));
+ if(byNode.size!==nodes.length)return [];
+ const heads=new Map();
+ for(const x of nodes){
+  const h=byNode.get(x.source.headId);
+  if(h&&h!==x&&h.source.sentence===x.source.sentence)heads.set(x.source.id,h);
+ }
+ // Reject any anchored chain containing a cycle, even for simple pair rules.
+ const cyclic=new Set();
+ for(const x of nodes){
+  const visited=new Set();let n=x;
+  while(n){if(visited.has(n.source.id)){for(const id of visited)cyclic.add(id);break;}visited.add(n.source.id);n=heads.get(n.source.id);}
+ }
+ for(const id of cyclic)heads.delete(id);
+ function emit(concept,rule,parts,revision=BASIC_RULE_REVISION){
+  if(!wanted.has(concept)||!KNOWN.has(concept))return;
+  const tokens=parts.map(n=>projected.get(idOf(n.anchor)));
+  if(tokens.some((t,i)=>!t||t.word!==parts[i].anchor.word||t.originalStart!==parts[i].anchor.start||t.originalEnd!==parts[i].anchor.end||t.start+projection.start!==t.originalStart||t.end+projection.start!==t.originalEnd))return;
+  const ranges=tokens.map(t=>({start:t.start,end:t.end,text:t.word})),primary=ranges[0],n=parts[0].source;
+  out.push({concept,status:'external',primary,ranges:[...ranges].sort((a,b)=>a.start-b.start),rule,ruleRevision:TEACHER_SYNTAX_REVISION,sourceRuleRevision:revision,runKey:run.key,sourceId:source.id,sourceUrl:source.url,sourceLicense:source.license,sourceAnalysis:n.analysis,sourceNode:n.id,sourceNodes:parts.map(x=>x.source.id),postag:n.postag,relation:n.relation,originalOccurrenceId:idOf(parts[0].anchor),originalOccurrenceIds:parts.map(x=>idOf(x.anchor))});
+ }
+ if(TEACHER_PAIR_CONCEPTS.some(c=>wanted.has(c)))for(const x of nodes){const h=heads.get(x.source.id);if(h)structuralPairProposals(x,h,emit);}
+ if(COMPLEX_CONCEPTS.some(c=>wanted.has(c)))for(const entry of p.closedSentences){
+  const group=entry.nodeIds.map(id=>byNode.get(id));
+  if(group.some(n=>!n)||!closedTeacherSentence(group.map(n=>({anchor:n.anchor,node:n.source})),unit))continue;
+  if(group.some(n=>n.source.sentence!==entry.sentence))continue;
+  const localHeads=new Map(group.filter(n=>heads.has(n.source.id)).map(n=>[n.source.id,heads.get(n.source.id)]));
+  complexProposals(group,localHeads,emit);
+ }
+ return out;
+}
 // Use the original occurrence identity and project offsets into the actual
 // selectable passage. No grammar is inferred from orthography or an unresolved
 // dependency. Conflicting lemma/tag proposals remain in the morphology queue.
@@ -259,7 +311,8 @@ export function projectTeacherGrammar(texts,inventory,runs,concepts,filters={}){
  const coverage=morphologyCoverage(inventory,runs);
  const byOccurrence=new Map(coverage.rows.map(r=>[r.id,r]));
  const units=new Map(inventory.units.map(u=>[JSON.stringify([u.key,u.textSha256,u.tokenizer]),u]));
- const byId=new Map(texts.map(t=>[t.id,t])),results=[];
+ const byId=new Map(texts.map(t=>[t.id,t])),results=[],runsByUnit=new Map();
+ for(const r of runs){if(!runsByUnit.has(r.unitId))runsByUnit.set(r.unitId,[]);runsByUnit.get(r.unitId).push(r);}
  for(const p of inventory.projections){
   // The full corpus searches originals once. Translation scope searches the
   // literal selectable extracts instead of their containing context paragraphs.
@@ -279,6 +332,7 @@ export function projectTeacherGrammar(texts,inventory,runs,concepts,filters={}){
     }
    }
   }
+  if(TEACHER_PAIR_CONCEPTS.some(c=>wanted.has(c))||COMPLEX_CONCEPTS.some(c=>wanted.has(c)))for(const r of runsByUnit.get(p.unitId)||[])evidence.push(...teacherSyntaxEvidence(u,p,r,byOccurrence,wanted));
   const unique=mergeGrammarEvidence(evidence);
   if(matchGrammarConcepts(unique,[...wanted],filters.mode))results.push({kind:'teacher',id:t.id,title:t.title,author:t.author,work:t.work,reference:t.reference,text:t.text,origin:t.origin,evidence:unique});
  }

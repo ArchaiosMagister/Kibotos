@@ -6,7 +6,7 @@ import {collateTeacherInventory,COLLATION_REVISION} from './teacher-collation.mj
 import {parseTreebank,alignTreebank,ALIGNMENT_REVISION} from './annotation-alignment.mjs';
 import {verifyAnnotationBytes} from './external-annotations.mjs';
 import {BACKUP_SCHEMA} from './analysis-backup.mjs';
-import {TEACHER_MORPHOLOGY,TEACHER_MORPHOLOGY_RULES,teacherMorphologyEvidence,verifyTeacherMorphologyHashes} from './teacher-morphology-record.mjs';
+import {TEACHER_MORPHOLOGY,TEACHER_MORPHOLOGY_RULES,teacherMorphologyEvidence,verifyTeacherMorphologyHashes,closedTeacherSentence,validDependencyFields} from './teacher-morphology-record.mjs';
 const ensure=(ok,msg)=>{if(!ok)throw Error(msg);};
 const address=(ref,start,end)=>JSON.stringify([ref,start,end]);
 const validNode=(n,s)=>n&&n.lexical&&!n.artificial&&n.analysis===s.annotationLayer&&typeof n.lemma==='string'&&n.lemma.trim()&&/^[a-z0-9-]{9}$/u.test(n.postag);
@@ -33,6 +33,8 @@ export async function buildTeacherMorphology(inventory,parsed,source,tree){
   ensure(!nodes.has(key),'Nodo bibliográfico duplicado.');nodes.set(key,match);
  }
  const unitMap=new Map(inventory.units.map(u=>[unitVersionKey(u),u]));
+ const sourceSentences=new Map();
+ for(const n of tree.tokens){if(!sourceSentences.has(n.sentence))sourceSentences.set(n.sentence,[]);sourceSentences.get(n.sentence).push(n);}
  const records=[],covered=new Set(),translationCovered=new Set(),rejected={caseVariant:0,missingTreebank:0,invalidSource:0};
  for(const row of rows){
   for(const p of row.sourceRefs)ensure(libByRef.get(p.ref)?.textSha256===p.textSha256,'El cotejo textual ya no coincide con la edición anotada.');
@@ -46,13 +48,25 @@ export async function buildTeacherMorphology(inventory,parsed,source,tree){
     const match=nodes.get(address(p.ref,p.sourceStart,p.sourceEnd));
     if(p.kind==='case-variant'||match?.kind==='case-variant'){rejected.caseVariant++;continue;}
     if(!match){rejected.missingTreebank++;continue;}
-    if(!validNode(match.source,source)){rejected.invalidSource++;continue;}
+    if(!validNode(match.source,source)||!validDependencyFields(match.source)){rejected.invalidSource++;continue;}
     ensure(match.word===p.sourceWord&&unit.text.slice(p.start,p.end)===p.word&&!covered.has(p.occurrenceId),'Cadena de anclaje morfológico alterada.');
     occurrences.push({anchor:{unitId:r.unitId,start:p.start,end:p.end,word:p.word},library:{ref:p.ref,start:p.sourceStart,end:p.sourceEnd,word:p.sourceWord,kind:p.kind},node:match.source,sourceKind:match.kind,status:'external-proposal'});
     covered.add(p.occurrenceId);if(p.translation)translationCovered.add(p.occurrenceId);
    }
    occurrences.sort((a,b)=>a.anchor.start-b.anchor.start);
-   records.push({unit,payload:{schema:TEACHER_MORPHOLOGY,rules:TEACHER_MORPHOLOGY_RULES,basis,source,edition:row.edition,sourceRefs:row.sourceRefs,occurrences}});
+   const closedSentences=[];
+   const localSentences=new Map();
+   for(const o of occurrences){if(!localSentences.has(o.node.sentence))localSentences.set(o.node.sentence,[]);localSentences.get(o.node.sentence).push(o);}
+   for(const [sentence,local] of localSentences){
+    // Use the entire verified XML, not the reference-filtered tree. An omitted,
+    // artificial, unanchored or non-punctuation nonlexical node blocks closure.
+    const all=sourceSentences.get(sentence)||[];
+    if(!all.length||all.some(n=>n.artificial||!n.lexical&&!/^[\\p{P}\\p{S}]+$/u.test(n.form)))continue;
+    const ids=all.filter(n=>n.lexical).map(n=>n.id);
+    if(JSON.stringify(ids)!==JSON.stringify(local.map(o=>o.node.id))||!closedTeacherSentence(local,unit))continue;
+    closedSentences.push({sentence,nodeIds:ids});
+   }
+   records.push({unit,payload:{schema:TEACHER_MORPHOLOGY,rules:TEACHER_MORPHOLOGY_RULES,basis,source,edition:row.edition,sourceRefs:row.sourceRefs,occurrences,closedSentences}});
   }
  }
  const originalUnits=inventory.units.filter(u=>u.urn===source.editionUrn),translation=new Set(inventory.projections.filter(p=>p.translation&&unitMap.get(p.unitId)?.urn===source.editionUrn).flatMap(p=>p.tokens.map(t=>t.occurrenceId)));
@@ -66,7 +80,7 @@ export async function makeTeacherMorphologyBackup(comparison,now=Date.now()){
   const unit=await validateCorpusUnit(row.unit),p=row.payload;
   ensure(!ids.has(unit.id)&&JSON.stringify(p.source)===JSON.stringify(comparison.source),'Unidad o fuente morfológica duplicada.');ids.add(unit.id);
   await verifyTeacherMorphologyHashes(p);
-  const versions={engine:'external-treebank',engineData:p.source.sha256,selector:'none',syntax:'none',rules:TEACHER_MORPHOLOGY_RULES+'+'+p.basis,source:p.source.repo+'@'+p.source.ref+'/'+p.source.path};
+  const versions={engine:'external-treebank',engineData:p.source.sha256,selector:'none',syntax:'none',rules:p.rules+'+'+p.basis,source:p.source.repo+'@'+p.source.ref+'/'+p.source.path};
   const job=await prepareAnalysisJob(unit,{kind:'external-morphology',versions}),j={...job,status:'done',attempts:1,lease:null,error:null,createdAt:now,completedAt:now};
   out.units.push(unit);out.jobs.push(j);out.runs.push(automaticRecord(j,unit,{payload:p,evidence:teacherMorphologyEvidence(p)},now));
  }

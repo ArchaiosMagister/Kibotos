@@ -4,9 +4,9 @@ import * as M from '../src/model.mjs';
 import {sha256Text} from '../src/corpus-units.mjs';
 import {buildTeacherInventory} from '../src/teacher-corpus.mjs';
 import {buildTeacherMorphology,makeTeacherMorphologyBackup,morphologyCoverage,morphologyStatus,filterMorphologyRows,morphologyReviewByAuthor} from '../src/teacher-morphology.mjs';
-import {describeExternalPostag} from '../src/teacher-morphology-record.mjs';
+import {describeExternalPostag,LEGACY_TEACHER_MORPHOLOGY_RULES,TEACHER_MORPHOLOGY_RULES} from '../src/teacher-morphology-record.mjs';
 import {validateAnalysisBackup,planAnalysisMerge} from '../src/analysis-backup.mjs';
-import {projectTeacherGrammar,searchTeacherGrammar,TEACHER_GRAMMAR_REVISION} from '../src/grammar-search.mjs';
+import {projectTeacherGrammar,searchTeacherGrammar,TEACHER_GRAMMAR_REVISION,TEACHER_SYNTAX_REVISION} from '../src/grammar-search.mjs';
 const urn='urn:cts:greekLit:tlg0540.tlg001.perseus-grc2',sha='a'.repeat(64),git='b'.repeat(40);
 async function fixture(){
  const common={author:'Lisias',work:'Discurso',genre:'prose',canonicalUrn:urn,group:'Docente',heading:'Pasaje',literalMarkers:true};
@@ -104,4 +104,55 @@ test('teacher grammar keeps disagreements in morphology review rather than combi
  assert.deepEqual(rows.map(r=>r.title),['Lectura']);
  assert.equal(rows[0].evidence.length,2);
  assert.deepEqual(projectTeacherGrammar(s.texts,inventory,[...first.runs,...second.runs],['Pronombres'],{includePending:true,translationOnly:true}),[]);
+});
+
+async function syntaxFixture({cut=false}={}){
+ const {source,parsed}=await fixture(),full='[16] [ὁ λόγος.] τοῦ παιδὸς φεύγοντος ἔμεινε.',start=full.indexOf(cut?'φεύγοντος':'τοῦ'),text=full.slice(start),hash=await sha256Text(full);
+ const original={key:'lysias:16',title:'Mixto sintáctico',author:'Lisias',work:'Discurso',genre:'prose',canonicalUrn:urn,canonicalRef:'16',canonicalRefs:['16'],reference:'16',scope:'mixed-context-and-reading',paragraphIndex:0,group:'Docente',heading:'Pasaje',literalMarkers:true,text:full,sourceAnchor:{kind:'original',paragraphNumber:1,start:0,end:full.length,sourceLength:full.length,sourceSha256:hash,textSha256:hash}};
+ const extract={...M.clone(original),key:'lysias:16:translation',title:'Extracto sintáctico',text,scope:'translation-candidate',sourceAnchor:{...original.sourceAnchor,kind:'extract',start,parentKey:original.key,textSha256:await sha256Text(text)}};
+ const s=M.emptyState();M.importTeacherReadings(s,{schema:'kibotos/teacher-readings/v1',document:{id:'sha256:'+sha,sha256:sha,filename:'fixture.docx',bytes:100,profile:'cv-2027',redistribution:'local-only'},readings:[original,extract]});
+ const words=[['1','1','ὁ','ὁ','l-s---mn-','ATR','2'],['2','1','λόγος','λόγος','n-s---mn-','PRED','0'],['3','2','τοῦ','ὁ','l-s---mg-','ATR','4'],['4','2','παιδὸς','παῖς','n-s---mg-','SBJ','5'],['5','2','φεύγοντος','φεύγω','v-sppamg-','ADV','6'],['6','2','ἔμεινε','μένω','v3saia---','PRED','0']];
+ const tree={tokens:words.map(([id,sentence,form,lemma,postag,relation,head])=>({id,sentence,ref:'16',form,lemma,postag,relation,head,headId:head==='0'?null:head,analysis:'manual',lexical:true,artificial:false})),sentences:2};
+ return {s,inventory:await buildTeacherInventory(s.texts),parsed:{...parsed,parts:[{ref:'16',text:'ὁ λόγος. τοῦ παιδὸς φεύγοντος ἔμεινε.'}]},source,tree};
+}
+test('closed source sentences project complex dependency evidence into exact selectable extracts',async()=>{
+ const {s,inventory,parsed,source,tree}=await syntaxFixture(),comparison=await buildTeacherMorphology(inventory,parsed,source,tree);
+ assert.equal(comparison.records[0].payload.rules,TEACHER_MORPHOLOGY_RULES);
+ assert.deepEqual(comparison.records[0].payload.closedSentences,[{sentence:'1',nodeIds:['1','2']},{sentence:'2',nodeIds:['3','4','5','6']}]);
+ const backup=await validateAnalysisBackup(await makeTeacherMorphologyBackup(comparison,1)),filters={includePending:true,translationOnly:true};
+ const rows=projectTeacherGrammar(s.texts,inventory,backup.runs,['Genitivo absoluto'],filters);
+ assert.equal(rows.length,1);assert.equal(rows[0].title,'Extracto sintáctico');assert.equal(rows[0].evidence.length,1);
+ const e=rows[0].evidence[0];
+ assert.equal(e.ruleRevision,TEACHER_SYNTAX_REVISION);assert.equal(e.status,'external');assert.deepEqual(e.sourceNodes,['5','4','6']);
+ assert.deepEqual(e.ranges.map(r=>r.text),['παιδὸς','φεύγοντος','ἔμεινε']);
+ assert(e.ranges.every(r=>rows[0].text.slice(r.start,r.end)===r.text));
+ assert.equal(e.originalOccurrenceIds.length,3);
+ assert.deepEqual(projectTeacherGrammar(s.texts,inventory,backup.runs,['Participio temporal'],filters),[]);
+ const cut=await syntaxFixture({cut:true});
+ assert.equal(projectTeacherGrammar(cut.s.texts,cut.inventory,backup.runs,['Genitivo absoluto'],filters).length,0);
+ assert.equal(projectTeacherGrammar(cut.s.texts,cut.inventory,backup.runs,['Genitivo absoluto'],{includePending:true}).length,1);
+ const legacy=M.clone(comparison);legacy.records[0].payload.rules=LEGACY_TEACHER_MORPHOLOGY_RULES;delete legacy.records[0].payload.closedSentences;
+ const old=await validateAnalysisBackup(await makeTeacherMorphologyBackup(legacy,2));
+ assert.equal(projectTeacherGrammar(s.texts,inventory,old.runs,['Genitivo absoluto'],filters).length,0);
+ assert.equal(projectTeacherGrammar(s.texts,inventory,old.runs,['Participio'],filters).length,1);
+ const bad=M.clone(backup);bad.runs[0].payload.closedSentences[1].nodeIds.pop();await assert.rejects(validateAnalysisBackup(bad));
+});
+test('incomplete source graphs, divergent morphology, and cycles cannot supply complex construction evidence',async()=>{
+ const {s,inventory,parsed,source,tree}=await syntaxFixture(),filters={includePending:true,translationOnly:true};
+ const clean=await makeTeacherMorphologyBackup(await buildTeacherMorphology(inventory,parsed,source,tree),1);
+ for(const mutate of [
+  tr=>tr.tokens.push({...tr.tokens[3],id:'7',ref:'17',form:'ἀνήρ'}),
+  tr=>tr.tokens.push({...tr.tokens[3],id:'7',artificial:true}),
+  tr=>{tr.tokens[3].head='5';tr.tokens[3].headId='5';tr.tokens[4].head='4';tr.tokens[4].headId='4';}
+ ]){
+  const altered=M.clone(tree);mutate(altered);
+  const c=await buildTeacherMorphology(inventory,parsed,source,altered);
+  assert(!c.records[0].payload.closedSentences.some(s=>s.sentence==='2'));
+  const b=await makeTeacherMorphologyBackup(c,2);
+  assert.equal(projectTeacherGrammar(s.texts,inventory,b.runs,['Genitivo absoluto'],filters).length,0);
+ }
+ const conflict=M.clone(tree);conflict.tokens[3].postag='a-s---mg-';
+ const src={...source,id:'other',blob:'e'.repeat(40),sha256:'f'.repeat(64)};
+ const second=await makeTeacherMorphologyBackup(await buildTeacherMorphology(inventory,parsed,src,conflict),2);
+ assert.equal(projectTeacherGrammar(s.texts,inventory,[...clean.runs,...second.runs],['Genitivo absoluto'],filters).length,0);
 });
