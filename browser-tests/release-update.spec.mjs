@@ -27,9 +27,15 @@ test('bank draft survives navigation and PWA update requires clean sole client',
   await expect(page.locator('#status')).toContainText('Cierra las otras pestañas');
   expect(await page.evaluate(async()=>!!(await navigator.serviceWorker.getRegistration()).waiting)).toBe(true);
   await other.close();other=null;
-  await page.getByRole('button',{name:'Actualizar',exact:true}).click();
-  await expect.poll(()=>page.evaluate(async()=>!!navigator.serviceWorker.controller&&(await caches.keys()).some(k=>k.startsWith('kibotos-shell-ci-next-'))&&!(await navigator.serviceWorker.getRegistration()).waiting),{timeout:30000}).toBe(true);
+  // Activation deliberately reloads this document. Observe that navigation
+  // before querying its service worker or localStorage, instead of racing it.
+  await Promise.all([
+   page.waitForEvent('framenavigated',{predicate:f=>f===page.mainFrame(),timeout:30000}),
+   page.getByRole('button',{name:'Actualizar',exact:true}).click()
+  ]);
+  await page.waitForLoadState('domcontentloaded');
   await expect(page.getByText('1 de 1 fichas',{exact:true})).toBeVisible();
+  await expect.poll(()=>page.evaluate(async()=>!!navigator.serviceWorker.controller&&(await caches.keys()).some(k=>k.startsWith('kibotos-shell-ci-next-'))&&!(await navigator.serviceWorker.getRegistration()).waiting),{timeout:30000}).toBe(true);
   expect(await page.evaluate(()=>localStorage.getItem('kibotos:v1:workspace'))).toBe(saved);
   const caches=await page.evaluate(()=>globalThis.caches.keys());expect(caches.filter(k=>k.startsWith('kibotos-shell-'))).toHaveLength(1);
  }finally{if(other)await other.close();await request.post(control,{data:'current'});}
