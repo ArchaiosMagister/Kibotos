@@ -1,0 +1,91 @@
+// Compose two independently verified alignments: teacher -> library ->
+// published GLAUx node. Never infer a lemma from spelling alone.
+import {createCorpusUnit,sha256Text} from './corpus-units.mjs';
+import {unitVersionKey,validateCorpusUnit,prepareAnalysisJob,automaticRecord} from './analysis-records.mjs';
+import {collateTeacherInventory,COLLATION_REVISION} from './teacher-collation.mjs';
+import {parseTreebank,alignTreebank,ALIGNMENT_REVISION} from './annotation-alignment.mjs';
+import {verifyAnnotationBytes} from './external-annotations.mjs';
+import {BACKUP_SCHEMA} from './analysis-backup.mjs';
+import {TEACHER_MORPHOLOGY,TEACHER_MORPHOLOGY_RULES,teacherMorphologyEvidence,verifyTeacherMorphologyHashes} from './teacher-morphology-record.mjs';
+const ensure=(ok,msg)=>{if(!ok)throw Error(msg);};
+const address=(ref,start,end)=>JSON.stringify([ref,start,end]);
+const validNode=(n,s)=>n&&n.lexical&&!n.artificial&&n.analysis===s.annotationLayer&&typeof n.lemma==='string'&&n.lemma.trim()&&/^[a-z0-9-]{9}$/u.test(n.postag);
+export async function prepareTeacherMorphology(inventory,parsed,descriptor,bytes){
+ ensure(parsed?.source.urn===descriptor.editionUrn&&descriptor.format==='glaux'&&['manual','auto'].includes(descriptor.annotationLayer),'Fuente no identificada para el corpus docente.');
+ const source=await verifyAnnotationBytes(descriptor,bytes),xml=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+ ensure(!/<!DOCTYPE|<!ENTITY/iu.test(xml),'El XML anotado contiene declaraciones no admitidas.');
+ const tree=parseTreebank(xml,descriptor);
+ ensure(!descriptor.actualNodes||tree.tokens.length===descriptor.actualNodes,'Recuento de nodos distinto del fichero auditado.');
+ return buildTeacherMorphology(inventory,parsed,source,tree);
+}
+export async function buildTeacherMorphology(inventory,parsed,source,tree){
+ ensure(source?.editionUrn===parsed?.source.urn&&source.format==='glaux','Edición de anotaciones incompatible.');
+ const report=await collateTeacherInventory(inventory,[parsed]),rows=report.rows.filter(r=>r.edition.urn===source.editionUrn);
+ const requested=new Set(rows.flatMap(r=>r.refs)),parts=parsed.parts.filter(p=>requested.has(p.ref));
+ ensure(parts.length===requested.size&&new Set(parts.map(p=>p.ref)).size===parts.length,'Referencias bibliográficas ambiguas.');
+ const libUnits=await Promise.all(parts.map(p=>createCorpusUnit(parsed.source,p.ref,'main',p.text))),libByRef=new Map(libUnits.map(u=>[u.ref,u]));
+ // Limit the source comparison to exact cited references. No fallback by
+ // guessed section; range or editorial nodes are not assigned heuristically.
+ const sourceTree={...tree,tokens:tree.tokens.filter(t=>requested.has(t.ref))};
+ const alignment=alignTreebank(libUnits,sourceTree),nodes=new Map();
+ for(const match of alignment.matches){
+  const key=address(match.ref,match.start,match.end);
+  ensure(!nodes.has(key),'Nodo bibliográfico duplicado.');nodes.set(key,match);
+ }
+ const unitMap=new Map(inventory.units.map(u=>[unitVersionKey(u),u]));
+ const records=[],covered=new Set(),translationCovered=new Set(),rejected={caseVariant:0,missingTreebank:0,invalidSource:0};
+ for(const row of rows){
+  for(const p of row.sourceRefs)ensure(libByRef.get(p.ref)?.textSha256===p.textSha256,'El cotejo textual ya no coincide con la edición anotada.');
+  // Include all original unit identities in this shared reference block.
+  // A later expansion of the teacher corpus creates a new calculation.
+  const basis=await sha256Text(JSON.stringify([COLLATION_REVISION,ALIGNMENT_REVISION,row.records.map(r=>r.unitId),row.sourceRefs.map(p=>[p.ref,p.textSha256])]));
+  for(const r of row.records){
+   const unit=unitMap.get(r.unitId);ensure(unit,'Unidad docente ausente.');
+   const occurrences=[];
+   for(const p of row.pairs.filter(p=>p.unitId===r.unitId)){
+    const match=nodes.get(address(p.ref,p.sourceStart,p.sourceEnd));
+    if(p.kind==='case-variant'||match?.kind==='case-variant'){rejected.caseVariant++;continue;}
+    if(!match){rejected.missingTreebank++;continue;}
+    if(!validNode(match.source,source)){rejected.invalidSource++;continue;}
+    ensure(match.word===p.sourceWord&&unit.text.slice(p.start,p.end)===p.word&&!covered.has(p.occurrenceId),'Cadena de anclaje morfológico alterada.');
+    occurrences.push({anchor:{unitId:r.unitId,start:p.start,end:p.end,word:p.word},library:{ref:p.ref,start:p.sourceStart,end:p.sourceEnd,word:p.sourceWord,kind:p.kind},node:match.source,sourceKind:match.kind,status:'external-proposal'});
+    covered.add(p.occurrenceId);if(p.translation)translationCovered.add(p.occurrenceId);
+   }
+   occurrences.sort((a,b)=>a.anchor.start-b.anchor.start);
+   records.push({unit,payload:{schema:TEACHER_MORPHOLOGY,rules:TEACHER_MORPHOLOGY_RULES,basis,source,edition:row.edition,sourceRefs:row.sourceRefs,occurrences}});
+  }
+ }
+ const originalUnits=inventory.units.filter(u=>u.urn===source.editionUrn),translation=new Set(inventory.projections.filter(p=>p.translation&&unitMap.get(p.unitId)?.urn===source.editionUrn).flatMap(p=>p.tokens.map(t=>t.occurrenceId)));
+ const total=originalUnits.reduce((n,u)=>n+u.tokens.length,0);
+ return {source,records,summary:{units:originalUnits.length,comparedUnits:records.length,occurrences:total,proposed:covered.size,unproposed:total-covered.size,translation:translation.size,translationProposed:translationCovered.size,translationUnproposed:translation.size-translationCovered.size,manual:source.annotationLayer==='manual'?covered.size:0,automatic:source.annotationLayer==='auto'?covered.size:0,sourceLexical:sourceTree.tokens.filter(t=>t.lexical&&!t.artificial).length,libraryAligned:alignment.summary.matched,rejected,issues:report.issues.filter(i=>i.group&&inventory.groups.find(g=>g.key===i.group)?.urn===source.editionUrn)}};
+}
+export async function makeTeacherMorphologyBackup(comparison,now=Date.now()){
+ ensure(comparison?.source&&Array.isArray(comparison.records)&&comparison.records.length<=10000&&Number.isSafeInteger(now)&&now>=0,'Lote morfológico inválido.');
+ const out={schema:BACKUP_SCHEMA,createdAt:now,units:[],jobs:[],runs:[],reviews:[]},ids=new Set();
+ for(const row of comparison.records){
+  const unit=await validateCorpusUnit(row.unit),p=row.payload;
+  ensure(!ids.has(unit.id)&&JSON.stringify(p.source)===JSON.stringify(comparison.source),'Unidad o fuente morfológica duplicada.');ids.add(unit.id);
+  await verifyTeacherMorphologyHashes(p);
+  const versions={engine:'external-treebank',engineData:p.source.sha256,selector:'none',syntax:'none',rules:TEACHER_MORPHOLOGY_RULES+'+'+p.basis,source:p.source.repo+'@'+p.source.ref+'/'+p.source.path};
+  const job=await prepareAnalysisJob(unit,{kind:'external-morphology',versions}),j={...job,status:'done',attempts:1,lease:null,error:null,createdAt:now,completedAt:now};
+  out.units.push(unit);out.jobs.push(j);out.runs.push(automaticRecord(j,unit,{payload:p,evidence:teacherMorphologyEvidence(p)},now));
+ }
+ return out;
+}
+// Sources may have more than one historical calculation. Group per occurrence
+// and per source; do not make an older proposal or identical duplicate a vote.
+export function morphologyCoverage(inventory,runs){
+ const byOccurrence=new Map(),units=new Map(inventory.units.map(u=>[unitVersionKey(u),u])),translation=new Set(inventory.projections.filter(p=>p.translation).flatMap(p=>p.tokens.map(t=>t.occurrenceId)));
+ for(const run of runs){
+  if(run?.kind!=='external-morphology'||!units.has(run.unitId)||run.status!=='automatic')continue;
+  const u=units.get(run.unitId);
+  for(const o of run.payload.occurrences){
+   const id=JSON.stringify([run.unitId,o.anchor.start,o.anchor.end]);
+   if(!byOccurrence.has(id))byOccurrence.set(id,new Map());
+   const key=JSON.stringify([run.payload.source.id,run.payload.source.blob,o.node.id,o.node.lemma,o.node.postag]);
+   const choices=byOccurrence.get(id);if(!choices.has(key))choices.set(key,{...o,source:run.payload.source,runKey:run.key});
+  }
+ }
+ const rows=inventory.records.flatMap(r=>r.occurrences.map(o=>({id:o.id,unitId:r.unitId,textId:r.textId,reference:r.canonicalRefs.join('–'),author:r.author,work:r.work,word:o.word,start:o.start,end:o.end,translation:translation.has(o.id),proposals:[...(byOccurrence.get(o.id)?.values()||[])]})));
+ return {rows,summary:{total:rows.length,proposed:rows.filter(r=>r.proposals.length).length,translation:rows.filter(r=>r.translation).length,translationProposed:rows.filter(r=>r.translation&&r.proposals.length).length,divergent:rows.filter(r=>new Set(r.proposals.map(p=>JSON.stringify([p.node.lemma.normalize('NFC'),p.node.postag]))).size>1).length}};
+}

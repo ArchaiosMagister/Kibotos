@@ -1,5 +1,6 @@
 // Private backup of derived records. Validation precedes one atomic merge.
 import {validateCorpusUnit,prepareAnalysisJob,automaticRecord,reviewRecord} from './analysis-records.mjs';
+import {verifyTeacherMorphologyHashes} from './teacher-morphology-record.mjs';
 export const BACKUP_SCHEMA='kibotos/analysis-backup/v1';
 export const BACKUP_LIMIT=128*1024*1024;
 export const BACKUP_STORES=['units','jobs','runs','reviews'];
@@ -60,12 +61,12 @@ export async function validateAnalysisBackup(raw){
   return {...expected,status:p.status,attempts:p.attempts,lease:null,error:p.error,createdAt:p.createdAt,...(p.status==='done'?{completedAt:p.completedAt}:{})};
  }));
  const jm=index('jobs',jobs);
- const runs=raw.runs.map(r=>{
+ const runs=await Promise.all(raw.runs.map(async r=>{
   const j=jm.get(r?.key),u=j&&um.get(j.unitId);
   ensure(j&&u&&j.status==='done'&&timestamp(r.createdAt)&&r.createdAt===j.completedAt,'Resultado sin trabajo terminado.');
   const expected=automaticRecord(j,u,{payload:r.payload,evidence:r.evidence},r.createdAt);
-  ensure(equalRecords(r,expected),'Resultado o evidencia alterados.');return expected;
- });
+  ensure(equalRecords(r,expected),'Resultado o evidencia alterados.');if(j.kind==='external-morphology')await verifyTeacherMorphologyHashes(r.payload);return expected;
+ }));
  const rm=index('runs',runs);
  for(const j of jobs)ensure((j.status==='done')===rm.has(j.key),'Trabajo y resultado incoherentes.');
  const reviews=raw.reviews.map(r=>{

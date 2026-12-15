@@ -1,7 +1,8 @@
 import {corpusTokens,sha256Text,unitKey,TOKENIZER_REVISION} from './corpus-units.mjs';
+import {validateTeacherMorphologyPayload} from './teacher-morphology-record.mjs';
 const required=(ok,message)=>{if(!ok)throw Error(message);};
 const string=(v,max=1000)=>typeof v==='string'&&v.trim().length>0&&v.length<=max;
-export const KINDS=Object.freeze(['candidates','contextual-selection','syntax','grammar-evidence','external-alignment','external-semantics']);
+export const KINDS=Object.freeze(['candidates','contextual-selection','syntax','grammar-evidence','external-alignment','external-semantics','external-morphology']);
 export const VERSION_FIELDS=Object.freeze(['engine','engineData','selector','syntax','rules','source']);
 export const unitVersionKey=u=>JSON.stringify([u.key,u.textSha256,u.tokenizer]);
 export async function validateCorpusUnit(u){
@@ -40,6 +41,7 @@ export function jsonValue(value,max=8000000){
 }
 export function automaticRecord(job,unit,{payload,evidence=[]},now){
  validateAnchors(unit,evidence);
+ if(job.kind==='external-morphology')validateTeacherMorphologyPayload(unit,payload,job,evidence);
  return {key:job.key,unitId:job.unitId,kind:job.kind,versions:job.versions,contextSha256:job.contextSha256,unitOffset:job.unitOffset,status:'automatic',payload:jsonValue(payload),evidence:jsonValue(evidence),createdAt:now};
 }
 export function reviewRecord(run,unit,values,now){

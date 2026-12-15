@@ -160,5 +160,55 @@
   "directEvidence": [
     "data/annotation-audit-k03-1-preliminary.json",
     "data/annotation-audit-k03-1b-preliminary.json"
+  ],
+  "teacherFiles": [
+    {
+      "id": "glaux-epitome",
+      "format": "glaux",
+      "repo": "alekkeersmaekers/glaux",
+      "ref": "b077d8f6ff429a5c7245954bc16bb7d1d7948823",
+      "path": "xml/0548-002.xml",
+      "blob": "7ebf8857c9eb0c3c0e288531ca2269d215358316",
+      "document": "0548-002",
+      "editionUrn": "urn:cts:greekLit:tlg0548.tlg002.perseus-grc2",
+      "license": "CC BY-SA 4.0, text and general annotations; source-specific layers remain separate",
+      "expectedTokens": 9037,
+      "referenceAttribute": "div_section",
+      "annotationLayer": "auto",
+      "actualNodes": 9130,
+      "attribution": "GLAUx, Alek Keersmaekers et al.; automatic annotation, source text Perseus."
+    },
+    {
+      "id": "glaux-lysias-1",
+      "format": "glaux",
+      "repo": "alekkeersmaekers/glaux",
+      "ref": "b077d8f6ff429a5c7245954bc16bb7d1d7948823",
+      "path": "xml/0540-001.xml",
+      "blob": "4cbc05ec20afcedea71847340e2729d2bf1537b3",
+      "document": "0540-001",
+      "editionUrn": "urn:cts:greekLit:tlg0540.tlg001.perseus-grc2",
+      "license": "Text CC BY-SA 4.0; GLAUx homogenized manual annotations derived from Vanessa Gorman's Ancient Greek Prose Dependency Treebanks; source conditions CC BY-NC-SA 4.0 reported by GLAUx README; private comparison only.",
+      "expectedTokens": 2829,
+      "actualNodes": 2859,
+      "referenceAttribute": "div_section",
+      "annotationLayer": "manual",
+      "attribution": "GLAUx, Alek Keersmaekers et al.; manual source annotations Vanessa Gorman; source text Perseus."
+    },
+    {
+      "id": "glaux-protagoras",
+      "format": "glaux",
+      "repo": "alekkeersmaekers/glaux",
+      "ref": "b077d8f6ff429a5c7245954bc16bb7d1d7948823",
+      "path": "xml/0059-022.xml",
+      "blob": "0c23356a516b2b3fc46d7350b8854aba885f06c3",
+      "document": "0059-022",
+      "editionUrn": "urn:cts:greekLit:tlg0059.tlg022.perseus-grc2",
+      "license": "CC BY-SA 4.0 text and general annotations; preserve source-specific conditions; private comparison only.",
+      "expectedTokens": 21367,
+      "actualNodes": 21850,
+      "referenceAttribute": "div_stephanus_section",
+      "annotationLayer": "auto",
+      "attribution": "GLAUx, Alek Keersmaekers et al.; automatic annotation, source text Perseus."
+    }
   ]
 }

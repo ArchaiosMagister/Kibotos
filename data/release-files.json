@@ -57,6 +57,8 @@
     "src/teacher-collation.mjs",
     "src/teacher-corpus.mjs",
     "src/teacher-docx.mjs",
+    "src/teacher-morphology-record.mjs",
+    "src/teacher-morphology.mjs",
     "src/teacher-readings.mjs",
     "src/workspace-editor.mjs",
     "src/workspace-layout.mjs",

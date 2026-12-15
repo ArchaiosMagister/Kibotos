@@ -2,6 +2,7 @@
 // or modify lexical preferences in Lexicon Classicum or academic workspaces.
 import {validateCorpusUnit,prepareAnalysisJob,automaticRecord,reviewRecord} from './analysis-records.mjs';
 import {makeExternalBackup} from './external-annotations.mjs';
+import {makeTeacherMorphologyBackup} from './teacher-morphology.mjs';
 import {BACKUP_SCHEMA,BACKUP_STORES,portableJob,validateAnalysisBackup,planAnalysisMerge,equalRecords} from './analysis-backup.mjs';
 import {createPartCollector} from './analysis-archive.mjs';
 export const ANALYSIS_DB='kibotos-analysis-v1';
@@ -154,7 +155,13 @@ export async function openAnalysisStore(){
   // occurrences. Merge by key in a single transaction, not by exporting the
   // entire existing database. Backups from files still use strict validation.
   async importExternalComparison(comparison,now=Date.now()){
-   time(now);const bundle=await makeExternalBackup(comparison,{jobs:[],runs:[]},now);
+   time(now);return this.mergeComparisonBundle(await makeExternalBackup(comparison,{jobs:[],runs:[]},now));
+  },
+  async importTeacherMorphology(comparison,now=Date.now()){
+   time(now);return this.mergeComparisonBundle(await makeTeacherMorphologyBackup(comparison,now));
+  },
+  async mergeComparisonBundle(raw){
+   const bundle=await validateAnalysisBackup(raw);
    const unitMap=new Map(bundle.units.map(u=>[u.id,u]));
    ensure(unitMap.size===bundle.units.length&&new Set(bundle.jobs.map(j=>j.key)).size===bundle.jobs.length&&bundle.jobs.length===bundle.runs.length,'Lote de cotejo inválido.');
    return tx(['units','jobs','runs'],'readwrite',async({units,jobs,runs})=>{
