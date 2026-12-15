@@ -870,7 +870,7 @@ async function showTeacherGrammarAudit(){
   if(!d.isConnected)return;
   let scope='translation',author='',status='all',query='';
   const body=div('stack'),summary=p('','muted');
-  const label={postag:'Etiqueta morfológica','lemma-class':'Lema y rasgos documentados','form-class':'Lema, forma, tiempo y voz documentados','dependency-pair':'Dependencia anclada','closed-sentence':'Oración cerrada','contextual-pattern':'Patrón contextual (revisión docente)','not-implemented':'Sin regla'};
+  const label={postag:'Etiqueta morfológica','lemma-class':'Lema y rasgos documentados','form-class':'Lema, forma, tiempo y voz documentados','dependency-pair':'Dependencia anclada','closed-sentence':'Oración cerrada','contextual-pattern':'Patrón contextual (revisión docente)','literal-phenomenon':'Forma literal y lema documentados','not-implemented':'Sin regla automática'};
   const stateName={documented:'Con evidencias','no-evidence':'Sin evidencia localizada','not-implemented':'Sin regla'};
   function draw(){
    const data=report.scopes[scope],x=author?data.authors.find(a=>a.author===author)||data.total:data.total;

@@ -6,7 +6,7 @@ import {buildTeacherInventory} from '../src/teacher-corpus.mjs';
 import {buildTeacherMorphology,makeTeacherMorphologyBackup,morphologyCoverage,morphologyStatus,filterMorphologyRows,morphologyReviewByAuthor} from '../src/teacher-morphology.mjs';
 import {describeExternalPostag,LEGACY_TEACHER_MORPHOLOGY_RULES,TEACHER_MORPHOLOGY_RULES} from '../src/teacher-morphology-record.mjs';
 import {validateAnalysisBackup,planAnalysisMerge} from '../src/analysis-backup.mjs';
-import {projectTeacherGrammar,searchTeacherGrammar,TEACHER_GRAMMAR_REVISION,TEACHER_SYNTAX_REVISION,auditTeacherGrammar,readTeacherGrammarAudit,teacherGrammarCapability,TEACHER_MORPH_CONCEPTS,explicitMorphConcepts,TEACHER_ADDITIONAL_PAIR_CONCEPTS,TEACHER_ADDITIONAL_CLOSED_CONCEPTS,TEACHER_ADDITIONAL_RULE_REVISION,TEACHER_CLASS_REVISION,TEACHER_LEMMA_CLASS_CONCEPTS,TEACHER_FORM_CLASS_CONCEPTS,explicitMorphClassProposals,TEACHER_CONTEXT_CONCEPTS,TEACHER_CONTEXT_RULE_REVISION} from '../src/grammar-search.mjs';
+import {projectTeacherGrammar,searchTeacherGrammar,TEACHER_GRAMMAR_REVISION,TEACHER_SYNTAX_REVISION,auditTeacherGrammar,readTeacherGrammarAudit,teacherGrammarCapability,TEACHER_MORPH_CONCEPTS,explicitMorphConcepts,TEACHER_ADDITIONAL_PAIR_CONCEPTS,TEACHER_ADDITIONAL_CLOSED_CONCEPTS,TEACHER_ADDITIONAL_RULE_REVISION,TEACHER_CLASS_REVISION,TEACHER_LEMMA_CLASS_CONCEPTS,TEACHER_FORM_CLASS_CONCEPTS,explicitMorphClassProposals,TEACHER_CONTEXT_CONCEPTS,TEACHER_CONTEXT_RULE_REVISION,TEACHER_ORTHOGRAPHIC_CONCEPTS,TEACHER_ORTHOGRAPHIC_REVISION,explicitOrthographicProposals} from '../src/grammar-search.mjs';
 import {readFile} from 'node:fs/promises';
 const urn='urn:cts:greekLit:tlg0540.tlg001.perseus-grc2',sha='a'.repeat(64),git='b'.repeat(40);
 async function fixture(){
@@ -346,7 +346,7 @@ test('lemma and form classes participate in the real search and audit without ch
  assert.equal(audit.revisions.classes,TEACHER_CLASS_REVISION);
  assert.equal(audit.scopes.translation.total.concepts.find(x=>x.concept==='Aoristo temático').rule,'form-class');
  assert.equal(audit.scopes.translation.total.concepts.find(x=>x.concept==='Tercera declinación').occurrences,1);
- assert.equal(audit.scopes.translation.total.concepts.filter(x=>x.rule!=='not-implemented').length,119);
+ assert.equal(audit.scopes.translation.total.concepts.filter(x=>x.rule!=='not-implemented').length,125);
  const other=M.clone(f.tree);other.tokens[2].lemma='λαμβάνομαι';
  const second=await makeTeacherMorphologyBackup(await buildTeacherMorphology(f.inventory,f.parsed,{...f.source,id:'other',blob:'e'.repeat(40),sha256:'f'.repeat(64)},other),2);
  assert.equal(projectTeacherGrammar(f.s.texts,f.inventory,[...first.runs,...second.runs],['Aoristo temático'],filters).length,0);
@@ -422,6 +422,45 @@ test('conditional subtypes, indirect question, reported speech and correlation u
  const corr=['ὁ μὲν λέγει, ὁ δὲ γράφει.',[['l-s---mn-','SBJ',3,'ὁ'],['g--------','AuxY',5,'μέν'],['v3spia---','PRED_CO',5,'λέγω'],['l-s---mn-','SBJ',6,'ὁ'],['b--------','COORD',0,'δέ'],['v3spia---','PRED_CO',5,'γράφω']],['Correlación μέν… δέ']];
  assert.deepEqual(await contextResults(...corr),corr[2]);
  assert.deepEqual(await contextResults(...corr,a=>a[1].relation='ATR'),[]);
- assert.equal(TEACHER_CONTEXT_CONCEPTS.length,19);
+ assert.equal(TEACHER_CONTEXT_CONCEPTS.length,23);
  for(const c of TEACHER_CONTEXT_CONCEPTS)assert.equal(teacherGrammarCapability(c),'contextual-pattern');
+});
+
+test('remaining narrow contextual patterns exclude bare accusative, dative and subjunctive',async()=>{
+ const acc=['ὁ παῖς τὸν πόδα χωλός ἐστιν.',[['l-s---mn-','ATR',2,'ὁ'],['n-s---mn-','SBJ',6,'παῖς'],['l-s---ma-','ATR',4,'ὁ'],['n-s---ma-','ADV',5,'πούς'],['a-s---mn-','PNOM',6,'χωλός'],['v3spia---','PRED',0,'εἰμί']],['Acusativo de relación']];
+ assert.deepEqual(await contextResults(...acc),acc[2]);
+ assert.deepEqual(await contextResults(...acc,a=>a[3].relation='OBJ'),[]);
+ const inst=['ξίφει ἔπληξε.',[['n-s---nd-','ADV',2,'ξίφος'],['v3saia---','PRED',0,'πλήσσω']],['Dativo de instrumento']];
+ assert.deepEqual(await contextResults(...inst),inst[2]);
+ assert.deepEqual(await contextResults(...inst,a=>a[0].lemma='χρόνος'),[]);
+ const interest=['ὁ παῖς μοι γράφει ἐπιστολήν.',[['l-s---mn-','ATR',2,'ὁ'],['n-s---mn-','SBJ',4,'παῖς'],['p1s---cd-','ADV',4,'ἐγώ'],['v3spia---','PRED',0,'γράφω'],['n-s---fa-','OBJ',4,'ἐπιστολή']],['Dativo de interés']];
+ assert.deepEqual(await contextResults(...interest),interest[2]);
+ assert.deepEqual(await contextResults(...interest,a=>a[2].relation='OBJ'),[]);
+ const ex=['ἄγε γράψωμεν.',[['g--------','AuxY',2,'ἄγε'],['v1pasa---','PRED',0,'γράφω']],['Subjuntivo exhortativo']];
+ assert.deepEqual(await contextResults(...ex),ex[2]);
+ assert.deepEqual(await contextResults(...ex,a=>a[0].lemma='ἄν'),[]);
+ assert.deepEqual(await contextResults('ἄγε γράψωμεν;',ex[1],ex[2]),[]);
+ assert.deepEqual(await contextResults('γράψωμεν.',[['v1pasa---','PRED',0,'γράφω']],ex[2]),[]);
+});
+test('orthographic evidence is exact, distinguishes elision from apostrophes and requires the following vowel in scope',async()=>{
+ const n=(lemma,form,postag)=>({lemma,form,postag});
+ const p=n('παρά','παρ’','r--------');
+ assert.equal(explicitOrthographicProposals(p,"παρ'",'ἐμοί',' ')[0].concept,'Elisión');
+ assert.deepEqual(explicitOrthographicProposals(p,'παρ’','λόγῳ',' '),[]);
+ assert.deepEqual(explicitOrthographicProposals(p,'παρ’','ἐμοί',', '),[]);
+ assert.deepEqual(explicitOrthographicProposals(p,'παρά','ἐμοί',' '),[]);
+ assert.deepEqual(explicitOrthographicProposals(n('λόγος','λόγ’','n-s---mn-'),'λόγ’','ἐμοί',' '),[]);
+ const c=n('ἐγώ','κἀγώ','p1s---cn-');
+ assert.equal(explicitOrthographicProposals(c,'κἀγώ')[0].concept,'Crasis');
+ assert.deepEqual(explicitOrthographicProposals({...c,lemma:'ἄλλος'},'κἀγώ'),[]);
+ const f=await additionalFixture('κἀγὼ παρ’ ἐκείνῳ μένω.',[['p1s---cn-','SBJ',4,'ἐγώ'],['r--------','AuxP',4,'παρά'],['p-s---md-','ADV',2,'ἐκεῖνος'],['v1spia---','PRED',0,'μένω']]);
+ const b=await makeTeacherMorphologyBackup(await buildTeacherMorphology(f.inventory,f.parsed,f.source,f.tree),1);
+ const results=projectTeacherGrammar(f.s.texts,f.inventory,b.runs,['Crasis','Elisión'],{includePending:true,translationOnly:true,mode:'all'});
+ assert.equal(results.length,1);const e=results[0].evidence;
+ assert.equal(e.length,2);assert(e.every(x=>x.ruleRevision===TEACHER_ORTHOGRAPHIC_REVISION));
+ assert.deepEqual(e.find(x=>x.concept==='Elisión').ranges.map(x=>x.text),['παρ’','ἐκείνῳ']);
+ assert.equal(e.find(x=>x.concept==='Crasis').primary.text,'κἀγὼ');
+ for(const c of TEACHER_ORTHOGRAPHIC_CONCEPTS)assert.equal(teacherGrammarCapability(c),'literal-phenomenon');
+ assert.equal(teacherGrammarCapability('Participio condicional'),'not-implemented');
+ assert.equal(teacherGrammarCapability('Elipsis'),'not-implemented');
 });

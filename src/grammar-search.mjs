@@ -430,7 +430,7 @@ export function ratifiedTag(text,proposal){
 }
 
 export const TEACHER_GRAMMAR_REVISION='teacher-postag-projection-1';
-export const TEACHER_SYNTAX_REVISION='teacher-dependency-projection-3';
+export const TEACHER_SYNTAX_REVISION='teacher-dependency-projection-4';
 export const TEACHER_ADDITIONAL_RULE_REVISION='teacher-explicit-3';
 export const TEACHER_ADDITIONAL_PAIR_CONCEPTS=Object.freeze(['Genitivo regido','Construcción con ἄν']);
 export const TEACHER_ADDITIONAL_CLOSED_CONCEPTS=Object.freeze(['Coordinación copulativa','Coordinación adversativa','Infinitivo complementario','Infinitivo concertado','Dativo de objeto indirecto','Doble acusativo','Predicativo','Artículo sustantivador','Posición atributiva','Posición predicativa','Optativo potencial','Condicional eventual','Condicional potencial']);
@@ -528,11 +528,12 @@ function additionalClosedProposals(nodes,heads,emit){
  }
 }
 
-export const TEACHER_CONTEXT_RULE_REVISION='teacher-explicit-context-4';
+export const TEACHER_CONTEXT_RULE_REVISION='teacher-explicit-context-5';
 export const TEACHER_CONTEXT_CONCEPTS=Object.freeze([
  'Acusativo de extensión','Genitivo posesivo','Genitivo partitivo','Genitivo de comparación','Dativo de posesión','Complemento agente',
  'Participio final','Participio temporal','Participio causal','Participio concesivo','Infinitivo final',
- 'Subordinada concesiva','Optativo oblicuo','Subjuntivo eventual','Condicional real','Condicional irreal','Interrogativa indirecta','Discurso indirecto','Correlación μέν… δέ'
+ 'Subordinada concesiva','Optativo oblicuo','Subjuntivo eventual','Condicional real','Condicional irreal','Interrogativa indirecta','Discurso indirecto','Correlación μέν… δέ',
+ 'Acusativo de relación','Dativo de instrumento','Dativo de interés','Subjuntivo exhortativo'
 ]);
 const POSSESSION_NOUNS=new Set(['οἰκία','οἶκος','κτῆμα','χρῆμα','βιβλίον','ὅπλον','ἀγρός','δῶρον','δωμάτιον','σῶμα','χείρ','κεφαλή']);
 const PERSONAL_GEN_DAT=new Set(['ἐγώ','σύ','ἡμεῖς','ὑμεῖς','ἐμαυτοῦ','σεαυτοῦ','σαυτοῦ','ἑαυτοῦ','αὑτοῦ']);
@@ -543,9 +544,14 @@ const QUESTION_GOVERNORS=new Set(['ἐρωτάω','πυνθάνομαι','ἀπ�
 const SPEECH_GOVERNORS=new Set(['λέγω','φημί','ἀποκρίνομαι','ἀγγέλλω','ἀπαγγέλλω','ὁμολογέω','διηγέομαι']);
 const INTERROGATIVES=new Set(['τίς','πότερος','πόσος','ποῖος','πηλίκος','ποῦ','πῶς','πότε','πόθεν','ποῖ','ὁπότερος']);
 const PARTITIVE_HEADS=new Set(['τις','οὐδείς','μηδείς','ἕκαστος','εἷς']);
+const BODY_NOUNS=new Set(['σῶμα','πόδας','πούς','χείρ','κεφαλή','ὀφθαλμός','γόνυ','σκέλος']);
+const BODY_ADJECTIVES=new Set(['χωλός','τυφλός','ὑγιής','ἰσχυρός','ἀσθενής']);
+const INSTRUMENT_NOUNS=new Set(['ξίφος','μάχαιρα','δόρυ','λίθος','ῥάβδος','τόξον','βέλος','πέλεκυς']);
+const INSTRUMENT_ACTIONS=new Set(['τύπτω','πλήσσω','παίω','βάλλω','τιτρώσκω','κόπτω','κτείνω','ἀποκτείνω','τέμνω']);
+const BENEFICIARY_ACTIONS=new Set(['παρασκευάζω','φυλάσσω','σῴζω','οἰκοδομέω','γράφω','ποιέω']);
 const pastIndicative=t=>t[0]==='v'&&t[4]==='i'&&['i','a','l'].includes(t[3]);
 // Contextual readings are proposals, not explicit semantic source tags.
-function contextClosedProposals(nodes,heads,emit){
+function contextClosedProposals(nodes,heads,emit,text){
  const children=new Map(),index=new Map(nodes.map((n,i)=>[n.source.id,i]));
  for(const n of nodes){const h=heads.get(n.source.id);if(h){if(!children.has(h.source.id))children.set(h.source.id,[]);children.get(h.source.id).push(n);}}
  const deps=(n,fn)=>(children.get(n.source.id)||[]).filter(fn);
@@ -556,6 +562,31 @@ function contextClosedProposals(nodes,heads,emit){
  const add=(concept,rule,...xs)=>{if(distinctNodes(xs))emit(concept,rule,xs,TEACHER_CONTEXT_RULE_REVISION);};
  for(const x of nodes){
   const t=tagOf(x),rel=relOf(x),h=heads.get(x.source.id),ht=h?tagOf(h):'',l=lemma(x),hl=h?lemma(h):'';
+  // Narrow candidates: do not infer instrument or beneficiary from dative
+  // alone, or relation from accusative alone.
+  if(h&&t[0]==='n'&&t[7]==='a'&&rel==='ADV'&&ht[0]==='a'&&BODY_NOUNS.has(l)&&BODY_ADJECTIVES.has(hl)){
+   const copula=heads.get(h.source.id);
+   if(copula&&finiteHead(copula)&&lemma(copula)==='εἰμί'&&relOf(h)==='PNOM'){
+    const s=sub(copula);
+    if(s.length===1&&substantive(tagOf(s[0]))&&agrees(ht,tagOf(s[0])))add('Acusativo de relación','body-part-acc+predicative-adjective+agreeing-subject',x,h,copula,s[0]);
+   }
+  }
+  if(h&&t[0]==='n'&&t[7]==='d'&&rel==='ADV'&&finiteHead(h)&&ht[5]==='a'&&INSTRUMENT_NOUNS.has(l)&&INSTRUMENT_ACTIONS.has(hl))
+   add('Dativo de instrumento','concrete-instrument+adverbial-dative+action',x,h);
+  if(h&&t[0]==='p'&&t[7]==='d'&&rel==='ADV'&&finiteHead(h)&&ht[5]==='a'&&['ἐγώ','σύ','ἡμεῖς','ὑμεῖς'].includes(l)&&BENEFICIARY_ACTIONS.has(hl)){
+   const objects=deps(h,y=>relOf(y)==='OBJ'&&tagOf(y)[0]==='n'&&tagOf(y)[7]==='a'),s=sub(h);
+   if(objects.length===1&&s.length===1&&substantive(tagOf(s[0]))&&tagOf(s[0])[7]==='n'&&lemma(s[0])!==l)
+    add('Dativo de interés','beneficiary-dative+explicit-object+distinct-subject',x,h,objects[0],s[0]);
+  }
+  if(finite(t)&&t[1]==='1'&&t[2]==='p'&&t[4]==='s'&&rel==='PRED'&&x.source.head==='0'&&!deps(x,particleAn).length){
+   // Require an explicit exhortatory particle plus a visible declarative
+   // boundary. A bare first-person subjunctive may be deliberative.
+   const marker=deps(x,y=>['ἄγε','φέρε'].includes(lemma(y))&&['AuxY','AuxZ'].includes(relOf(y))&&(tagOf(y)[0]==='g'||tagOf(y)[0]==='d'));
+   const first=nodes[0].anchor.start,last=nodes.at(-1).anchor.end;
+   const after=text.slice(last).match(/^\s*([.!;;;·])/u),before=text.slice(0,first).trimEnd();
+   if(marker.length===1&&after&&/[.!]/u.test(after[1])&&(!before||/[.!;;·\]]$/u.test(before)))
+    add('Subjuntivo exhortativo','main-1pl-subj+exhortatory-marker+noninterrogative-boundary',x,marker[0]);
+  }
   if(h&&t[0]==='n'&&t[7]==='a'&&rel==='ADV'&&finiteHead(h)&&TIME_NOUNS.has(l)){
    const quantity=deps(x,y=>relOf(y)==='ATR'&&tagOf(y)[0]==='m');
    if(quantity.length===1)add('Acusativo de extensión','temporal-acc-ADV+explicit-numeral',x,quantity[0],h);
@@ -627,6 +658,33 @@ function contextClosedProposals(nodes,heads,emit){
   }
  }
 }
+export const TEACHER_ORTHOGRAPHIC_REVISION='teacher-literal-phenomena-1';
+export const TEACHER_ORTHOGRAPHIC_CONCEPTS=Object.freeze(['Crasis','Elisión']);
+const CRASIS_FORMS=[
+ ['ἐγώ','p','κἀγώ κἀμοί κἀμέ'],
+ ['ἐκεῖνος','p','κἀκεῖνος κἀκείνη κἀκεῖνο κἀκείνου κἀκείνῳ κἀκείνην'],
+ ['ἀληθής','a','τἀληθῆ'],
+ ['ἄλλος','p','τἆλλα'],
+ ['ὄπισθεν','d','τοὔπισθεν']
+];
+const ELISION_FORMS=[
+ ['δέ','bcg','δ’'],['ἀλλά','bc','ἀλλ’'],['παρά','r','παρ’'],['ἀπό','r','ἀπ’ ἀφ’'],
+ ['ἐπί','r','ἐπ’ ἐφ’'],['ὑπό','r','ὑπ’ ὑφ’'],['κατά','r','κατ’ καθ’'],
+ ['μετά','r','μετ’ μεθ’'],['διά','r','δι’'],['ἀντί','r','ἀντ’'],
+ ['οὐδέ','bc','οὐδ’'],['μηδέ','bc','μηδ’'],['οὔτε','bc','οὔτ’ οὔθ’'],
+ ['μήτε','bc','μήτ’ μήθ’'],['οὗτος','p','ταῦτ’ ταῦθ’'],['οἶδα','v','οἶδ’'],
+ ['τριάκοντα','m','τριάκοντ’ τριάκονθ’']
+];
+const orthKey=s=>normForm(lemmaKey(s));
+const orthMatch=(rows,node,word)=>rows.some(([lemma,poses,forms])=>orthKey(node.lemma)===orthKey(lemma)&&poses.includes(node.postag[0])&&forms.split(' ').some(f=>orthKey(f)===orthKey(word)));
+export function explicitOrthographicProposals(node,word,nextWord='',separator=''){
+ if(!node||!validTag(node.postag)||typeof node.lemma!=='string'||typeof node.form!=='string'||typeof word!=='string'||literalComparisonKey(node.form)!==literalComparisonKey(word))return [];
+ const out=[];
+ if(orthMatch(CRASIS_FORMS,node,word))out.push({concept:'Crasis',rule:'literal-crasis+source-lemma',ruleRevision:TEACHER_ORTHOGRAPHIC_REVISION,next:false});
+ if(orthMatch(ELISION_FORMS,node,word)&&typeof nextWord==='string'&&/^[αεηιουωΑΕΗΙΟΥΩ]/u.test(nextWord.normalize('NFD'))&&/^\s+$/u.test(separator))
+  out.push({concept:'Elisión',rule:'literal-elision+source-lemma+following-vowel',ruleRevision:TEACHER_ORTHOGRAPHIC_REVISION,next:true});
+ return out;
+}
 export const TEACHER_PAIR_CONCEPTS=Object.freeze(['Nominativo sujeto','Nominativo atributo','Acusativo de objeto directo','Aposición','Preposición con acusativo','Preposición con genitivo','Preposición con dativo']);
 // Never combine nodes from different runs. Positive two-node constructions
 // need both endpoints; rules relying on complete child sets are only evaluated
@@ -682,7 +740,7 @@ function teacherSyntaxEvidence(unit,projection,run,byOccurrence,wanted){
  if([...COMPLEX_CONCEPTS,...TEACHER_ADDITIONAL_CLOSED_CONCEPTS,...TEACHER_CONTEXT_CONCEPTS].some(c=>wanted.has(c)))for(const entry of closed){
   complexProposals(entry.group,entry.heads,emit);
   additionalClosedProposals(entry.group,entry.heads,emit);
-  contextClosedProposals(entry.group,entry.heads,emit);
+  contextClosedProposals(entry.group,entry.heads,emit,unit.text);
  }
  return out;
 }
@@ -705,7 +763,7 @@ export function projectTeacherGrammar(texts,inventory,runs,concepts,filters={}){
   const t=byId.get(p.textId),u=units.get(p.unitId);
   if(!t||!u||t.origin!=='teacher'||u.text.slice(p.start,p.end)!==t.text||!grammarMetadataMatch(t,filters))continue;
   const evidence=[];
-  for(const token of p.tokens){
+  for(const [i,token] of p.tokens.entries()){
    const r=byOccurrence.get(token.occurrenceId);
    if(!r||r.unitId!==p.unitId||r.word!==token.word||r.start!==token.originalStart||r.end!==token.originalEnd||t.text.slice(token.start,token.end)!==token.word||token.start+p.start!==r.start||token.end+p.start!==r.end||morphologyStatus(r)!=='documented')continue;
    const primary={start:token.start,end:token.end,text:token.word};
@@ -715,6 +773,13 @@ export function projectTeacherGrammar(texts,inventory,runs,concepts,filters={}){
     for(const {concept,rule,ruleRevision} of proposals){
      if(!wanted.has(concept))continue;
      evidence.push({concept,status:'external',primary,ranges:[primary],rule,ruleRevision,runKey:q.runKey,sourceId:q.source.id,sourceUrl:q.source.url,sourceLicense:q.source.license,sourceAnalysis:q.node.analysis,sourceNode:q.node.id,sourceNodes:[q.node.id],postag:q.node.postag,originalOccurrenceId:r.id});
+    }
+    const next=p.tokens[i+1],separator=next?t.text.slice(token.end,next.start):'';
+    for(const x of explicitOrthographicProposals(q.node,token.word,next?.word||'',separator)){
+     if(!wanted.has(x.concept))continue;
+     if(x.next&&(!next||t.text.slice(next.start,next.end)!==next.word||next.originalStart!==next.start+p.start||next.originalEnd!==next.end+p.start))continue;
+     const ranges=x.next?[primary,{start:next.start,end:next.end,text:next.word}]:[primary];
+     evidence.push({concept:x.concept,status:'external',primary,ranges,rule:x.rule,ruleRevision:x.ruleRevision,runKey:q.runKey,sourceId:q.source.id,sourceUrl:q.source.url,sourceLicense:q.source.license,sourceAnalysis:q.node.analysis,sourceNode:q.node.id,sourceNodes:[q.node.id],postag:q.node.postag,originalOccurrenceId:r.id,originalOccurrenceIds:x.next?[r.id,next.occurrenceId]:[r.id]});
     }
    }
   }
@@ -743,6 +808,7 @@ export function teacherGrammarCapability(concept){
  if(TEACHER_PAIR_CONCEPTS.includes(concept)||TEACHER_ADDITIONAL_PAIR_CONCEPTS.includes(concept))return 'dependency-pair';
  if(COMPLEX_CONCEPTS.includes(concept)||TEACHER_ADDITIONAL_CLOSED_CONCEPTS.includes(concept))return 'closed-sentence';
  if(TEACHER_CONTEXT_CONCEPTS.includes(concept))return 'contextual-pattern';
+ if(TEACHER_ORTHOGRAPHIC_CONCEPTS.includes(concept))return 'literal-phenomenon';
  return 'not-implemented';
 }
 // Aggregate-only, reproducible snapshot of the same search rules used by the
@@ -805,7 +871,7 @@ export function auditTeacherGrammar(texts,inventory,runs,taxonomy){
   const p=r.payload,s=p.source,key=JSON.stringify([s.id,s.blob,p.rules]);
   if(!sources.has(key))sources.set(key,{id:s.id,blob:s.blob,sha256:s.sha256,rules:p.rules,layer:s.annotationLayer});
  }
- return {schema:TEACHER_GRAMMAR_AUDIT,revisions:{morphology:TEACHER_GRAMMAR_REVISION,classes:TEACHER_CLASS_REVISION,syntax:TEACHER_SYNTAX_REVISION},taxonomy:taxonomy.schema,originals:inventory.counts.originals,excluded:inventory.issues.length,sources:[...sources.values()],scopes:Object.fromEntries(scopes.map(s=>{const g=aggregate[s.key];return [s.key,{total:count(g.total),authors:[...g.authors].map(([author,x])=>({author,...count(x)}))}];})),limitations:['Contextual syntax patterns are proposals, not explicit semantic annotations or definitive analyses.','Lemma and form class tables are finite positive rules, not complete paradigms.','No evidence does not establish absence.','Counts are unique original primary occurrences and anchor combinations, not votes from sources.','Manual and automatic source counts can overlap.','Closed spans count distinct complete lexical source sequences; different segmentations may overlap.','No teacher texts, individual annotations, or personal identifiers are included.']};
+ return {schema:TEACHER_GRAMMAR_AUDIT,revisions:{morphology:TEACHER_GRAMMAR_REVISION,classes:TEACHER_CLASS_REVISION,syntax:TEACHER_SYNTAX_REVISION,orthography:TEACHER_ORTHOGRAPHIC_REVISION},taxonomy:taxonomy.schema,originals:inventory.counts.originals,excluded:inventory.issues.length,sources:[...sources.values()],scopes:Object.fromEntries(scopes.map(s=>{const g=aggregate[s.key];return [s.key,{total:count(g.total),authors:[...g.authors].map(([author,x])=>({author,...count(x)}))}];})),limitations:['Contextual syntax patterns are proposals, not explicit semantic annotations or definitive analyses.','Lemma and form class tables are finite positive rules, not complete paradigms.','No evidence does not establish absence.','Counts are unique original primary occurrences and anchor combinations, not votes from sources.','Manual and automatic source counts can overlap.','Closed spans count distinct complete lexical source sequences; different segmentations may overlap.','No teacher texts, individual annotations, or personal identifiers are included.']};
 }
 export async function readTeacherGrammarAudit(store,texts,taxonomy){
  const inventory=await buildTeacherInventory(texts),runs=await readTeacherGrammarRuns(store,inventory);
