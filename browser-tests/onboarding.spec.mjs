@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-test('new installation has no texts, no PAU entry points and actual installable icons',async({page})=>{
+test('new installation has no seeded texts, no historical PAU entry points and actual installable icons',async({page})=>{
  await page.goto('/');await expect(page.getByText('Tu banco está vacío',{exact:true})).toBeVisible();
  await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
  await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
@@ -14,7 +14,8 @@ test('new installation has no texts, no PAU entry points and actual installable 
  await page.getByRole('button',{name:'Abrir Biblioteca',exact:true}).click();
  await expect(page.getByRole('button',{name:/PAU/})).toHaveCount(0);
  await page.locator('nav').getByRole('button',{name:'Δοκιμαστής',exact:true}).click();
- await expect(page.getByLabel('Modelo de examen',{exact:true})).toHaveCount(0);
+ await expect(page.getByLabel('Modelo de examen',{exact:true})).toHaveValue('');
+ await expect(page.getByLabel('Modelo de examen',{exact:true}).locator('option')).toHaveCount(3);
  await expect(page.getByRole('button',{name:/PAU/})).toHaveCount(0);
 });
 test('existing example removal is opt-in and protects actual teacher work',async({page})=>{
@@ -60,4 +61,16 @@ test('K05: sólo Griego II, sin listas heredadas; borrador histórico intacto',a
  await page.getByLabel('Consultar archivo histórico de Griego I').check();
  await expect(page.getByText('Documento histórico intacto',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Recuperar',exact:true})).toHaveCount(0);
+});
+
+test('K05: switching exam model archives original without mixing questions or options',async({page})=>{
+ await page.goto('/#exam');await expect(page.getByLabel('Modelo de examen',{exact:true})).toBeVisible();
+ const original=await page.evaluate(()=>JSON.parse(localStorage.getItem('kibotos:v1:workspace')).exam);
+ page.once('dialog',d=>d.dismiss());await page.getByLabel('Modelo de examen',{exact:true}).selectOption('cv-2027');
+ await expect(page.getByLabel('Modelo de examen',{exact:true})).toHaveValue('');
+ page.once('dialog',d=>d.accept());await page.getByLabel('Modelo de examen',{exact:true}).selectOption('cv-2027');
+ await expect(page.getByText('Preguntas · PAU CV 2027',{exact:true})).toBeVisible();
+ const s=await page.evaluate(()=>JSON.parse(localStorage.getItem('kibotos:v1:workspace')));
+ expect(s.exam.cvProfile.mode).toBe('cv-2027');expect(s.exam.cvProfile.derivationFormat).toBe('two-roots');expect(s.versions[0].exam).toEqual(original);expect(s.exam.a).toBeNull();expect(s.exam.b).toBeNull();
+ await expect(page.getByLabel('Modelo de examen').locator('option[value="cv-2028-proposed"]')).toHaveCount(0);
 });

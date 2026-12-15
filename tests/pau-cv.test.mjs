@@ -24,3 +24,19 @@ test('CV literal forms are not accepted as partial words or accent-folded matche
  p.a.analysis='λέγει';p.a.decline='λόγος'.normalize('NFD');p.a.etym2='λέγει';
  errors=cvProfileErrors(e);assert(!errors.some(x=>/^(Análisis|Declinación|Etimología) [AB]:/.test(x)));
 });
+
+test('new CV profile accepts two total roots from A and B, not four; legacy rendering is unchanged',async()=>{
+ const {createExamForModel,makeText,passage}=await import('../src/model.mjs');
+ const e=createExamForModel('cv-2027');e.a=passage(makeText({title:'A',text:'ὁ λόγος λέγει.'}));e.b=passage(makeText({title:'B',text:'ἡ γυνή.'}));
+ const p=e.cvProfile;
+ p.a.etym1='λόγος';p.b.etym1='γυνή';
+ assert(!cvProfileErrors(e).some(x=>/^(Etimología|Derivación)/.test(x)));
+ const body=cvQuestions(e).find(q=>q.kind==='lex').body;
+ assert.match(body,/λόγος \(A\) · γυνή \(B\)/);assert(!body.includes('de uno de los textos indicados'));
+ p.a.etym2='λέγει';assert(cvProfileErrors(e).some(x=>x.startsWith('Derivación:')));
+ p.a.etym2='';p.b.etym1='λόγος';assert(cvProfileErrors(e).some(x=>x.startsWith('Etimología B:')));
+ p.b.etym1='';p.a.etym2='λέγει';assert(!cvProfileErrors(e).some(x=>/^(Etimología|Derivación)/.test(x)));
+ const legacy=structuredClone(e);delete legacy.cvProfile.derivationFormat;
+ assert.match(cvQuestions(legacy).find(q=>q.kind==='lex').body,/de uno de los textos indicados/);
+ assert.equal(createExamForModel('').course,'greek2');assert.equal(createExamForModel('teacher-gr2').cvProfile.mode,'teacher-gr2');assert.throws(()=>createExamForModel('cv-2028-proposed'));
+});

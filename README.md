@@ -26,7 +26,7 @@ K01: DOCX nativo mediante OpenXML y JSZip reutilizado de Scrinium (MIT/GPL, lice
 
 ## K02 — PAU valenciana de Griego II
 
-Modelo docente en el editor ordinario. El modelo PAU CV 2027 se conserva en los borradores ya existentes e importados, con puntuación y optatividad estructuradas; su creación desde la interfaz queda aplazada. La propuesta PAU 2028 permanece documental. La biblioteca incluye 37 ediciones catalogadas (6 locales; 37 auditadas en K02.5); el importador de lecturas vigentes incorpora referencias de Perseus, no transcripciones de convocatorias ni extractos ratificados. Véase [documentación PAU](docs/PAU-GRIEGO-II.md). No se incluyen los archivos docentes privados.
+Modelo docente en el editor ordinario. El modelo PAU CV 2027 se conserva en los borradores ya existentes e importados, con puntuación y optatividad estructuradas. K05 recupera la creación de nuevas simulaciones desde el selector, sin activar la propuesta 2028. La propuesta PAU 2028 permanece documental. La biblioteca incluye 37 ediciones catalogadas (6 locales; 37 auditadas en K02.5); el importador de lecturas vigentes incorpora referencias de Perseus, no transcripciones de convocatorias ni extractos ratificados. Véase [documentación PAU](docs/PAU-GRIEGO-II.md). No se incluyen los archivos docentes privados.
 
 Corpus prioritario íntegro de Apolodoro y Jenofonte, jerarquía canónica y aparato editorial separado. [Contrato filológico y criterios de aceptación](docs/CONTRATO-FILOLOGICO.md). La integración de análisis automático está pendiente de cualificar el motor común; no se distribuye otro lector.
 

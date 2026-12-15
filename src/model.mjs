@@ -1,7 +1,7 @@
 import {validateTeacherReading,validateTeacherBundle,teacherMetadata} from './teacher-readings.mjs';
 import {sourceProvider} from './library-source.mjs';
 import {validateArchiveDocument,validateArchiveBundle} from './pau-archive.mjs';
-import {validateCvProfile,cvQuestions,cvProfileErrors} from './pau-cv.mjs';
+import {validateCvProfile,cvQuestions,cvProfileErrors,makeCvProfile} from './pau-cv.mjs';
 // Kibotos K01: domain model; no DOM and no dependency on the Latin bank.
 export const SCHEMA='kibotos/v1';
 export const KEY='kibotos:v1:workspace';
@@ -64,6 +64,12 @@ export function blankExam(course='greek2',lang='es'){
  const va={translation:'Traducció del text',morph:'Anàlisi morfològica de les paraules subratllades',lex:'Etimologia',syntax:'Anàlisi sintàctica',literature:'Cultura'};
  if(lang==='va')for(const q of questions)q[1]=va[q[0]];
  return {id:id(),course,title:lang==='va'?'Examen de Grec II':'Examen de Griego II',lang,type:'partial',date:'',unit:'',a:null,b:null,questions:questions.map(([kind,prompt,points])=>({kind,prompt,points,body:''})),common:'',createdAt:new Date().toISOString()};
+}
+// Model selection starts a new independent document, never rewrites another.
+export function createExamForModel(mode='',lang='es'){
+ const e=blankExam('greek2',lang);
+ if(mode!=='')e.cvProfile=makeCvProfile(mode);
+ return validateExam(e);
 }
 export const passageTitle=p=>p.editorialTitle||p.source.title;
 export function validatePassage(p){
