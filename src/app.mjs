@@ -812,6 +812,7 @@ function renderLexicon(){
    const snapshot=await workspace.flush();await workspace.assertSnapshot(snapshot.revision);
    const latest=await buildTeacherInventory(snapshot.state.texts);
    if(JSON.stringify(latest.units)!==JSON.stringify(inventory.units)||JSON.stringify(latest.projections)!==JSON.stringify(inventory.projections))throw Error('El corpus ha cambiado. Vuelve a abrir Léxico.');
+   await workspace.assertSnapshot(snapshot.revision);requireSavedAcademic();
    registering=true;register.disabled=true;
    const db=await openAnalysisStore();
    try{const r=await db.registerUnits(latest.units);await refreshRegistration();say(r.added+' unidades nuevas · '+r.existing+' ya registradas. No se han generado análisis.');}

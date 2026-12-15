@@ -29,4 +29,30 @@ test('K07 imports reviewed private corpus, filters scope, and resolves exact sou
  const saved=await readSaved(page);expect(saved.exam.a.text).toBe(b.readings[2].text);expect(saved.exam.a.source.teacherReading.sourceAnchor).toEqual(b.readings[2].sourceAnchor);expect(saved.texts[1].text).toBe(b.readings[1].text);
  await page.locator('nav').getByRole('button',{name:'Banco',exact:true}).click();d=await upload();await expect(d.getByText('0 nuevas · 4 existentes · 2 candidatas de traducción',{exact:true})).toBeVisible();
  await expect(d.getByRole('button',{name:'Incorporar lecturas',exact:true})).toBeDisabled();await d.getByRole('button',{name:'Cancelar',exact:true}).click();expect(await readSaved(page)).toEqual(saved);
+ // The actual lexical inventory uses original unit identities. The mixed
+ // extract is counted once and its concordance highlights the original word.
+ await page.locator('nav').getByRole('button',{name:'Léxico',exact:true}).click();
+ await expect(page.getByText('8 ocurrencias',{exact:true})).toBeVisible();await expect(page.getByText('4 de traducción',{exact:true})).toBeVisible();
+ await expect(page.getByText('4 formas de traducción',{exact:true})).toBeVisible();
+ await expect(page.getByText('0 de 3 unidades registradas en el almacén de análisis.',{exact:true})).toBeVisible();
+ await page.getByLabel('Buscar forma griega',{exact:true}).fill('ἡ');
+ await page.getByRole('button',{name:'ἡ',exact:true}).click();await expect(page.getByText('1 ocurrencias · formas literales, no lemas',{exact:true})).toBeVisible();await expect(page.locator('mark')).toHaveText('ἡ');
+ await page.getByRole('button',{name:'Ver original',exact:true}).click();await expect(page.getByRole('heading',{name:'Mixto',exact:true})).toBeVisible();
+ await page.locator('nav').getByRole('button',{name:'Léxico',exact:true}).click();
+ await page.getByLabel('Buscar forma griega',{exact:true}).fill('ὁ');
+ await page.getByRole('button',{name:'ὁ',exact:true}).click();await expect(page.getByText('1 ocurrencias · formas literales, no lemas',{exact:true})).toBeVisible();
+ await page.getByLabel('Sólo traducción',{exact:true}).uncheck();await page.getByRole('button',{name:'ὁ',exact:true}).click();
+ await expect(page.getByText('3 ocurrencias · formas literales, no lemas',{exact:true})).toBeVisible();await expect(page.locator('mark')).toHaveCount(3);
+ await page.getByRole('button',{name:'Preparar unidades de análisis',exact:true}).click();
+ await expect(page.getByText('3 de 3 unidades registradas en el almacén de análisis.',{exact:true})).toBeVisible();
+ await expect(page.locator('#status')).toContainText('3 unidades nuevas');
+ await page.getByRole('button',{name:'Preparar unidades de análisis',exact:true}).click();await expect(page.locator('#status')).toContainText('0 unidades nuevas · 3 ya registradas');
+ const report=await page.evaluate(async()=>{
+  const {openAnalysisStore}=await import('/src/analysis-store.mjs');const db=await openAnalysisStore();
+  try{const b=await db.exportBackup();return {units:b.units.map(u=>({ref:u.ref,layer:u.layer,text:u.text})),jobs:b.jobs.length,runs:b.runs.length,reviews:b.reviews.length};}finally{db.close();}
+ });
+ expect(report.units).toHaveLength(3);expect(report.units.every(u=>u.layer==='teacher:original')).toBe(true);
+ expect(report.units.some(u=>u.ref==='lysias:16:translation')).toBe(false);expect(report.units.find(u=>u.ref==='lysias:16').text).toBe(b.readings[1].text);
+ expect([report.jobs,report.runs,report.reviews]).toEqual([0,0,0]);expect(await readSaved(page)).toEqual(saved);
+ await page.reload();await expect(page.getByText('3 de 3 unidades registradas en el almacén de análisis.',{exact:true})).toBeVisible();
 });

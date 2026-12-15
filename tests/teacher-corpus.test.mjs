@@ -31,7 +31,7 @@ test('original occurrences are unique and extracts map to exact original offsets
  assert.equal(searchTeacherForms(i,{query:'λόγος'}).total,0);assert.equal(searchTeacherForms(i,{query:'λόγος',translationOnly:false}).total,1);
  assert.deepEqual((await buildTeacherInventory([...s.texts].reverse())).records,i.records);
  // Changing pedagogical title/tag metadata does not change the unit or occurrence identities.
- const changed=M.clone(s.texts);changed[0].title='Otro título';changed[0].tags=[M.anchorEvidence(changed[0].text,'Artículo','ὁ')];
+ const changed=M.clone(s.texts);changed[0].title='Otro título';changed[0].tags=[M.anchorEvidence(changed[0].text,'Artículo','ὁ',0)];
  assert.deepEqual((await buildTeacherInventory(changed)).units,i.units);
  const backup=await validateAnalysisBackup({schema:BACKUP_SCHEMA,createdAt:1,units:await Promise.all(i.units.map(validateCorpusUnit)),jobs:[],runs:[],reviews:[]});
  assert.equal(backup.units.length,3);assert.equal(backup.units[0].id,original.unitId);
