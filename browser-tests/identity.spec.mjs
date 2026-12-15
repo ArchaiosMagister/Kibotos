@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 
-test('RC3 local typography, contrast and unchanged offline identity',async({page,request})=>{
- const foreign=[];page.on('request',r=>{const u=new URL(r.url());if(/^https?:$/.test(u.protocol)&&u.origin!==new URL(page.url()).origin)foreign.push(u.href);});
+test('RC3 local typography, contrast and unchanged offline identity',async({page,request,baseURL})=>{
+ const foreign=[];page.on('request',r=>{const u=new URL(r.url());if(/^https?:$/.test(u.protocol)&&u.origin!==new URL(baseURL).origin)foreign.push(u.href);});
  await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
  await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
  await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);

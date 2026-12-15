@@ -17,6 +17,7 @@ for(const [size,width,height] of cases){
   await page.reload();await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
   const directory=info.outputPath('visual-audit');await mkdir(directory,{recursive:true});
   const audit=async(name,theme,{capture=false,dialog=false}={})=>{
+   await page.evaluate(()=>document.fonts.ready);
    const layout=await page.evaluate(dialog=>{
     const root=document.documentElement,visible=n=>n.getClientRects().length&&getComputedStyle(n).visibility!=='hidden';
     const target=dialog?document.querySelector('dialog[open]'):document.querySelector('main');
