@@ -269,7 +269,7 @@ test('additional rule catalogue is represented in the audit and does not infer u
  assert.equal(TEACHER_ADDITIONAL_CLOSED_CONCEPTS.length,13);
  for(const c of TEACHER_ADDITIONAL_PAIR_CONCEPTS)assert.equal(teacherGrammarCapability(c),'dependency-pair');
  for(const c of TEACHER_ADDITIONAL_CLOSED_CONCEPTS)assert.equal(teacherGrammarCapability(c),'closed-sentence');
- assert.equal(teacherGrammarCapability('Condicional irreal'),'closed-sentence');
+ assert.equal(teacherGrammarCapability('Condicional irreal'),'contextual-pattern');
 });
 
 test('class proposals depend on exact documented lemma, POS and features, not word ending or folded accent',()=>{
@@ -369,7 +369,7 @@ async function contextResults(text,rows,concepts,mutate=null){
  if(mutate)mutate(tr.tokens);
  const backup=await validateAnalysisBackup(await makeTeacherMorphologyBackup(await buildTeacherMorphology(f.inventory,f.parsed,f.source,tr),1));
  const evidence=projectTeacherGrammar(f.s.texts,f.inventory,backup.runs,concepts,{includePending:true,translationOnly:true,mode:'any'}).flatMap(r=>r.evidence);
- for(const e of evidence){assert.equal(e.sourceRuleRevision,TEACHER_CONTEXT_RULE_REVISION);assert.equal(e.status,'external');assert(e.ranges.every(r=>f.s.texts[0].text.slice(r.start,r.end)===r.text));}
+ for(const e of evidence){assert.equal(e.sourceRuleRevision,TEACHER_CONTEXT_RULE_REVISION);assert.equal(e.status,'external');assert.equal(e.contextual,true);assert(e.ranges.every(r=>f.s.texts[0].text.slice(r.start,r.end)===r.text));}
  return evidence.map(e=>e.concept).sort();
 }
 test('positive contextual nominal patterns and counterexamples',async()=>{
@@ -419,9 +419,9 @@ test('conditional subtypes, indirect question, reported speech and correlation u
  assert.deepEqual(await contextResults(...speech,a=>a[0].lemma='δύναμαι'),[]);
  const finiteSpeech=['λέγει ὅτι γράφει.',[['v3spia---','PRED',0,'λέγω'],['c--------','AuxC',1,'ὅτι'],['v3spia---','OBJ',2,'γράφω']],['Discurso indirecto']];
  assert.deepEqual(await contextResults(...finiteSpeech),finiteSpeech[2]);
- const corr=['λέγει μὲν δὲ γράφει.',[['v3spia---','PRED_CO',3,'λέγω'],['g--------','AuxY',3,'μέν'],['b--------','COORD',0,'δέ'],['v3spia---','PRED_CO',3,'γράφω']],['Correlación μέν… δέ']];
+ const corr=['ὁ μὲν λέγει, ὁ δὲ γράφει.',[['l-s---mn-','SBJ',3,'ὁ'],['g--------','AuxY',5,'μέν'],['v3spia---','PRED_CO',5,'λέγω'],['l-s---mn-','SBJ',6,'ὁ'],['b--------','COORD',0,'δέ'],['v3spia---','PRED_CO',5,'γράφω']],['Correlación μέν… δέ']];
  assert.deepEqual(await contextResults(...corr),corr[2]);
  assert.deepEqual(await contextResults(...corr,a=>a[1].relation='ATR'),[]);
  assert.equal(TEACHER_CONTEXT_CONCEPTS.length,19);
- for(const c of TEACHER_CONTEXT_CONCEPTS)assert.equal(teacherGrammarCapability(c),'closed-sentence');
+ for(const c of TEACHER_CONTEXT_CONCEPTS)assert.equal(teacherGrammarCapability(c),'contextual-pattern');
 });

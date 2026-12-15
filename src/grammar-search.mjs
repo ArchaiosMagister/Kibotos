@@ -676,7 +676,7 @@ function teacherSyntaxEvidence(unit,projection,run,byOccurrence,wanted){
   const tokens=parts.map(n=>projected.get(idOf(n.anchor)));
   if(tokens.some((t,i)=>!t||t.word!==parts[i].anchor.word||t.originalStart!==parts[i].anchor.start||t.originalEnd!==parts[i].anchor.end||t.start+projection.start!==t.originalStart||t.end+projection.start!==t.originalEnd))return;
   const ranges=tokens.map(t=>({start:t.start,end:t.end,text:t.word})),primary=ranges[0],n=parts[0].source;
-  out.push({concept,status:'external',primary,ranges:[...ranges].sort((a,b)=>a.start-b.start),rule,ruleRevision:TEACHER_SYNTAX_REVISION,sourceRuleRevision:revision,runKey:run.key,sourceId:source.id,sourceUrl:source.url,sourceLicense:source.license,sourceAnalysis:n.analysis,sourceNode:n.id,sourceNodes:parts.map(x=>x.source.id),postag:n.postag,relation:n.relation,originalOccurrenceId:idOf(parts[0].anchor),originalOccurrenceIds:parts.map(x=>idOf(x.anchor))});
+  out.push({concept,status:'external',primary,ranges:[...ranges].sort((a,b)=>a.start-b.start),rule,ruleRevision:TEACHER_SYNTAX_REVISION,sourceRuleRevision:revision,...(revision===TEACHER_CONTEXT_RULE_REVISION?{contextual:true}:{}),runKey:run.key,sourceId:source.id,sourceUrl:source.url,sourceLicense:source.license,sourceAnalysis:n.analysis,sourceNode:n.id,sourceNodes:parts.map(x=>x.source.id),postag:n.postag,relation:n.relation,originalOccurrenceId:idOf(parts[0].anchor),originalOccurrenceIds:parts.map(x=>idOf(x.anchor))});
  }
  if(TEACHER_PAIR_CONCEPTS.some(c=>wanted.has(c))||TEACHER_ADDITIONAL_PAIR_CONCEPTS.some(c=>wanted.has(c)))for(const x of nodes){const h=heads.get(x.source.id);if(h){structuralPairProposals(x,h,emit);additionalPairProposals(x,h,emit);}}
  if([...COMPLEX_CONCEPTS,...TEACHER_ADDITIONAL_CLOSED_CONCEPTS,...TEACHER_CONTEXT_CONCEPTS].some(c=>wanted.has(c)))for(const entry of closed){
@@ -741,7 +741,8 @@ export function teacherGrammarCapability(concept){
  if(TEACHER_LEMMA_CLASS_CONCEPTS.includes(concept))return 'lemma-class';
  if(TEACHER_FORM_CLASS_CONCEPTS.includes(concept))return 'form-class';
  if(TEACHER_PAIR_CONCEPTS.includes(concept)||TEACHER_ADDITIONAL_PAIR_CONCEPTS.includes(concept))return 'dependency-pair';
- if(COMPLEX_CONCEPTS.includes(concept)||TEACHER_ADDITIONAL_CLOSED_CONCEPTS.includes(concept)||TEACHER_CONTEXT_CONCEPTS.includes(concept))return 'closed-sentence';
+ if(COMPLEX_CONCEPTS.includes(concept)||TEACHER_ADDITIONAL_CLOSED_CONCEPTS.includes(concept))return 'closed-sentence';
+ if(TEACHER_CONTEXT_CONCEPTS.includes(concept))return 'contextual-pattern';
  return 'not-implemented';
 }
 // Aggregate-only, reproducible snapshot of the same search rules used by the
