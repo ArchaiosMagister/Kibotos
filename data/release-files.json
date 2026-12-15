@@ -35,6 +35,7 @@
     "src/collections-model.mjs",
     "src/corpus-units.mjs",
     "src/docx-zip.mjs",
+    "src/dropbox-auth.mjs",
     "src/dropbox-journal.mjs",
     "src/dropbox-local.mjs",
     "src/dropbox-plan.mjs",
