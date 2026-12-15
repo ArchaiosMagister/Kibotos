@@ -1,14 +1,15 @@
 import {test,expect} from '@playwright/test';
+import {readSaved} from './workspace-fixtures.mjs';
 test('export to ZIP, restore in a fresh browser context, verify exact documents and offline reopening',async({page,browser,request})=>{
  test.setTimeout(90000);
  await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
  const fixture=await page.evaluate(async()=>{
   const M=await import('/src/model.mjs'),N=await import('/src/notebooks-model.mjs'),{openNotebooks}=await import('/src/notebooks-store.mjs');
-  const s=JSON.parse(localStorage.getItem(M.KEY));
+  const s=(await (await import('/browser-tests/workspace-fixtures.mjs')).readFixture());
   const a=M.makeText({title:'Ficha privada de prueba',text:'ἡ παιδεία ἀγαθή ἐστιν.'}),b=M.makeText({title:'Opción B de prueba',text:'οἱ μαθηταὶ γράφουσιν.'});
   M.addText(s,a);M.addText(s,b);s.exam=M.blankExam('greek2');s.exam.title='Examen de recuperación';s.exam.a=M.passage(a);s.exam.b=M.passage(b);s.exam.a.marks=[1];s.exam.a.glossary=[{entry:'παιδεία',meaning:'educación'}];s.exam.questions[1].body='Pregunta conservada';M.saveVersion(s);M.markUsed(s,'2026-12-14T12:00:00Z');
   s.collections.push({id:M.id(),title:'Colección de prueba',members:[a.id,b.id],recordedAt:'2026-12-14T12:00:00Z'});
-  localStorage.setItem(M.KEY,JSON.stringify(s));
+  await (await import('/browser-tests/workspace-fixtures.mjs')).saveFixture(s);
   const n=N.newNotebook('Diario de recuperación'),card=N.addNotebookEntry(n,a),discard=N.addNotebookEntry(n,b);card.notes='Nota docente privada de prueba';card.questions=[{id:'q',prompt:'Pregunta de tarjeta'}];card.passage.marks=[1];
   const db=await openNotebooks();
   try{const first=await db.save(n);N.discardEntry(n,discard.id);const second=await db.save(n,first.id);await db.registerUse(n.id,second.id);return {workspace:s,notebooks:await db.exportAll(),notebookId:n.id};}finally{db.close();}
@@ -25,7 +26,7 @@ test('export to ZIP, restore in a fresh browser context, verify exact documents 
   const prior=target.waitForEvent('download');await d.getByRole('button',{name:'Descargar copia previa',exact:true}).click();await prior;
   await d.getByLabel('He guardado la copia previa y autorizo sustituir el banco y los exámenes.').check();
   await d.getByRole('button',{name:'Restaurar copia verificada',exact:true}).click();await expect(d).toHaveCount(0);
-  const snapshot=()=>target.evaluate(async()=>{const {openNotebooks}=await import('/src/notebooks-store.mjs'),db=await openNotebooks();try{return {workspace:JSON.parse(localStorage.getItem('kibotos:v1:workspace')),notebooks:await db.exportAll()};}finally{db.close();}});
+  const snapshot=async()=>({workspace:await readSaved(target),notebooks:await target.evaluate(async()=>{const {openNotebooks}=await import('/src/notebooks-store.mjs'),db=await openNotebooks();try{return await db.exportAll();}finally{db.close();}})});
   const expected={workspace:fixture.workspace,notebooks:fixture.notebooks};expect(await snapshot()).toEqual(expected);
   await target.evaluate(async()=>{await navigator.serviceWorker.ready;});await expect.poll(()=>target.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
   await request.post(network,{data:'offline'});

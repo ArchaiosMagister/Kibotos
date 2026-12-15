@@ -40,15 +40,15 @@ const tagLabel={own:'Propio',library:'Biblioteca',pau:'PAU',teacher:'Lectura doc
 const typeLabel={partial:'Examen parcial',final:'Examen final',review:'Repaso'};
 let delayedStatus=null;
 const say=(t,error=false)=>{
+ if(!error&&workspace.status().failed){delayedStatus=null;status.textContent='No se ha confirmado el guardado: '+(workspace.status().error||'error de almacenamiento');status.className='status-error';return;}
  if(!error&&workspace.status().pending){delayedStatus=t;status.textContent='Guardando cambios…';status.className='';return;}
  delayedStatus=null;status.textContent=t;status.className=error?'status-error':'';
 };
 async function safe(fn){try{await fn();if(workspace.status().pending)await workspace.flush();}catch(e){say(e.message||String(e),true);}}
-// Development opt-in for K06b. Once migrated, the marker makes IndexedDB
-// authoritative even without the flag. Never silently switch back.
-const indexedPreview=new URLSearchParams(location.search).get('storage')==='idb'||localStorage.getItem(AUTHORITY_KEY)!==null;
+// K06c: IndexedDB is the only writable academic store. The old JSON
+// is a migration source and a recovery copy, never a fallback writer.
 const workspaceChannel=typeof BroadcastChannel==='function'?new BroadcastChannel('kibotos-workspace-revisions-v2'):null;
-const workspace=createEditorWorkspace(localStorage,navigator.locks,{indexed:indexedPreview,channel:workspaceChannel,onChange:renderWorkspaceStatus});
+const workspace=createEditorWorkspace(localStorage,navigator.locks,{channel:workspaceChannel,onChange:renderWorkspaceStatus});
 function renderWorkspaceStatus(){
  const target=$('workspace-status');if(!target)return;
  const s=workspace.status();target.replaceChildren();target.hidden=s.editable&&!s.hasRejected&&!s.pending;
@@ -56,7 +56,7 @@ function renderWorkspaceStatus(){
  else if(!s.pending&&delayedStatus!==null&&!s.conflict){const done=delayedStatus;delayedStatus=null;status.textContent=done;status.className='';}
  if(target.hidden)return;
  const message=s.failed?'Hay un guardado fallido. Descarga el intento antes de recuperar la edición.':s.pending?'Guardando cambios en IndexedDB…':!s.supported?'Este navegador no dispone de bloqueo seguro de escritura. Banco y exámenes en sólo lectura.':s.conflict?'Los datos locales han cambiado. No se sobrescribirán desde esta pestaña.':s.owned?'Hay un intento de guardado pendiente de recuperar.':'Banco y exámenes en sólo lectura: otra pestaña puede estar editando.';
- target.append(p(message),row(s.supported&&!s.editable&&!s.pending?btn('Recuperar edición',recoverWorkspaceEdition,'primary'):null,s.hasRejected?btn('Descargar intento no guardado',()=>download('Kibotos-intento-no-guardado.json',workspace.rejected())):null,s.hasRejected&&!s.failed?btn('Descartar intento',()=>{if(confirm('¿Descartar sólo la copia del intento de guardado?'))workspace.clearRejected();}):null,s.conflict&&indexedPreview?btn('Descargar datos guardados en IndexedDB',downloadDurableRecovery):null));
+ target.append(p(message),row(s.supported&&!s.editable&&!s.pending?btn('Recuperar edición',recoverWorkspaceEdition,'primary'):null,s.hasRejected?btn('Descargar intento no guardado',()=>download('Kibotos-intento-no-guardado.json',workspace.rejected())):null,s.hasRejected&&!s.failed?btn('Descartar intento',()=>{if(confirm('¿Descartar sólo la copia del intento de guardado?'))workspace.clearRejected();}):null,s.conflict?btn('Descargar datos guardados en IndexedDB',downloadDurableRecovery):null));
 }
 async function downloadDurableRecovery(){
  const saved=await workspace.durableRecovery();
@@ -909,10 +909,10 @@ navigator.serviceWorker?.addEventListener('controllerchange',()=>{
  }else hasController=true;
 });
 async function start(){
- try{const b=await fetch('data/catalog.json');if(!b.ok)throw Error('No se pudo cargar el catálogo de fábrica.');catalog=await b.json();await workspace.acquire();const raw=await workspace.read();if(raw!==null){state=raw;}else{state=M.emptyState();if(workspace.status().editable)store(state);}
+ try{const b=await fetch('data/catalog.json');if(!b.ok)throw Error('No se pudo cargar el catálogo de fábrica.');catalog=await b.json();await workspace.acquire();state=await workspace.read();
  try{await refreshNotebookUsed();}catch(e){console.warn('Historial de cuadernos no disponible',e);}
  page=['bank','library','exam','notebooks','lexicon','history'].includes(location.hash.slice(1))?location.hash.slice(1):'bank';render();renderWorkspaceStatus();
  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(e=>say('PWA: '+e.message,true));
- }catch(e){await workspace.close();app.replaceChildren(panel(h(1,'No se ha podido abrir Kibotos'),p(String(e.message||e)),p('Los datos locales no se han sobrescrito.'),btn('Descargar datos locales originales',()=>download('Kibotos-recuperacion.json',localStorage.getItem(M.KEY)||'')),indexedPreview?btn('Descargar datos guardados en IndexedDB',downloadDurableRecovery):null));app.setAttribute('aria-busy','false');say('Error de inicio',true);}
+ }catch(e){await workspace.close();app.replaceChildren(panel(h(1,'No se ha podido abrir Kibotos'),p(String(e.message||e)),p('Los datos locales no se han sobrescrito.'),btn('Descargar datos locales originales',()=>download('Kibotos-recuperacion.json',localStorage.getItem(M.KEY)||'')),btn('Descargar datos guardados en IndexedDB',downloadDurableRecovery)));app.setAttribute('aria-busy','false');say('Error de inicio',true);}
 }
 start();

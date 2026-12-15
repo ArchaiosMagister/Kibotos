@@ -5,7 +5,7 @@ test('analysis backup merge, atomic conflicts and separate academic workspace',a
   const {createCorpusUnit}=await import('/src/corpus-units.mjs');
   const {unitVersionKey}=await import('/src/analysis-records.mjs');
   const {openAnalysisStore}=await import('/src/analysis-store.mjs');
-  const original=JSON.stringify({...localStorage});
+  const {readFixture}=await import('/browser-tests/workspace-fixtures.mjs'),original=JSON.stringify({...localStorage}),originalWorkspace=JSON.stringify(await readFixture());
   const w={urn:'urn:cts:greekLit:fixture.work.edition',sha256:'c'.repeat(64)},v={engine:'fixture',engineData:'1',selector:'none',syntax:'none',rules:'1',source:'none'};
   const u=await createCorpusUnit(w,'1','main','ὁ λόγος.');
   let s=await openAnalysisStore();await s.registerUnits([u]);
@@ -26,7 +26,7 @@ test('analysis backup merge, atomic conflicts and separate academic workspace',a
    bad.units.push(await validateCorpusUnit(extra));bad.runs[0].payload={source:'conflict'};
    let conflict=false;try{await s.importBackup(bad,{acceptReviews:true});}catch{conflict=true;}
    const after=await s.stats();
-   return {blocked,empty,imported,again,before,after,conflict,academicUnchanged:original===JSON.stringify({...localStorage})};
+   return {blocked,empty,imported,again,before,after,conflict,academicUnchanged:original===JSON.stringify({...localStorage})&&originalWorkspace===JSON.stringify(await readFixture())};
   }finally{s.close();}
  });
  expect(result.blocked).toBe(true);expect(result.empty.units).toBe(0);
