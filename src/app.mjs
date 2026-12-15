@@ -870,7 +870,7 @@ async function showTeacherGrammarAudit(){
   if(!d.isConnected)return;
   let scope='translation',author='',status='all',query='';
   const body=div('stack'),summary=p('','muted');
-  const label={postag:'Etiqueta morfológica','dependency-pair':'Dependencia anclada','closed-sentence':'Oración cerrada','not-implemented':'Sin regla'};
+  const label={postag:'Etiqueta morfológica','lemma-class':'Lema y rasgos documentados','form-class':'Lema, forma, tiempo y voz documentados','dependency-pair':'Dependencia anclada','closed-sentence':'Oración cerrada','not-implemented':'Sin regla'};
   const stateName={documented:'Con evidencias','no-evidence':'Sin evidencia localizada','not-implemented':'Sin regla'};
   function draw(){
    const data=report.scopes[scope],x=author?data.authors.find(a=>a.author===author)||data.total:data.total;
@@ -883,7 +883,7 @@ async function showTeacherGrammarAudit(){
      p(label[c.rule]+(c.occurrences?' · '+c.occurrences+' ocurrencias principales · '+c.passages+' pasajes · '+c.anchors+' ámbitos de evidencia · '+c.manual+' manuales de origen · '+c.automatic+' automáticas':''),'muted'))))));
    if(!filtered.length)body.append(p('No hay coincidencias.','muted'));
   }
-  content.replaceChildren(p('Auditoría de propuestas externas, no de conocimientos exigibles ni de análisis ratificados. Sin evidencia localizada no significa ausencia de la construcción. Los recuentos de fuentes manuales y automáticas pueden solaparse.','notice'),
+  content.replaceChildren(p('Auditoría de propuestas externas, no de conocimientos exigibles ni de análisis ratificados. Las listas de clases de lema y forma son parciales. Sin evidencia localizada no significa ausencia de la construcción. Los recuentos de fuentes manuales y automáticas pueden solaparse.','notice'),
    row(field('Ámbito de auditoría',select([['translation','Sólo traducción'],['all','Corpus completo']],scope,v=>{scope=v;draw();})),field('Autor de auditoría',select([['','Todos'],...report.scopes.all.authors.map(a=>[a.author,a.author])],author,v=>{author=v;draw();})),field('Estado de cobertura',select([['all','Todos'],['documented','Con evidencias'],['no-evidence','Sin evidencia localizada'],['not-implemented','Sin regla']],status,v=>{status=v;draw();}))),
    row(field('Buscar concepto de auditoría',el('input',{type:'search',oninput:e=>{query=e.target.value.trim();draw();}})),btn('Exportar resumen sin textos',()=>download('Kibotos-auditoria-gramatical.json',JSON.stringify(report,null,2)))),
    summary,report.excluded?p(report.excluded+' fichas sin original anclado, excluidas de la auditoría.','notice'):null,body);draw();

@@ -104,6 +104,147 @@ const MORPH_TENSES=Object.freeze({p:'Presente',i:'Imperfecto',f:'Futuro',a:'Aori
 const MORPH_MODES=Object.freeze({s:'Subjuntivo',o:'Optativo',m:'Imperativo',p:'Participio',n:'Infinitivo'});
 const MORPH_NONFINITE_TENSES=Object.freeze({p:'presente',a:'aoristo',f:'futuro',r:'perfecto'});
 export const TEACHER_MORPH_CONCEPTS=Object.freeze(['Artículo','Pronombres','Numeral','Dual','Comparativo','Superlativo','Vocativo',...Object.values(MORPH_TENSES),...Object.values(MORPH_MODES),...['Participio','Infinitivo'].flatMap(x=>Object.values(MORPH_NONFINITE_TENSES).map(y=>x+' de '+y)),'Voz media','Voz pasiva','Voz medio-pasiva','Perfecto medio-pasivo']);
+// Finite, positive, versioned class conditions, not a second lexicon.
+// The lemma and its POS are supplied by the already anchored source. Unknown
+// lemmas are left unclassified. Never use a nominative suffix as a paradigm.
+export const TEACHER_CLASS_REVISION='teacher-lemma-form-projection-1';
+const NOUN_CLASSES=[
+ ['Primera declinación',null,'f','οἰκία θύρα ζημία τιμωρία θεράπαινα ἡμέρα δίκη γνώμη ἀγορά συγγνώμη ἔχθρα αἰτία ἐκφορά σιωπή ὑποψία χώρα μάχη νίκη ψυχή τιμή ἀρχή φυγή θάλασσα ἀλήθεια παιδεία ἐλευθερία ἀνάγκη τέχνη σοφία ἐπιστήμη'],
+ ['Primera declinación',null,'m','νεανίας στρατιώτης πολίτης δικαστής δεσπότης ποιητής ναύτης μαθητής'],
+ ['Segunda declinación',null,'m','νόμος ἄνθρωπος χρόνος μοιχός ἀγρός λόγος τρόπος θάνατος ἥλιος οἶκος δοῦλος φίλος κύριος πόνος πόλεμος βίος στρατηγός θεός ἵππος'],
+ ['Segunda declinación',null,'f','ὁδός νῆσος νόσος'],
+ ['Segunda declinación',null,'n','παιδίον ἔργον δωμάτιον δῶρον τέκνον ὅπλον δένδρον βιβλίον χωρίον ζῷον'],
+ ['Segunda declinación','Declinación contracta','m','νοῦς νόος πλοῦς πλόος'],
+ ['Segunda declinación','Declinación contracta','n','ὀστοῦν ὀστέον'],
+ ['Segunda declinación','Declinación ática','m','νεώς λεώς'],
+ ['Tercera declinación','Tema en oclusiva','m','παῖς φύλαξ ἄρχων γέρων'],
+ ['Tercera declinación','Tema en oclusiva','f','παῖς γυνή νύξ ἐλπίς χάρις λαμπάς'],
+ ['Tercera declinación','Tema en oclusiva','n','πρᾶγμα χρῆμα ἀδίκημα σῶμα ὄνομα ῥῆμα ποίημα γράμμα δρᾶμα τραῦμα'],
+ ['Tercera declinación','Tema en líquida','m','ἀνήρ πατήρ ῥήτωρ μάρτυς σωτήρ'],
+ ['Tercera declinación','Tema en líquida','f','μήτηρ θυγάτηρ μάρτυς'],
+ ['Tercera declinación','Tema en nasal','m','ἀγών δαίμων αἰών λειμών ἡγεμών'],
+ ['Tercera declinación','Tema en nasal','f','δαίμων ἡγεμών'],
+ ['Tercera declinación','Tema en sigma','n','γένος ἔθνος τέλος ὄρος ἔτος μέρος πάθος μέγεθος βάθος πλῆθος τεῖχος'],
+ ['Tercera declinación','Tema en vocal o diptongo','f','πόλις δύναμις πρᾶξις τάξις φύσις κρίσις'],
+ ['Tercera declinación','Tema en vocal o diptongo','m','βασιλεύς ἱερεύς γραμματεύς ἱππεύς'],
+ ['Tercera declinación','Tema en vocal o diptongo','n','ἄστυ']
+];
+// Explicit base-adjective classes: comparative/superlative forms of a
+// different inflection are not classified by their positive lemma.
+const LEMMA_CLASSES=[
+ ['Adjetivo de dos terminaciones','a','ἀληθής ἀσθενής εὐτυχής δυστυχής σώφρων ἄφρων ἄδικος ἀθάνατος ἔνδοξος ἄλογος ἄπιστος ἄγνωστος ἀδύνατος'],
+ ['Adjetivo de tres terminaciones','a','ἀγαθός κακός καλός μικρός δίκαιος ἄξιος φίλος μόνος δεινός κύριος ἰσχυρός νέος σοφός ἴσος ἐχθρός ἕτερος ἴδιος πᾶς ἅπας ἡδύς ταχύς βαρύς βαθύς πλατύς'],
+ ['Adjetivo irregular','a','μέγας πολύς'],
+ ['Pronombre relativo','p','ὅς ὅσπερ ὅστις'],
+ ['Pronombre interrogativo','p','τίς πότερος πόσος ποῖος πηλίκος'],
+ ['Pronombre indefinido','p','τις οὐδείς μηδείς δεῖνα'],
+ ['Pronombre reflexivo','p','ἐμαυτοῦ σεαυτοῦ σαυτοῦ ἑαυτοῦ αὑτοῦ'],
+ ['Pronombre demostrativo','p','ὅδε οὗτος ἐκεῖνος τοιοῦτος τοσοῦτος τοιόσδε τοσόσδε'],
+ ['Pronombre personal','p','ἐγώ σύ ἡμεῖς ὑμεῖς'],
+ ['Verbo contracto','v','ποιέω ἀδικέω ὁμολογέω ἀξιόω ἡγέομαι διηγέομαι συνδειπνέω σκοπέω λυπέω τελευτάω ἀκολουθέω ὁράω δοκέω τιμάω φιλέω δηλόω δουλόω ζητέω νικάω ἐπιμελέομαι ἐπιτηρέω κατηγορέω ἀγνοέω νοέω ἐρωτάω αἰτέω καλέω ἐπιθυμέω'],
+ ['Verbo en -μι','v','εἰμί φημί εἶμι δίδωμι ἀποδίδωμι παραδίδωμι ἀναδίδωμι τίθημι ἐπιτίθημι προστίθημι ἀποτίθημι συντίθημι ἵστημι ἀνίστημι καθίστημι ἀφίστημι ἐφίστημι ἵημι ἀφίημι συνίημι δείκνυμι ἐπιδείκνυμι ἀπόλλυμι ὄλλυμι μείγνυμι ζεύγνυμι']
+];
+// Exact lemma + attested surface + tense + voice. This intentionally finite
+// table does not classify an entire aorist paradigm by the present lemma.
+// Distinguish -κ- bearing forms from radical athematic forms without -κ-.
+const FORM_CLASSES=[
+ ['Aoristo sigmático','a','am','λύω','ἔλυσα ἔλυσε ἔλυσεν ἔλυσαν λύσας λύσαντες λῦσαι λύσασθαι ἐλυσάμην ἐλύσατο'],
+ ['Aoristo sigmático','a','am','ποιέω','ποιησαίμην ἐποιήσω ποιήσηται ἐποίησεν ἐποίησε ποιῆσαι ποιήσας ποιήσαντες'],
+ ['Aoristo sigmático','a','am','ἡγέομαι','ἡγησαμένη ἡγησάμενοι ἡγήσατο ἡγήσασθαι'],
+ ['Aoristo sigmático','a','am','κελεύω','ἐκέλευσα ἐκέλευσε ἐκέλευσεν κελεῦσαι κελεύσας'],
+ ['Aoristo sigmático','a','am','πράσσω','ἔπραξα πράξασθαι πρᾶξαι πράξας'],
+ ['Aoristo sigmático','a','am','γράφω','ἔγραψα ἔγραψε ἔγραψεν γράψαι γράψας'],
+ ['Aoristo sigmático','a','am','πείθω','ἔπεισα πείσαντας πεῖσαι'],
+ ['Aoristo sigmático','a','am','ἵστημι','ἔστησα ἔστησε ἔστησεν στῆσαι στήσαντες στήσας'],
+ ['Aoristo sigmático','a','am','πλήσσω','πλήξας ἔπληξα'],
+ ['Aoristo sigmático','a','am','δοκέω','ἔδοξε ἔδοξέ ἔδοξεν'],
+ ['Aoristo sigmático','a','am','ὑβρίζω','ὕβρισεν ὕβρισε'],
+ ['Aoristo sigmático','a','am','τελευτάω','ἐτελεύτησε ἐτελεύτησεν'],
+ ['Aoristo sigmático','a','am','ἀκολουθέω','ἀκολουθήσασα ἠκολούθησε'],
+ ['Aoristo temático','a','am','λαμβάνω','λάβῃς λαβοῦσα λαβόντες ἔλαβον ἔλαβε ἔλαβεν λαβών λάβῃ λαβεῖν'],
+ ['Aoristo temático','a','am','καταλαμβάνω','κατέλαβον καταλαβεῖν καταλαβών'],
+ ['Aoristo temático','a','am','ἔρχομαι','ἐλθών ἦλθεν ἐλθούσης ἐλθόντες ἐλθεῖν ἐλθόντων ἐλθοῦσα ἦλθε ἦλθον'],
+ ['Aoristo temático','a','am','εἰσέρχομαι','εἰσελθόντας εἰσελθεῖν εἰσῆλθεν'],
+ ['Aoristo temático','a','am','προσέρχομαι','προσελθοῦσα προσελθεῖν προσῆλθεν'],
+ ['Aoristo temático','a','am','γίγνομαι','γενέσθαι γένωμαι ἐγένετο γενόμενα γενόμενος'],
+ ['Aoristo temático','a','am','λέγω','εἰπεῖν εἰπών εἰποῦσα εἶπον εἶπε εἶπεν'],
+ ['Aoristo temático','a','am','ὁράω','ἰδών ἰδοῦσα εἶδον εἶδεν ἰδόντες εἴδομεν ἰδεῖν'],
+ ['Aoristo temático','a','am','πάσχω','παθεῖν πάθοι ἔπαθον'],
+ ['Aoristo temático','a','am','βάλλω','ἔβαλεν βαλών ἔβαλε βαλεῖν'],
+ ['Aoristo temático','a','am','λείπω','λιπών ἔλιπον λιπεῖν'],
+ ['Aoristo temático','a','am','αἱρέω','εἷλον ἑλέσθαι ἑλεῖν'],
+ ['Aoristo temático','a','am','ἄγω','ἠγαγόμην ἀγαγών ἤγαγον ἀγαγεῖν'],
+ ['Aoristo temático','a','am','πυνθάνομαι','ἐπυθόμην πύθηται πυθέσθαι'],
+ ['Aoristo temático','a','am','τυγχάνω','τυχεῖν ἔτυχεν ἔτυχε τυχών'],
+ ['Aoristo temático','a','am','ἀποθνῄσκω','ἀποθανοῦσα ἀποθάνῃ ἀπέθανεν ἀποθανεῖν'],
+ ['Aoristo temático','a','am','ἀφικνέομαι','ἀφίκετο ἀφικομένη ἀφικόμενος ἀφικόμεναι ἀφικέσθαι'],
+ ['Aoristo radical atemático','a','a','ἵστημι','στάς ἔστη ἔστην ἔστησαν στῆναι στάντες'],
+ ['Aoristo radical atemático','a','a','βαίνω','ἔβην ἔβη βῆναι βάς'],
+ ['Aoristo radical atemático','a','a','ἀναβαίνω','ἀναβάντες ἀνάβητε ἀνέβη ἀναβῆναι'],
+ ['Aoristo radical atemático','a','a','ἀποβαίνω','ἀποβῆναι ἀποβάντα ἀπέβη ἀποβάς'],
+ ['Aoristo radical atemático','a','a','γιγνώσκω','γνῶναι γνούς ἔγνων ἔγνω'],
+ ['Aoristo radical atemático','a','a','ἀναγιγνώσκω','ἀνάγνωθι ἀναγνούς ἀναγνῶναι'],
+ ['Aoristo radical atemático','a','a','ἁλίσκομαι','ἁλῶναι ἑάλω ἁλούς'],
+ ['Aoristo radical atemático','a','a','δίδωμι','δόντος δούς δοῦσα δοῦναι'],
+ ['Aoristo radical atemático','a','am','τίθημι','θεῖναι θείς ἔθετο θεμένη θέσθαι'],
+ ['Aoristo de líquidas o nasales','a','am','μένω','ἔμεινε μείνας ἔμεινεν μεῖναι'],
+ ['Aoristo de líquidas o nasales','a','am','κτείνω','ἔκτεινεν ἔκτεινε κτείνας κτεῖναι κτείνασα κτείναντα κτείναντες ἔκτειναν'],
+ ['Aoristo de líquidas o nasales','a','am','ἀποκτείνω','ἀπέκτεινε ἀπέκτεινεν ἀπέκτειναν ἀποκτεῖναι'],
+ ['Aoristo de líquidas o nasales','a','am','διαφθείρω','διέφθειρε διέφθειρεν διαφθείραντα διαφθεῖραι'],
+ ['Aoristo de líquidas o nasales','a','am','τείνω','τείναντί τεῖναι ἔτεινα'],
+ ['Aoristo de líquidas o nasales','a','am','ἀγγέλλω','ἤγγειλα ἤγγειλε ἀγγεῖλαι'],
+ ['Aoristo en -κ-','a','a','δίδωμι','ἔδωκα ἔδωκας ἔδωκε ἔδωκεν ἔδωκαν'],
+ ['Aoristo en -κ-','a','a','παραδίδωμι','παρέδωκα παρέδωκε παρέδωκεν'],
+ ['Aoristo en -κ-','a','a','ἀποδίδωμι','ἀπέδωκα ἀπέδωκε ἀπέδωκεν'],
+ ['Aoristo en -κ-','a','a','τίθημι','ἔθηκα ἔθηκας ἔθηκε ἔθηκεν ἔθηκαν'],
+ ['Aoristo en -κ-','a','a','ἵημι','ἧκα ἧκας ἧκε ἧκεν ἧκαν'],
+ ['Aoristo pasivo en -θη-','a','p','λύω','ἐλύθη ἐλύθην λυθείς λυθῆναι λυθέντος'],
+ ['Aoristo pasivo en -θη-','a','p','δίδωμι','δοθεῖσαν δοθέντος δοθέντα ἐδόθη δοθῆναι'],
+ ['Aoristo pasivo en -θη-','a','p','ὁράω','ὀφθεῖσα ὤφθη ὀφθῆναι'],
+ ['Aoristo pasivo en -θη-','a','p','πείθω','πεισθείη ἐπείσθη πεισθῆναι'],
+ ['Aoristo pasivo en -θη-','a','p','πράσσω','πραχθέντα ἐπράχθη πραχθῆναι'],
+ ['Aoristo pasivo en -θη-','a','p','ἀποκτείνω','ἀπεκτάνθησαν'],
+ ['Aoristo pasivo en -θη-','a','p','αἱρέω','αἱρεθείη ᾑρέθη'],
+ ['Aoristo pasivo en -θη-','a','p','λείπω','λειφθέντων ἐλείφθη'],
+ ['Aoristo pasivo en -θη-','a','p','δύναμαι','δυνηθῶ ἐδυνήθην'],
+ ['Aoristo pasivo en -η-','a','p','φαίνω','φανείσης φανεῖσαι φανείς ἐφάνη φανῆναι'],
+ ['Aoristo pasivo en -η-','a','p','πλήσσω','πληγείς ἐπλήγη πληγῆναι'],
+ ['Aoristo pasivo en -η-','a','p','τρέπω','τραπέντες τραπείς ἐτράπη τραπῆναι'],
+ ['Aoristo pasivo en -η-','a','p','διαφθείρω','διαφθαρῆναι διεφθάρησαν διαφθαρείς'],
+ ['Aoristo pasivo en -η-','a','p','γράφω','ἐγράφην ἐγράφη γραφείς γραφῆναι'],
+ ['Futuro contracto','f','am','κτείνω','κτενῶ κτενεῖς κτενεῖ κτενοῦμεν κτενεῖν κτενῶν'],
+ ['Futuro contracto','f','am','ἀποκτείνω','ἀποκτενῶ ἀποκτενεῖ ἀποκτενεῖν'],
+ ['Futuro contracto','f','am','μένω','μενῶ μενεῖς μενεῖ μενεῖν μενῶν'],
+ ['Futuro contracto','f','am','ἀγγέλλω','ἀγγελῶ ἀγγελεῖ ἀγγελεῖν'],
+ ['Futuro contracto','f','am','στέλλω','στελῶ στελεῖ στελεῖν']
+];
+const NOUN_CLASS_INDEX=new Map(),LEMMA_CLASS_INDEX=new Map(),FORM_CLASS_INDEX=new Map();
+function classAdd(map,key,concept){
+ if(!map.has(key))map.set(key,new Set());map.get(key).add(concept);
+}
+for(const [decl,stem,gender,lemmas] of NOUN_CLASSES)for(const lemma of lemmas.split(' ')){
+ const key=gender+':'+lemmaKey(lemma);classAdd(NOUN_CLASS_INDEX,key,decl);if(stem)classAdd(NOUN_CLASS_INDEX,key,stem);
+}
+for(const [concept,pos,lemmas] of LEMMA_CLASSES)for(const lemma of lemmas.split(' '))classAdd(LEMMA_CLASS_INDEX,pos+':'+lemmaKey(lemma),concept);
+for(const [concept,tense,voices,lemma,forms] of FORM_CLASSES)for(const voice of voices)for(const form of forms.split(' '))classAdd(FORM_CLASS_INDEX,JSON.stringify([lemmaKey(lemma),lemmaKey(form),tense,voice]),concept);
+export const TEACHER_LEMMA_CLASS_CONCEPTS=Object.freeze([...new Set([...NOUN_CLASSES.flatMap(([decl,stem])=>stem?[decl,stem]:[decl]),...LEMMA_CLASSES.map(r=>r[0])])]);
+export const TEACHER_FORM_CLASS_CONCEPTS=Object.freeze([...new Set(FORM_CLASSES.map(r=>r[0]))]);
+export function explicitMorphClassProposals(node){
+ if(!node||!validTag(node.postag)||typeof node.lemma!=='string'||typeof node.form!=='string')return [];
+ const tag=node.postag,lemma=lemmaKey(node.lemma),form=lemmaKey(node.form),pos=tag[0],out=[];
+ const nominalFeatures=['s','p','d'].includes(tag[2])&&['n','g','d','a','v'].includes(tag[7]);
+ const add=(concept,rule)=>out.push({concept,rule:rule+':'+lemma+' · '+tag,ruleRevision:TEACHER_CLASS_REVISION});
+ if(pos==='n'&&nominalFeatures){
+  for(const c of NOUN_CLASS_INDEX.get(tag[6]+':'+lemma)||[])add(c,'lemma+gender+nominal-postag');
+ }
+ if(pos==='v'||nominalFeatures&&(pos==='p'||pos==='a'&&['-','p'].includes(tag[8]))){
+  for(const c of LEMMA_CLASS_INDEX.get(pos+':'+lemma)||[])add(c,'lemma+postag');
+ }
+ if(pos==='v'&&['i','s','o','m','p','n'].includes(tag[4])){
+  for(const c of FORM_CLASS_INDEX.get(JSON.stringify([lemma,form,tag[3],tag[5]]))||[])add(c,'lemma+literal-form+tense+voice');
+ }
+ return out;
+}
 export function explicitMorphConcepts(tag){
  if(!validTag(tag))return [];
  const [pos,person,num,tense,mood,voice,gender,casus,degree]=tag,found=[];
@@ -439,9 +580,10 @@ export function projectTeacherGrammar(texts,inventory,runs,concepts,filters={}){
    const primary={start:token.start,end:token.end,text:token.word};
    for(const q of r.proposals){
     if(q.anchor.unitId!==p.unitId||q.anchor.start!==r.start||q.anchor.end!==r.end||q.anchor.word!==r.word||q.status!=='external-proposal')continue;
-    for(const concept of explicitMorphConcepts(q.node.postag)){
+    const proposals=[...explicitMorphConcepts(q.node.postag).map(concept=>({concept,rule:'postag:'+q.node.postag,ruleRevision:TEACHER_GRAMMAR_REVISION})),...explicitMorphClassProposals(q.node)];
+    for(const {concept,rule,ruleRevision} of proposals){
      if(!wanted.has(concept))continue;
-     evidence.push({concept,status:'external',primary,ranges:[primary],rule:'postag:'+q.node.postag,ruleRevision:TEACHER_GRAMMAR_REVISION,runKey:q.runKey,sourceId:q.source.id,sourceUrl:q.source.url,sourceLicense:q.source.license,sourceAnalysis:q.node.analysis,sourceNode:q.node.id,sourceNodes:[q.node.id],postag:q.node.postag,originalOccurrenceId:r.id});
+     evidence.push({concept,status:'external',primary,ranges:[primary],rule,ruleRevision,runKey:q.runKey,sourceId:q.source.id,sourceUrl:q.source.url,sourceLicense:q.source.license,sourceAnalysis:q.node.analysis,sourceNode:q.node.id,sourceNodes:[q.node.id],postag:q.node.postag,originalOccurrenceId:r.id});
     }
    }
   }
@@ -465,6 +607,8 @@ export async function searchTeacherGrammar(store,texts,concepts,filters={}){
 export const TEACHER_GRAMMAR_AUDIT='kibotos/teacher-grammar-audit/v1';
 export function teacherGrammarCapability(concept){
  if(TEACHER_MORPH_CONCEPTS.includes(concept))return 'postag';
+ if(TEACHER_LEMMA_CLASS_CONCEPTS.includes(concept))return 'lemma-class';
+ if(TEACHER_FORM_CLASS_CONCEPTS.includes(concept))return 'form-class';
  if(TEACHER_PAIR_CONCEPTS.includes(concept)||TEACHER_ADDITIONAL_PAIR_CONCEPTS.includes(concept))return 'dependency-pair';
  if(COMPLEX_CONCEPTS.includes(concept)||TEACHER_ADDITIONAL_CLOSED_CONCEPTS.includes(concept))return 'closed-sentence';
  return 'not-implemented';
@@ -529,7 +673,7 @@ export function auditTeacherGrammar(texts,inventory,runs,taxonomy){
   const p=r.payload,s=p.source,key=JSON.stringify([s.id,s.blob,p.rules]);
   if(!sources.has(key))sources.set(key,{id:s.id,blob:s.blob,sha256:s.sha256,rules:p.rules,layer:s.annotationLayer});
  }
- return {schema:TEACHER_GRAMMAR_AUDIT,revisions:{morphology:TEACHER_GRAMMAR_REVISION,syntax:TEACHER_SYNTAX_REVISION},taxonomy:taxonomy.schema,originals:inventory.counts.originals,excluded:inventory.issues.length,sources:[...sources.values()],scopes:Object.fromEntries(scopes.map(s=>{const g=aggregate[s.key];return [s.key,{total:count(g.total),authors:[...g.authors].map(([author,x])=>({author,...count(x)}))}];})),limitations:['No evidence does not establish absence.','Counts are unique original primary occurrences and anchor combinations, not votes from sources.','Manual and automatic source counts can overlap.','Closed spans count distinct complete lexical source sequences; different segmentations may overlap.','No teacher texts, individual annotations, or personal identifiers are included.']};
+ return {schema:TEACHER_GRAMMAR_AUDIT,revisions:{morphology:TEACHER_GRAMMAR_REVISION,classes:TEACHER_CLASS_REVISION,syntax:TEACHER_SYNTAX_REVISION},taxonomy:taxonomy.schema,originals:inventory.counts.originals,excluded:inventory.issues.length,sources:[...sources.values()],scopes:Object.fromEntries(scopes.map(s=>{const g=aggregate[s.key];return [s.key,{total:count(g.total),authors:[...g.authors].map(([author,x])=>({author,...count(x)}))}];})),limitations:['Lemma and form class tables are finite positive rules, not complete paradigms.','No evidence does not establish absence.','Counts are unique original primary occurrences and anchor combinations, not votes from sources.','Manual and automatic source counts can overlap.','Closed spans count distinct complete lexical source sequences; different segmentations may overlap.','No teacher texts, individual annotations, or personal identifiers are included.']};
 }
 export async function readTeacherGrammarAudit(store,texts,taxonomy){
  const inventory=await buildTeacherInventory(texts),runs=await readTeacherGrammarRuns(store,inventory);
