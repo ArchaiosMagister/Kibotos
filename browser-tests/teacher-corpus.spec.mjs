@@ -56,3 +56,42 @@ test('K07 imports reviewed private corpus, filters scope, and resolves exact sou
  expect([report.jobs,report.runs,report.reviews]).toEqual([0,0,0]);expect(await readSaved(page)).toEqual(saved);
  await page.reload();await expect(page.getByText('3 de 3 unidades registradas en el almacén de análisis.',{exact:true})).toBeVisible();
 });
+
+test('collation uses the three verified local TEI editions without importing or modifying the academic bank',async({page})=>{
+ test.setTimeout(90000);
+ await page.goto('/');await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
+ const fixture=await page.evaluate(async()=>{
+  const M=await import('/src/model.mjs'),{loadWork}=await import('/src/library.mjs'),{sha256Text,corpusTokens}=await import('/src/corpus-units.mjs'),{readFixture,saveFixture}=await import('/browser-tests/workspace-fixtures.mjs');
+  const catalog=await (await fetch('/data/catalog.json')).json(),works=Array.isArray(catalog)?catalog:catalog.works;
+  const urns=['urn:cts:greekLit:tlg0548.tlg002.perseus-grc2','urn:cts:greekLit:tlg0540.tlg001.perseus-grc2','urn:cts:greekLit:tlg0059.tlg022.perseus-grc2'];
+  const editions=await Promise.all(urns.map(urn=>loadWork(works.find(w=>w.urn===urn),{remember:false})));
+  const [a,l,p]=editions,byRef=(edition,ref)=>edition.parts.find(x=>x.ref===ref).text;
+  const at=byRef(a,'7.3'),lt=byRef(l,'17'),pt1=byRef(p,'320c'),pt2=byRef(p,'320d'),ltokens=corpusTokens(lt),split=ltokens[Math.floor(ltokens.length/2)].start,sha='c'.repeat(64),variant='ψευδόλεξις';
+  let paragraph=1;
+  async function original(edition,key,refs,text,scope='translation-candidate'){
+   const hash=await sha256Text(text),n=paragraph++;
+   return {key,title:key,author:edition.source.author,work:edition.source.work,genre:'prose',canonicalUrn:edition.source.urn,canonicalRef:refs[0],canonicalRefs:refs,reference:refs.join('–'),scope,paragraphIndex:n-1,group:'Fixture',heading:'',literalMarkers:true,text,sourceAnchor:{kind:'original',paragraphNumber:n,start:0,end:text.length,sourceLength:text.length,sourceSha256:hash,textSha256:hash}};
+  }
+  const b={schema:'kibotos/teacher-readings/v1',document:{id:'sha256:'+sha,sha256:sha,filename:'fixture.docx',bytes:100,profile:'cv-2027',redistribution:'local-only'},readings:[
+   await original(a,'epitome:7.3',['7.3'],'[3] '+at),
+   await original(l,'lysias:17',['17'],'[17] '+lt.slice(0,split)),
+   await original(l,'lysias:17-bis',['17'],'[17 bis] '+lt.slice(split),'context-with-translation'),
+   await original(p,'protagoras:320c',['320c','320d'],'[320c] '+pt1+' [320d] '+pt2+' '+variant+'.')
+  ]};
+  const s=await readFixture();M.importTeacherReadings(s,b);await saveFixture(s);
+  const remote=[at,lt,pt1,pt2].reduce((n,t)=>n+corpusTokens(t).length,0),translation=corpusTokens(at).length+corpusTokens(lt.slice(0,split)).length+corpusTokens(pt1).length+corpusTokens(pt2).length+1;
+  return {state:s,remote,translation,variant};
+ });
+ await page.reload();await expect(page.getByText('4 de 4 fichas',{exact:true})).toBeVisible();
+ await page.locator('nav').getByRole('button',{name:'Léxico',exact:true}).click();await page.getByRole('button',{name:'Cotejar ediciones',exact:true}).click();
+ const d=page.getByRole('dialog');await expect(d.getByRole('heading',{name:'Cotejo con las ediciones de Biblioteca'})).toBeVisible();
+ await expect(d.getByText(fixture.remote+' ancladas',{exact:true})).toBeVisible();await expect(d.getByText('1 sin ancla docente',{exact:true})).toBeVisible();
+ await expect(d.getByText((fixture.translation-1)+'/'+fixture.translation+' de traducción',{exact:true})).toBeVisible();
+ await d.getByRole('button',{name:'Platón · 320c–320d',exact:true}).click();await expect(d.locator('mark')).toHaveText(fixture.variant);
+ const reportDownload=page.waitForEvent('download');await d.getByRole('button',{name:'Exportar cotejo privado',exact:true}).click();const dl=await reportDownload;
+ const {readFile}=await import('node:fs/promises');const report=JSON.parse(await readFile(await dl.path(),'utf8'));
+ expect(report.summary).toMatchObject({originals:4,local:fixture.remote+1,remote:fixture.remote,matched:fixture.remote,unmatchedLocal:1,unmatchedRemote:0,translation:fixture.translation,matchedTranslation:fixture.translation-1});
+ expect(report.issues).toEqual([]);expect(report.rows).toHaveLength(3);expect(report.rows.find(r=>r.author==='Lisias').records).toHaveLength(2);expect(await readSaved(page)).toEqual(fixture.state);
+ await d.getByLabel('Sólo diferencias',{exact:true}).uncheck();await expect(d.getByRole('button',{name:'Lisias · 17',exact:true})).toBeVisible();
+ await d.getByRole('button',{name:'Cerrar',exact:true}).click();expect(await readSaved(page)).toEqual(fixture.state);
+});

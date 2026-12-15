@@ -870,14 +870,14 @@ async function showTeacherCollation(inventory){
   const s=report.summary,details=div('stack'),list=div('stack');let onlyDifferences=true;
   const markRanges=(text,ranges)=>{
    const node=el('p',{lang:'grc',class:'greek'});let end=0;
-   for(const r of [...ranges].sort((a,b)=>a.start-b.start)){if(r.start<end||r.end>text.length||text.slice(r.start,r.end)!==r.word)continue;node.append(text.slice(end,r.start),el('mark',{},r.word));end=r.end;}
+   for(const r of [...ranges].sort((a,b)=>a.start-b.start)){if(r.start<end||r.end>text.length||text.slice(r.start,r.end)!==r.word)continue;node.append(text.slice(end,r.start),el('mark',{title:r.kind==='normalized'?'Variante de codificación o apóstrofo':r.kind==='case-variant'?'Variante de mayúsculas/minúsculas':'Sin ancla segura'},r.word));end=r.end;}
    node.append(text.slice(end));return node;
   };
   const show=row0=>{
    details.replaceChildren(panel(h(3,row0.author+' · '+row0.refs.join('–')),
-    p('Sin ancla segura: '+row0.counts.unmatchedLocal+' en el cuaderno y '+row0.counts.unmatchedRemote+' en la edición. No significa automáticamente error.','notice'),
-    div('split',div('stack',h(3,'Cuaderno docente'),...row0.records.map(r=>div('item',p(r.title,'muted'),markRanges(r.text,row0.unmatchedLocal.filter(x=>x.unitId===r.unitId))))),
-     div('stack',h(3,row0.edition.name),...row0.sourceRefs.map(p0=>div('item',p(p0.ref,'muted'),markRanges(p0.text,row0.unmatchedRemote.filter(x=>x.ref===p0.ref)))))),
+    p('Sin ancla segura: '+row0.counts.unmatchedLocal+' en el cuaderno y '+row0.counts.unmatchedRemote+' en la edición. No significa automáticamente error. También se resaltan las variantes de codificación, apóstrofo y mayúsculas.','notice'),
+    div('split',div('stack',h(3,'Cuaderno docente'),...row0.records.map(r=>div('item',p(r.title,'muted'),markRanges(r.text,[...row0.unmatchedLocal.filter(x=>x.unitId===r.unitId),...row0.pairs.filter(x=>x.unitId===r.unitId&&x.kind!=='literal')])))),
+     div('stack',h(3,row0.edition.name),...row0.sourceRefs.map(p0=>div('item',p(p0.ref,'muted'),markRanges(p0.text,[...row0.unmatchedRemote.filter(x=>x.ref===p0.ref),...row0.pairs.filter(x=>x.ref===p0.ref&&x.kind!=='literal').map(x=>({start:x.sourceStart,end:x.sourceEnd,word:x.sourceWord,kind:x.kind}))]))))),
     p(row0.edition.license+' · '+row0.edition.name,'muted'),
     el('a',{href:row0.edition.url,target:'_blank',rel:'noopener noreferrer'},'Consultar fuente TEI')));
   };

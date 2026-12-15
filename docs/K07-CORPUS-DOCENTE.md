@@ -32,3 +32,16 @@ Cotejo local de K07b con el archivo privado recuperado: 5.211 párrafos XML reco
 ## K07c · Cotejo de testimonios
 
 Léxico → Cotejar ediciones. Se emplean únicamente los XML verificados ya incluidos en Biblioteca (Frazer, Lamb, Burnet). Reúne referencias que comparten un mismo testimonio (§17 y §17 bis) y respeta las marcas Stephanus del párrafo 320c–d. El algoritmo de alineamiento ya existente sólo vincula parejas forzadas en todos los alineamientos monótonos óptimos; las variantes NFC, apóstrofo y mayúsculas se distinguen de coincidencia literal. Las diferencias de acentuación, omisiones, ambigüedades o lecturas de edición quedan sin ancla segura. No se asigna correspondencia a una referencia ausente, repetida, desordenada o con límites no explícitos. El resultado distingue palabras del cuaderno y de la edición, con anclas y SHA-256, y se puede exportar privadamente. No se modifica la ficha original ni se transfieren etiquetas o morfología. El usuario puede descargar las ediciones en Biblioteca para trabajar sin red. La comprobación de cada diferencia textual y la resolución académica de ámbitos oficiales permanecen separadas.
+
+### Resultado preliminar sobre la edición docente real
+
+Se ha recuperado el paquete privado de 49 fichas y leído los tres XML fijados en Biblioteca; comprobación independiente de la extracción (173, 50 y 265 pasajes respectivamente en la biblioteca completa) y reproducción del alineamiento forzado por referencia. No se suben al repositorio textos, pares individuales ni glosas del cuaderno. Los resultados son de cotejo por secuencia y no equivalen a revisión morfológica, prueba de la interfaz sobre el documento privado ni certificación oficial. 47 componentes de referencia; 48 originales (dos párrafos de §17, dos referencias de Platón 320c–d), sin referencias ausentes o repetidas.
+
+| Autor | Ocurrencias docente | Ancladas | Sin ancla | Traducción | Traducción ancladas | Traducción sin ancla |
+|---|---:|---:|---:|---:|---:|---:|
+| Pseudo-Apolodoro (Frazer) | 692 | 685 | 7 | 692 | 685 | 7 |
+| Lisias (Lamb) | 1.075 | 934 | 141 | 812 | 725 | 87 |
+| Platón (Burnet) | 668 | 596 | 72 | 668 | 596 | 72 |
+| Total | 2.435 | 2.215 | 220 | 2.172 | 2.006 | 166 |
+
+2.182 coincidencias literales y 33 normalizadas (NFC/apóstrofo) del conjunto completo. Las ediciones aportan 2.503 ocurrencias, 288 sin ancla recíproca. No se considera que las diferencias sean erratas: pueden reflejar cortes de referencia, omisiones, variantes de edición o ambigüedad. Especialmente en Lisias y Platón debe revisarse la delimitación de los pasajes antes de transferir análisis de fuentes anotadas; siguiente etapa: candidatos de correspondencia entre referencias contiguas, sin alterar los anclajes seguros y con revisión docente, y después integración efectiva del motor común de Lexicon Classicum. K07b 94/94 unitarias y K07c 96/96 unitarias. Se añade recorrido real de Biblioteca con tres XML, §17 separado y 320c–d compuesto, más un token artificial sólo en el fixture para comprobar las discrepancias, exportación y preservación del banco. Validación de navegador pendiente.
