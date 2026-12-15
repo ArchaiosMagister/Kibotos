@@ -113,6 +113,7 @@ async function syntaxFixture({cut=false}={}){
  const s=M.emptyState();M.importTeacherReadings(s,{schema:'kibotos/teacher-readings/v1',document:{id:'sha256:'+sha,sha256:sha,filename:'fixture.docx',bytes:100,profile:'cv-2027',redistribution:'local-only'},readings:[original,extract]});
  const words=[['1','1','ὁ','ὁ','l-s---mn-','ATR','2'],['2','1','λόγος','λόγος','n-s---mn-','PRED','0'],['3','2','τοῦ','ὁ','l-s---mg-','ATR','4'],['4','2','παιδὸς','παῖς','n-s---mg-','SBJ','5'],['5','2','φεύγοντος','φεύγω','v-sppamg-','ADV','6'],['6','2','ἔμεινε','μένω','v3saia---','PRED','0']];
  const tree={tokens:words.map(([id,sentence,form,lemma,postag,relation,head])=>({id,sentence,ref:'16',form,lemma,postag,relation,head,headId:head==='0'?null:head,analysis:'manual',lexical:true,artificial:false})),sentences:2};
+ tree.tokens.push({id:'punctuation',sentence:'2',ref:'16',form:'.',lemma:'.',postag:'u--------',relation:'AuxK',head:'6',headId:'6',analysis:'manual',lexical:false,artificial:false});
  return {s,inventory:await buildTeacherInventory(s.texts),parsed:{...parsed,parts:[{ref:'16',text:'ὁ λόγος. τοῦ παιδὸς φεύγοντος ἔμεινε.'}]},source,tree};
 }
 test('closed source sentences project complex dependency evidence into exact selectable extracts',async()=>{
@@ -155,4 +156,14 @@ test('incomplete source graphs, divergent morphology, and cycles cannot supply c
  const src={...source,id:'other',blob:'e'.repeat(40),sha256:'f'.repeat(64)};
  const second=await makeTeacherMorphologyBackup(await buildTeacherMorphology(inventory,parsed,src,conflict),2);
  assert.equal(projectTeacherGrammar(s.texts,inventory,[...clean.runs,...second.runs],['Genitivo absoluto'],filters).length,0);
+});
+
+test('positive pair rules accept partial anchored sentences but not self cycles or cross-sentence heads',async()=>{
+ const {s,inventory,parsed,source,tree}=await syntaxFixture(),filters={includePending:true,translationOnly:true};
+ const subject=tree.tokens[3];subject.postag='n-s---mn-';subject.head='6';subject.headId='6';
+ tree.tokens.push({...subject,id:'outside',ref:'17',form:'ἀνήρ'});
+ async function rows(tr){const b=await makeTeacherMorphologyBackup(await buildTeacherMorphology(inventory,parsed,source,tr),1);assert(!b.runs[0].payload.closedSentences.some(s=>s.sentence==='2'));return projectTeacherGrammar(s.texts,inventory,b.runs,['Nominativo sujeto'],filters);}
+ const found=await rows(tree);assert.equal(found.length,1);assert.equal(found[0].evidence.length,1);assert.deepEqual(found[0].evidence[0].ranges.map(r=>r.text),['παιδὸς','ἔμεινε']);
+ const cycle=M.clone(tree);cycle.tokens[5].head='6';cycle.tokens[5].headId='6';assert.deepEqual(await rows(cycle),[]);
+ const cross=M.clone(tree);cross.tokens[5].sentence='3';assert.deepEqual(await rows(cross),[]);
 });

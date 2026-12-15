@@ -956,7 +956,7 @@ async function showTeacherMorphology(inventory,refreshRegistration){
   let chosen=sources[0],sourceInfo=div('stack'),file=el('input',{type:'file',accept:'.xml,application/xml,text/xml',onchange:()=>clearPreview()});
   const chooser=select(sources.map(s=>[s.id,(catalog.find(w=>w.urn===s.editionUrn)?.author||s.id)+' · '+s.id]),chosen.id,id=>{chosen=sources.find(s=>s.id===id);file.value='';clearPreview();drawSource();});
   const clearPreview=()=>{pending=null;preview.replaceChildren();progress.textContent='';};
-  const drawSource=()=>sourceInfo.replaceChildren(p(chosen.attribution+' · '+chosen.license,'muted'),el('a',{href:annotationUrl(chosen),target:'_blank',rel:'noopener noreferrer'},'Abrir XML de origen'),p('Guarda el XML original sin modificar y selecciónalo. La verificación y el cotejo se hacen localmente.','muted'));
+  const drawSource=()=>sourceInfo.replaceChildren(p(chosen.attribution+' · '+chosen.license,'muted'),el('a',{href:annotationUrl(chosen),target:'_blank',rel:'noopener noreferrer'},'Abrir XML de origen'),p('Guarda el XML original sin modificar y selecciónalo. La verificación y el cotejo se hacen localmente. Si las propuestas son anteriores a K09b, repite la importación para habilitar las evidencias sintácticas.','muted'));
   async function checkSource(remote=false){
    if(busy)return;const input=file.files[0],source=chosen;
    if(!remote&&!input){progress.textContent='Selecciona el XML original.';return;}
@@ -984,7 +984,7 @@ async function showTeacherMorphology(inventory,refreshRegistration){
      }catch(e){progress.textContent=e.message||String(e);}
      finally{busy=false;close.disabled=false;chooser.disabled=false;file.disabled=false;check.disabled=false;acquire.disabled=false;save.disabled=pending!==comparison;}
     },'primary');
-    preview.replaceChildren(panel(h(3,'Revisión de propuestas'),p(c.proposed+'/'+c.occurrences+' ocurrencias con propuesta · '+c.translationProposed+'/'+c.translation+' de traducción'),p(c.manual+' de fuente manual · '+c.automatic+' automáticas · '+c.unproposed+' sin propuesta','muted'),p('No se guardará ninguna selección ni glosa. Las revisiones y discrepancias se mantienen separadas.','notice'),save));progress.textContent='XML verificado; revisa antes de guardar.';
+    preview.replaceChildren(panel(h(3,'Revisión de propuestas'),p(c.proposed+'/'+c.occurrences+' ocurrencias con propuesta · '+c.translationProposed+'/'+c.translation+' de traducción'),p(c.manual+' de fuente manual · '+c.automatic+' automáticas · '+c.unproposed+' sin propuesta','muted'),p(comparison.records.reduce((n,r)=>n+(r.payload.closedSentences?.length||0),0)+' oraciones de origen cerradas para propuestas sintácticas complejas','muted'),p('No se guardará ninguna selección ni glosa. Las revisiones y discrepancias se mantienen separadas.','notice'),save));progress.textContent='XML verificado; revisa antes de guardar.';
    }catch(e){progress.textContent=e.message||String(e);}
    finally{busy=false;close.disabled=false;chooser.disabled=false;file.disabled=false;check.disabled=false;acquire.disabled=false;}
   }

@@ -275,7 +275,7 @@ function teacherSyntaxEvidence(unit,projection,run,byOccurrence,wanted){
  const heads=new Map();
  for(const x of nodes){
   const h=byNode.get(x.source.headId);
-  if(h&&h!==x&&h.source.sentence===x.source.sentence)heads.set(x.source.id,h);
+  if(h&&h.source.sentence===x.source.sentence)heads.set(x.source.id,h);
  }
  // Reject any anchored chain containing a cycle, even for simple pair rules.
  const cyclic=new Set();

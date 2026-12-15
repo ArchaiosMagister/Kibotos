@@ -61,7 +61,7 @@ export async function buildTeacherMorphology(inventory,parsed,source,tree){
     // Use the entire verified XML, not the reference-filtered tree. An omitted,
     // artificial, unanchored or non-punctuation nonlexical node blocks closure.
     const all=sourceSentences.get(sentence)||[];
-    if(!all.length||all.some(n=>n.artificial||!n.lexical&&!/^[\\p{P}\\p{S}]+$/u.test(n.form)))continue;
+    if(!all.length||all.some(n=>n.artificial||!n.lexical&&!/^[\p{P}]+$/u.test(n.form)))continue;
     const ids=all.filter(n=>n.lexical).map(n=>n.id);
     if(JSON.stringify(ids)!==JSON.stringify(local.map(o=>o.node.id))||!closedTeacherSentence(local,unit))continue;
     closedSentences.push({sentence,nodeIds:ids});
