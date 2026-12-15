@@ -10,7 +10,7 @@ test('two real tabs: only one bank/exam editor and explicit takeover preserves s
   await other.getByRole('button',{name:'Δοκιμαστής',exact:true}).click();
   await other.getByLabel('Título',{exact:true}).fill('Intento segunda pestaña');await other.getByLabel('Título',{exact:true}).press('Tab');
   await expect(other.getByRole('button',{name:'Descargar intento no guardado',exact:true})).toBeVisible();
-  const read=p=>(await readSaved(p)).exam.title;
+  const read=async p=>(await readSaved(p)).exam.title;
   expect(await read(page)).not.toBe('Intento segunda pestaña');
   await page.getByRole('button',{name:'Δοκιμαστής',exact:true}).click();
   await page.getByLabel('Título',{exact:true}).fill('Guardado en primera pestaña');await page.getByLabel('Título',{exact:true}).press('Tab');
