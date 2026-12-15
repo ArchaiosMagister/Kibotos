@@ -14,6 +14,7 @@ import {createEditorWorkspace} from './workspace-editor.mjs';
 import {AUTHORITY_KEY} from './workspace-transition.mjs';
 import {makeAcademicArchive,inspectAcademicArchive,ACADEMIC_MAX} from './academic-backup.mjs';
 import {makeBankPartial,inspectBankPartial,planBankPartial,applyBankPartial} from './bank-partial.mjs';
+import {makeTagExchange,inspectTagExchange,planTagExchange,applyTagExchange} from './tag-exchange.mjs';
 import * as M from './model.mjs';
 import {makeDocx,makeNotebookDocx} from './export-docx.mjs';
 import * as N from './notebooks-model.mjs';
@@ -152,13 +153,13 @@ function renderBankList(){
  for(const t of found.slice(bankOffset,bankOffset+BANK_PAGE_SIZE)){const related=bankWitnesses.related(t);const n=div('item'+(selected===t.id?' selected':''),btn(t.title,()=>{if(selectBank(t.id)){renderBankList();renderBankDetail();}}),div('meta',chip(tagLabel[t.origin]),t.author,t.reference,chip(t.difficulty==='?'?'Sin revisar':t.difficulty),t.teacherReading?chip(teacherScopeLabel(t.teacherReading.scope)):null,related.literal.length?chip('Coincidencia literal'):null,related.variants.length?chip('Variante posible'):null,academicUseCount(t)?chip('Utilizado'):null),p(t.text,'greek'));bankList.append(n);}
  if(!found.length)bankList.append(state.texts.length?p('No hay coincidencias.','muted'):div('empty-state',h(2,'Tu banco está vacío'),p('Añade un texto propio o elige un pasaje en Biblioteca. Nada se incorpora automáticamente.','muted'),btn('Abrir Biblioteca',()=>nav('library'),'primary')));
 }
-async function exportBankPartial(scope,ids){
+async function exportBankPartial(scope,ids,exchange=false){
  requireSavedAcademic();const snapshot=await workspace.flush();await workspace.assertSnapshot(snapshot.revision);
  const wanted=new Set(ids),rows=snapshot.state.texts.filter(t=>wanted.has(t.id));
  if(!rows.length||rows.length!==wanted.size)throw Error('La selección ha cambiado o está vacía.');
- const bundle=await makeBankPartial(rows,scope);
+ const bundle=exchange?await makeTagExchange(rows,scope):await makeBankPartial(rows,scope);
  requireSavedAcademic();await workspace.assertSnapshot(snapshot.revision);
- download('Kibotos-banco-'+scope+'-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(bundle,null,2));
+ download('Kibotos-'+(exchange?'etiquetas':'banco')+'-'+scope+'-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(bundle,null,2));
  say(rows.length+' fichas exportadas.');
 }
 function showBankPartial(){
@@ -166,12 +167,13 @@ function showBankPartial(){
  const initial=state,all=initial.texts,found=filteredBank(initial),picked=new Set(found.some(t=>t.id===selected)?[selected]:[]);
  let offset=0;
  const d=el('dialog',{class:'panel',style:'width:min(720px,95vw);max-height:90vh;overflow:auto'}),list=div('list'),counter=p('','muted');
- const exportRows=async(scope,rows)=>{
+ const exportRows=async(scope,rows,exchange=false)=>{
   if(state!==initial)throw Error('El banco ha cambiado; abre de nuevo las copias parciales.');
-  await exportBankPartial(scope,rows.map(t=>t.id));
+  await exportBankPartial(scope,rows.map(t=>t.id),exchange);
  };
  const selectedButton=btn('Exportar selección',()=>exportRows('selected',all.filter(t=>picked.has(t.id))),'primary');
- function update(){counter.textContent=picked.size+' seleccionadas · '+found.length+' filtradas';selectedButton.disabled=!picked.size;}
+ const exchangeButton=btn('Intercambio de etiquetas · selección',()=>exportRows('selected',all.filter(t=>picked.has(t.id)),true));
+ function update(){counter.textContent=picked.size+' seleccionadas · '+found.length+' filtradas';selectedButton.disabled=!picked.size;exchangeButton.disabled=!picked.size;}
  function draw(){
   list.replaceChildren(...found.slice(offset,offset+BANK_PAGE_SIZE).map(t=>el('label',{class:'item'},row(el('input',{type:'checkbox',style:'width:auto',checked:picked.has(t.id),onchange:e=>{if(e.target.checked)picked.add(t.id);else picked.delete(t.id);update();}}),t.title),div('meta',t.author,t.reference,tagLabel[t.origin]))));
   if(found.length>BANK_PAGE_SIZE)list.append(row(btn('Anterior',()=>{offset=Math.max(0,offset-BANK_PAGE_SIZE);draw();},'',{disabled:offset===0}),chip((offset+1)+'–'+Math.min(offset+BANK_PAGE_SIZE,found.length)+' de '+found.length),btn('Siguiente',()=>{offset+=BANK_PAGE_SIZE;draw();},'',{disabled:offset+BANK_PAGE_SIZE>=found.length})));
@@ -180,7 +182,8 @@ function showBankPartial(){
  d.append(row(h(2,'Copias parciales del banco'),btn('Cerrar',()=>d.close())),p('Sólo fichas y etiquetas, sin exámenes ni cuadernos. Se conservan los identificadores y las huellas del texto.','muted'),
   row(btn('Exportar todo el banco',()=>exportRows('all',all),'',{disabled:!all.length}),btn('Exportar filtrados',()=>exportRows('filtered',found),'',{disabled:!found.length}),
    btn('Importar copia parcial',()=>{d.close();pickFile(showBankPartialImport);},'primary')),
-  h(3,'Selección de fichas'),row(btn('Seleccionar filtradas',()=>{for(const t of found)picked.add(t.id);draw();},'',{disabled:!found.length}),btn('Quitar selección',()=>{picked.clear();draw();})),counter,list,selectedButton);
+  h(3,'Selección de fichas'),row(btn('Seleccionar filtradas',()=>{for(const t of found)picked.add(t.id);draw();},'',{disabled:!found.length}),btn('Quitar selección',()=>{picked.clear();draw();})),counter,list,selectedButton,
+  disclosure('Intercambio para revisión gramatical',p('Exporta una base inmutable y un array de propuestas editable. Las etiquetas nuevas entran como pendientes, sin borrar ni ratificar las anteriores.','muted'),row(btn('Intercambio de etiquetas · filtradas',()=>exportRows('filtered',found,true),'',{disabled:!found.length}),exchangeButton,btn('Importar propuestas gramaticales',()=>{d.close();pickFile(showTagExchangeImport);},'primary'))));
  d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);draw();d.showModal();
 }
 async function showBankPartialImport(raw){
@@ -213,6 +216,38 @@ async function showBankPartialImport(raw){
  }
  d.append(row(h(2,'Revisar copia parcial'),cancel),p(plan.added+' nuevas · '+plan.existing+' idénticas · '+plan.conflicts+' conflictos'),p('Los conflictos se excluyen. No se modifica ni se sustituye ninguna ficha local.','notice'),
  row(btn('Seleccionar nuevas',()=>{for(const r of safeRows)picked.add(r.text.id);draw();}),btn('Quitar selección',()=>{picked.clear();draw();})),info,list,apply);
+ d.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+ d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);draw();d.showModal();
+}
+async function showTagExchangeImport(raw){
+ requireSavedAcademic();workspace.assertWritable();
+ const bundle=await inspectTagExchange(raw),snapshot=await workspace.flush();
+ requireSavedAcademic();await workspace.assertSnapshot(snapshot.revision);
+ const initial=state,plan=planTagExchange(snapshot.state.texts,bundle),picked=new Set();
+ const d=el('dialog',{class:'panel',style:'width:min(820px,95vw);max-height:90vh;overflow:auto'}),list=div('list'),counter=p('','muted');let offset=0,busy=false;
+ const cancel=btn('Cancelar',()=>{if(!busy)d.close();});
+ const apply=btn('Incorporar como pendientes',async()=>{
+  if(busy)return;requireSavedAcademic();workspace.assertWritable();const approved=[...picked];
+  busy=true;cancel.disabled=true;update();
+  try{
+   await workspace.assertSnapshot(snapshot.revision);
+   if(state!==initial||approved.length!==picked.size||approved.some(k=>!picked.has(k)))throw Error('El banco o la selección ha cambiado.');
+   const result=applyTagExchange(state,bundle,approved);store(result.state);await workspace.flush();
+   if(result.ids.length){selected=result.ids[0];bankReveal=true;bankDraft=null;}
+   d.close();render();say(result.added+' evidencias incorporadas como pendientes. Ratifica las que procedan en la ficha.');
+  }finally{busy=false;cancel.disabled=false;update();}
+ },'primary');
+ function update(){counter.textContent=picked.size+' evidencias nuevas seleccionadas';apply.disabled=busy||!picked.size;}
+ function draw(){
+  list.replaceChildren(...plan.rows.slice(offset,offset+BANK_PAGE_SIZE).map(r=>div('item',row(
+   r.status==='add'?el('input',{type:'checkbox',style:'width:auto',checked:picked.has(r.key),'aria-label':r.base.title+' · '+r.tag.concept+' · '+(r.tag.start+1)+'–'+r.tag.end,onchange:e=>{if(e.target.checked)picked.add(r.key);else picked.delete(r.key);update();}}):null,
+   el('strong',{},r.base.title),chip(r.tag.concept),chip(({add:'Nueva',existing:'Registrada',conflict:'Conflicto'})[r.status])),
+   p(r.reason,'muted'),grammarMarkedText(r.base.text,[r.tag]),p(r.tag.ranges.map(x=>(x.start+1)+'–'+x.end).join(' · '),'muted'))));
+  if(plan.rows.length>BANK_PAGE_SIZE)list.append(row(btn('Anterior',()=>{offset=Math.max(0,offset-BANK_PAGE_SIZE);draw();},'',{disabled:offset===0}),chip((offset+1)+'–'+Math.min(offset+BANK_PAGE_SIZE,plan.rows.length)+' de '+plan.rows.length),btn('Siguiente',()=>{offset+=BANK_PAGE_SIZE;draw();},'',{disabled:offset+BANK_PAGE_SIZE>=plan.rows.length})));
+  update();
+ }
+ d.append(row(h(2,'Revisar propuestas gramaticales'),cancel),p(plan.added+' nuevas · '+plan.existing+' registradas · '+plan.conflicts+' conflictos'),p('Las propuestas necesitan ratificación expresa posterior. No se modifican las etiquetas existentes ni los documentos académicos.','notice'),
+ row(btn('Seleccionar nuevas',()=>{for(const r of plan.rows)if(r.status==='add')picked.add(r.key);draw();}),btn('Quitar selección',()=>{picked.clear();draw();})),counter,list,apply);
  d.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
  d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);draw();d.showModal();
 }

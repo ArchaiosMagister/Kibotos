@@ -46,6 +46,7 @@
     "src/notebooks-store.mjs",
     "src/pau-archive.mjs",
     "src/pau-cv.mjs",
+    "src/tag-exchange.mjs",
     "src/teacher-readings.mjs",
     "src/workspace-editor.mjs",
     "src/workspace-layout.mjs",
