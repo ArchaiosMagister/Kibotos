@@ -42,3 +42,21 @@ export function validateTeacherMorphologyPayload(unit,payload,job,evidence){
 export async function verifyTeacherMorphologyHashes(payload){
  for(const r of payload.sourceRefs)ensure(await sha256Text(r.text)===r.textSha256,'Huella bibliográfica alterada.');
 }
+
+// Render only documented fields of the published nine-character tag.
+// Unknown codes remain visible in the raw tag, never become a guessed trait.
+export function describeExternalPostag(tag){
+ if(typeof tag!=='string'||!/^[a-z0-9-]{9}$/u.test(tag))return [];
+ const maps=[
+  {n:'Sustantivo',a:'Adjetivo',p:'Pronombre',l:'Artículo',m:'Numeral',v:'Verbo',d:'Adverbio',r:'Preposición',c:'Conjunción',g:'Partícula',i:'Interjección'},
+  {'1':'1.ª persona','2':'2.ª persona','3':'3.ª persona'},
+  {s:'Singular',p:'Plural',d:'Dual'},
+  {p:'Presente',i:'Imperfecto',f:'Futuro',a:'Aoristo',r:'Perfecto',l:'Pluscuamperfecto'},
+  {i:'Indicativo',s:'Subjuntivo',o:'Optativo',m:'Imperativo',n:'Infinitivo',p:'Participio'},
+  {a:'Activa',m:'Media',p:'Pasiva',e:'Medio-pasiva'},
+  {m:'Masculino',f:'Femenino',n:'Neutro',c:'Común'},
+  {n:'Nominativo',g:'Genitivo',d:'Dativo',a:'Acusativo',v:'Vocativo'},
+  {c:'Comparativo',s:'Superlativo'}
+ ];
+ return [...tag].flatMap((c,i)=>Object.hasOwn(maps[i],c)?[maps[i][c]]:[]);
+}

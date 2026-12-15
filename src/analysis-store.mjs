@@ -160,8 +160,8 @@ export async function openAnalysisStore(){
   async importTeacherMorphology(comparison,now=Date.now()){
    time(now);return this.mergeComparisonBundle(await makeTeacherMorphologyBackup(comparison,now));
   },
-  async mergeComparisonBundle(raw){
-   const bundle=await validateAnalysisBackup(raw);
+  async mergeComparisonBundle(bundle){
+   ensure(bundle?.schema===BACKUP_SCHEMA&&Array.isArray(bundle.units)&&Array.isArray(bundle.jobs)&&Array.isArray(bundle.runs)&&Array.isArray(bundle.reviews)&&!bundle.reviews.length,'Lote de contraste inválido.');
    const unitMap=new Map(bundle.units.map(u=>[u.id,u]));
    ensure(unitMap.size===bundle.units.length&&new Set(bundle.jobs.map(j=>j.key)).size===bundle.jobs.length&&bundle.jobs.length===bundle.runs.length,'Lote de cotejo inválido.');
    return tx(['units','jobs','runs'],'readwrite',async({units,jobs,runs})=>{

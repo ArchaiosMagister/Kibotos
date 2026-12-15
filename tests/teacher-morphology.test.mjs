@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as M from '../src/model.mjs';
+import {sha256Text} from '../src/corpus-units.mjs';
+import {buildTeacherInventory} from '../src/teacher-corpus.mjs';
+import {buildTeacherMorphology,makeTeacherMorphologyBackup,morphologyCoverage} from '../src/teacher-morphology.mjs';
+import {describeExternalPostag} from '../src/teacher-morphology-record.mjs';
+import {validateAnalysisBackup,planAnalysisMerge} from '../src/analysis-backup.mjs';
+const urn='urn:cts:greekLit:tlg0540.tlg001.perseus-grc2',sha='a'.repeat(64),git='b'.repeat(40);
+async function fixture(){
+ const common={author:'Lisias',work:'Discurso',genre:'prose',canonicalUrn:urn,group:'Docente',heading:'Pasaje',literalMarkers:true};
+ async function original(key,ref,paragraphNumber,text,title,scope){
+  const hash=await sha256Text(text);return {...common,key,canonicalRef:ref,canonicalRefs:[ref],reference:ref,title,text,scope,paragraphIndex:paragraphNumber-1,sourceAnchor:{kind:'original',paragraphNumber,start:0,end:text.length,sourceLength:text.length,sourceSha256:hash,textSha256:hash}};
+ }
+ const mixed=await original('lysias:16','16',881,'[16] [ὁ λόγος.] ἡ γυνή.','Mixto','mixed-context-and-reading');
+ const start=mixed.text.indexOf('ἡ'),text=mixed.text.slice(start),extract={...M.clone(mixed),key:'lysias:16:translation',title:'Extracto',text,scope:'translation-candidate',sourceAnchor:{...mixed.sourceAnchor,kind:'extract',start,parentKey:mixed.key,textSha256:await sha256Text(text)}};
+ const other=await original('lysias:17','17',883,'[17] ὁ θεός.','Lectura','translation-candidate');
+ const b={schema:'kibotos/teacher-readings/v1',document:{id:'sha256:'+sha,sha256:sha,filename:'fixture.docx',bytes:100,profile:'cv-2027',redistribution:'local-only'},readings:[mixed,extract,other]};
+ const s=M.emptyState();M.importTeacherReadings(s,b);
+ const parsed={source:{urn,sha256:'c'.repeat(64),edition:'Fixture',url:'https://example.invalid/fixture.xml'},license:'CC BY-SA 4.0',parts:[{ref:'16',text:'ὁ λόγος. ἡ γυνή.'},{ref:'17',text:'ὁ θεός.'}]};
+ const source={id:'fixture',format:'glaux',repo:'fixture/treebank',ref:git,path:'xml/0540-001.xml',url:'https://raw.githubusercontent.com/fixture/treebank/'+git+'/xml/0540-001.xml',blob:git,sha256:'d'.repeat(64),bytes:100,document:'0540-001',editionUrn:urn,license:'CC BY-SA 4.0',attribution:'Fixture',annotationLayer:'manual',referenceAttribute:'div_section',redistribution:'private-comparison-only'};
+ const words=[['16','ὁ','ὁ','l-s---mn-'],['16','λόγος','λόγος','n-s---mn-'],['16','ἡ','ὁ','l-s---fn-'],['16','γυνή','γυνή','n-s---fn-'],['17','ὁ','ὁ','l-s---mn-'],['17','θεός','θεός','n-s---mn-']];
+ const tree={tokens:words.map(([ref,form,lemma,postag],i)=>({id:String(i+1),sentence:ref,ref,form:form.normalize('NFD'),lemma:lemma.normalize('NFD'),postag,relation:'ATR',head:'0',headId:null,analysis:'manual',lexical:true,artificial:false})),sentences:2,analysisCounts:{manual:2},nodeCounts:{manual:6},missingHeads:0};
+ return {s,inventory:await buildTeacherInventory(s.texts),parsed,source,tree};
+}
+test('morphology composes two verified alignments, keeps source tags, and never duplicates extract tokens',async()=>{
+ const {inventory,parsed,source,tree}=await fixture(),c=await buildTeacherMorphology(inventory,parsed,source,tree);
+ assert.deepEqual(c.summary,{units:2,comparedUnits:2,occurrences:6,proposed:6,unproposed:0,translation:4,translationProposed:4,translationUnproposed:0,manual:6,automatic:0,sourceLexical:6,libraryAligned:6,rejected:{caseVariant:0,missingTreebank:0,invalidSource:0},issues:[]});
+ const b=await validateAnalysisBackup(await makeTeacherMorphologyBackup(c,1));
+ assert.equal(b.units.length,2);assert.equal(b.jobs.length,2);assert.equal(b.runs.length,2);assert.deepEqual(b.reviews,[]);
+ assert(b.runs.every(r=>r.kind==='external-morphology'&&r.status==='automatic'&&r.versions.selector==='none'));
+ const proposal=b.runs[0].payload.occurrences[1];assert.equal(proposal.anchor.word,'λόγος');assert.equal(proposal.node.lemma,'λόγος'.normalize('NFD'));assert.equal(proposal.node.postag,'n-s---mn-');assert.equal(proposal.status,'external-proposal');
+ const coverage=morphologyCoverage(inventory,[...b.runs,...b.runs]);assert.deepEqual(coverage.summary,{total:6,proposed:6,translation:4,translationProposed:4,divergent:0});
+ assert(coverage.rows.every(r=>r.proposals.length===1));assert.equal(coverage.rows.find(r=>r.word==='γυνή').translation,true);
+ assert.deepEqual(describeExternalPostag(proposal.node.postag),['Sustantivo','Singular','Masculino','Nominativo']);
+ const p=planAnalysisMerge({units:[],jobs:[],runs:[],reviews:[]},b);assert.equal(p.stats.runs,2);
+});
+test('ambiguous repeats, different case and missing source morphology remain pending; tampered anchors cannot restore',async()=>{
+ const {inventory,parsed,source,tree}=await fixture();
+ const altered=M.clone(tree);altered.tokens.splice(0,0,{...altered.tokens[0],id:'repeat'});altered.tokens.at(-1).form='Θεός';altered.tokens[3].postag='bad';
+ const c=await buildTeacherMorphology(inventory,parsed,source,altered);
+ assert(c.summary.proposed<6);assert(c.summary.translationProposed<4);assert(c.summary.rejected.caseVariant>0);
+ const b=await makeTeacherMorphologyBackup(await buildTeacherMorphology(inventory,parsed,source,tree),1);
+ for(const change of [
+  b=>b.runs[0].payload.occurrences[0].anchor.start++,
+  b=>b.runs[0].payload.occurrences[0].node.postag='bad',
+  b=>b.runs[0].payload.occurrences[0].status='teacher-ratified',
+  b=>b.runs[0].payload.occurrences[0].library.word='θεός',
+  b=>b.runs[0].payload.sourceRefs[0].textSha256='f'.repeat(64)
+ ]){
+  const bad=M.clone(b);change(bad);await assert.rejects(validateAnalysisBackup(bad));
+ }
+});
