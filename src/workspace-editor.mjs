@@ -7,7 +7,7 @@ import {AUTHORITY_KEY,AUTHORITY_MARKER,bootstrapWorkspace,createWorkspaceWriteQu
 const ensure=(ok,msg)=>{if(!ok)throw Error(msg);};
 const legacyMessage='El espacio ya usa IndexedDB. Vuelve a abrir Kibotos; no se modificará el JSON antiguo.';
 export function createEditorWorkspace(storage,locks,{indexed=false,openStore=openWorkspaceStore,channel=null,onChange=()=>{}}={}){
- let db=null,view=null,queue=null,conflict=false,rejected=null,closing=false,rawAtRead=null,markerAtRead=null,announced=null,epoch=0;
+ let db=null,view=null,queue=null,conflict=false,rejected=null,closing=false,rawAtRead=null,markerAtRead=null,announced=null,epoch=0,closePromise=null;
  const notify=()=>onChange();
  const lock=createWorkspaceSession(storage,locks,notify);
  const marker=()=>storage.getItem(AUTHORITY_KEY);
@@ -23,6 +23,7 @@ export function createEditorWorkspace(storage,locks,{indexed=false,openStore=ope
    pending:!!q?.pending&&!q?.failed,failed:!!q?.failed,hasRejected:rejected!==null||!!q?.hasRejected,backend:'IndexedDB',error:q?.error||null};
  }
  async function acquire(){
+  if(closePromise)await closePromise;
   if(!indexed)legacyGuard();
   closing=false;
   return lock.acquire();
@@ -112,10 +113,14 @@ export function createEditorWorkspace(storage,locks,{indexed=false,openStore=ope
    if((h?.revision??null)!==(queue?.status().revision??view.revision)){conflict=true;notify();}
   }catch{if(token===epoch){conflict=true;notify();}}
  }
- async function close(){
+ function close(){
+  if(closePromise)return closePromise;
   closing=true;epoch++;
-  try{if(queue)await queue.close();}catch{retainFailure();}
-  finally{await lock.close();db?.close();db=null;view=null;queue=null;notify();}
+  closePromise=(async()=>{
+   try{if(queue)await queue.close();}catch{retainFailure();}
+   finally{await lock.close();db?.close();db=null;view=null;queue=null;notify();}
+  })().finally(()=>{closePromise=null;});
+  return closePromise;
  }
  async function durableRecovery(){
   // An independent handle must not change the active writer's baseline.
