@@ -6,7 +6,7 @@ import {createCorpusUnit} from './corpus-units.mjs';
 import {buildTeacherInventory,searchTeacherForms,teacherConcordance} from './teacher-corpus.mjs';
 import {collateTeacherInventory} from './teacher-collation.mjs';
 import {teacherBoundaryCandidates} from './teacher-boundary-collation.mjs';
-import {prepareTeacherMorphology,morphologyCoverage,morphologyStatus,filterMorphologyRows,morphologyReviewByAuthor,readTeacherLemmaIndex,searchTeacherLemmas,teacherLemmaConcordance,teacherLemmaFeatureGroups,teacherLemmaFrequencies} from './teacher-morphology.mjs';
+import {prepareTeacherMorphology,morphologyCoverage,morphologyStatus,filterMorphologyRows,morphologyReviewByAuthor,readTeacherLemmaIndex,searchTeacherLemmas,teacherLemmaConcordance,teacherLemmaFeatureGroups,teacherLemmaFrequencies,parseTeacherEtymology,searchTeacherEtymology} from './teacher-morphology.mjs';
 import {describeExternalPostag} from './teacher-morphology-record.mjs';
 import {unitVersionKey} from './analysis-records.mjs';
 import {sha256Text} from './corpus-units.mjs';
@@ -798,7 +798,7 @@ async function printExam(){const snapshot=M.clone(state.exam);if(workspace.statu
 let lexiconEpoch=0;
 function renderLexicon(){
  const epoch=++lexiconEpoch,holder=div('stack',p('Preparando el inventario del corpus…','muted'));
- app.append(h(1,'Léxico de Griego II'),holder);
+ app.append(row(h(1,'Léxico de Griego II'),btn('Banco etimológico',showEtymology)),holder);
  const teacherRows=state.texts.filter(t=>t.origin==='teacher');
  if(!teacherRows.length){holder.replaceChildren(panel(h(2,'Repertorio del corpus'),p('Importa primero las lecturas docentes desde Banco.','muted')));return;}
  safe(async()=>{
@@ -860,7 +860,57 @@ function renderLexicon(){
   draw();await refreshRegistration();
  });
 }
-async function showTeacherLemmas(inventory){
+let etymologyBank=null;
+async function showEtymology(){
+ const d=el('dialog',{class:'panel',style:'width:min(820px,95vw);max-height:90vh;overflow:auto'});
+ const results=div('stack'),message=p('','notice'),coverage=p('Consultando el corpus local…','muted');
+ let query='',language='both',attested=false,offset=0,index=null,inventory=null,request=0;
+ const choose=el('input',{type:'file',accept:'.json,application/json',onchange:async e=>{
+  const file=e.target.files[0];if(!file)return;
+  const id=++request;e.target.value='';
+  try{
+   if(file.size>3000000)throw Error('El fichero supera 3 MB.');
+   const data=parseTeacherEtymology(JSON.parse(await file.text()));
+   if(id!==request||!d.isConnected)return;
+   etymologyBank=data;message.textContent='';reset();
+  }catch(err){if(id===request)message.textContent=err instanceof SyntaxError?'JSON ilegible.':err.message;}
+ }});
+ const only=el('input',{type:'checkbox',style:'width:auto',disabled:true,onchange:e=>{attested=e.target.checked;reset();}});
+ function card(r){
+  const w=r.witness;
+  return div('item',row(el('h3',{lang:'grc'},r.lemma),chip('Pág. '+r.page),
+   ...r.links.map(link=>btn((describeExternalPostag(link.pos+'--------')[0]||link.pos)+' · '+link.count+' en traducción',()=>showTeacherLemmas(inventory,link.key)))),
+   language==='va'?null:el('p',{lang:'es'},'Castellano · '+r.es.join(' · ')),
+   language==='es'?null:el('p',{lang:'ca-valencia'},'Valenciano (propuesta) · '+r.va.join(' · ')),
+   w?p('Uso bilingüe de '+r.es[w.index]+' / '+r.va[w.index]+' · '+w.file+' · pág. '+w.page,'muted'):null);
+ }
+ function reset(){offset=0;draw();}
+ function draw(){
+  if(!etymologyBank){results.replaceChildren(p('Abre un fichero de etimologías de Griego II.','muted'));return;}
+  const rows=searchTeacherEtymology(etymologyBank,index,{query,language,attested});
+  results.replaceChildren(row(chip(rows.length+' familias de '+etymologyBank.rows.length),etymologyBank.source,
+   btn('Retirar de la sesión',()=>{request++;etymologyBank=null;message.textContent='';reset();})),
+   ...rows.slice(offset,offset+20).map(card),
+   rows.length>20?row(btn('Anterior',()=>{offset-=20;draw();},'',{disabled:offset===0}),chip((offset+1)+'–'+Math.min(offset+20,rows.length)),btn('Siguiente',()=>{offset+=20;draw();},'',{disabled:offset+20>=rows.length})):null);
+ }
+ d.append(row(h(2,'Banco etimológico'),btn('Cerrar',()=>d.close())),field('Repertorio privado JSON',choose),
+  p('Consulta docente durante esta sesión. Las coincidencias de lema requieren revisión. Los ejemplos no se trasladan al examen.','muted'),message,
+  row(field('Étimo o helenismo',el('input',{type:'search',oninput:e=>{query=e.target.value;reset();}})),
+  field('Lengua moderna',select([['both','Ambas'],['es','Castellano'],['va','Valenciano']],language,v=>{language=v;reset();}))),
+  el('label',{class:'row'},only,'Con coincidencias en traducción'),coverage,results);
+ d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();draw();
+ try{
+  inventory=await buildTeacherInventory(state.texts.filter(t=>t.origin==='teacher'));
+  if(inventory.records.length){
+   const store=await openAnalysisStore();
+   try{index=await readTeacherLemmaIndex(store,inventory);}finally{store.close();}
+  }
+  only.disabled=!index?.groups.length;
+  coverage.textContent=only.disabled?'Sin anotaciones disponibles para el cotejo.':'Enlaces por lema exacto y categoría de origen. Se excluyen divergencias.';
+  draw();
+ }catch{coverage.textContent='No se pudo consultar el corpus. El repertorio sigue disponible.';}
+}
+async function showTeacherLemmas(inventory,initialKey=null){
  const d=el('dialog',{class:'panel',style:'width:min(980px,95vw);max-height:90vh;overflow:auto'}),content=div('stack',p('Consultando anotaciones locales…','muted'));
  d.append(row(h(2,'Concordancias por lema'),btn('Cerrar',()=>d.close())),content);
  d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();
@@ -910,6 +960,7 @@ async function showTeacherLemmas(inventory){
    row(field('Categoría de origen',select([['','Todas'],...[...new Set(index.groups.map(g=>g.pos))].sort().map(v=>[v,posLabel(v)])],pos,v=>{pos=v;reset();})),field('Orden léxico',select([['frequency','Frecuencia documentada'],['alphabetical','Alfabético'],['forms','Formas distintas']],sort,v=>{sort=v;reset();}))),
    row(el('label',{class:'row'},el('input',{type:'checkbox',checked:true,style:'width:auto',onchange:e=>{translationOnly=e.target.checked;reset();}}),'Sólo traducción'),el('label',{class:'row'},el('input',{type:'checkbox',checked:false,style:'width:auto',onchange:e=>{includeDivergent=e.target.checked;reset();}}),'Incluir lecturas divergentes')),
    summary,div('split',list,detail));draw();
+  if(initialKey)show(initialKey);
  }catch(e){if(d.isConnected)content.replaceChildren(p(e.message||String(e),'notice'));}
 }
 async function showTeacherGrammarAudit(){
@@ -1553,3 +1604,4 @@ async function start(){
  }catch(e){await workspace.close();app.replaceChildren(panel(h(1,'No se ha podido abrir Kibotos'),p(String(e.message||e)),p('Los datos locales no se han sobrescrito.'),btn('Descargar datos locales originales',()=>download('Kibotos-recuperacion.json',localStorage.getItem(M.KEY)||'')),btn('Descargar datos guardados en IndexedDB',downloadDurableRecovery)));app.setAttribute('aria-busy','false');say('Error de inicio',true);}
 }
 start();
+

@@ -251,3 +251,43 @@ export function teacherLemmaFrequencies(index,key){
  const finish=s=>({...s,all:rate(s.all),translation:rate(s.translation)});
  return {key,...finish(total),authors:[...authors.values()].map(finish)};
 }
+
+
+// Private, session-only teaching resource. All lexical links remain candidates.
+export function parseTeacherEtymology(data){
+ const clean=(v,n)=>typeof v==='string'&&v.trim()===v&&v.length>0&&v.length<=n&&!/[\p{C}<>]/u.test(v);
+ const page=n=>Number.isSafeInteger(n)&&n>0&&n<=10000;
+ ensure(data?.schema==='kibotos/etymology/v1'&&clean(data.source,150)&&Array.isArray(data.rows)&&data.rows.length>0&&data.rows.length<=5000,'Repertorio etimológico inválido.');
+ const seen=new Set();
+ const rows=data.rows.map((r,i)=>{
+  const error='Ficha etimológica inválida · '+(i+1);
+  ensure(clean(r?.lemma,80)&&/^\p{Script=Greek}[\p{Script=Greek}\p{M}]*$/u.test(r.lemma)&&page(r.page),error);
+  const lemma=r.lemma.normalize('NFC');
+  ensure(!seen.has(lemma),'Lema repetido en la ficha '+(i+1));seen.add(lemma);
+  const pair=v=>{
+   ensure(Array.isArray(v)&&v.length===2&&v.every(x=>clean(x,80)&&/^\p{Script=Latin}[\p{Script=Latin}\p{M}·’'-]*$/u.test(x)),error);
+   const out=v.map(x=>x.normalize('NFC'));
+   ensure(out[0].toLowerCase()!==out[1].toLowerCase(),error);return out;
+  };
+  const entry={lemma,page:r.page,es:pair(r.es),va:pair(r.va)};
+  if(r.witness!==undefined){
+   const w=r.witness;
+   ensure(clean(w?.file,100)&&page(w.page)&&[0,1].includes(w.index),error);
+   entry.witness={file:w.file,page:w.page,index:w.index};
+  }
+  return entry;
+ });
+ return {source:data.source,rows};
+}
+export function searchTeacherEtymology(bank,index,{query='',language='both',attested=false}={}){
+ const q=query.trim().normalize('NFC'),modern=q.toLowerCase(),groups=new Map();
+ for(const g of index?.groups||[]){
+  const entries=g.entries.filter(e=>e.translation&&e.status==='documented');
+  if(!entries.length)continue;
+  if(!groups.has(g.lemma))groups.set(g.lemma,[]);
+  groups.get(g.lemma).push({key:g.key,pos:g.pos,count:entries.length});
+ }
+ return bank.rows.filter(r=>(!attested||groups.has(r.lemma))&&(!q||r.lemma.includes(q)||
+  ['es','va'].some(k=>(language==='both'||language===k)&&r[k].some(x=>x.toLowerCase().includes(modern)))))
+  .map(r=>({...r,links:groups.get(r.lemma)||[]})).sort((a,b)=>a.lemma.localeCompare(b.lemma,'el'));
+}

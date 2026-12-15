@@ -576,3 +576,27 @@ test('K10c uses whole scope denominators and reports incomplete and absent autho
  const detail=teacherLemmaConcordance(inventory,index,article.key,{includeDivergent:true});
  const group=teacherLemmaFeatureGroups(detail).find(g=>g.postag==='l-s---fn-');assert.equal(group.divergent,1);assert.equal(group.documented,0);
 });
+
+
+test('K10d private examples preserve accents, reject malformed pairs and link only unambiguous translation occurrences',async()=>{
+ const {parseTeacherEtymology,searchTeacherEtymology}=await import('../src/teacher-morphology.mjs');
+ const row={lemma:'γυνή',es:['uno','dos'],va:['un','dos'],page:7,witness:{file:'test.pdf',page:2,index:1}};
+ const data={schema:'kibotos/etymology/v1',source:'Fixture',rows:[row,{lemma:'λόγος',es:['tres','cuatro'],va:['tres','quatre'],page:1}]};
+ const bank=parseTeacherEtymology(data),before=M.clone(bank);
+ for(const change of [{page:0},{lemma:'γυνa'},{es:['UNO','uno']},{va:['un']},{witness:null},{lemma:'<script>'}]){
+  assert.throws(()=>parseTeacherEtymology({...data,rows:[{...row,...change}]}));
+ }
+ assert.throws(()=>parseTeacherEtymology({...data,rows:[row,{...row,lemma:row.lemma.normalize('NFD')}]}));
+ assert.equal(searchTeacherEtymology(bank,null,{query:'γυνη'}).length,0);
+ assert.equal(searchTeacherEtymology(bank,null,{query:'QUATRE',language:'es'}).length,0);
+ assert.equal(searchTeacherEtymology(bank,null,{query:'QUATRE',language:'va'}).length,1);
+ const {inventory,parsed,source,tree}=await fixture(),b=await makeTeacherMorphologyBackup(await buildTeacherMorphology(inventory,parsed,source,tree),1);
+ const index=buildTeacherLemmaIndex(inventory,[...b.runs,...b.runs]);
+ const matches=searchTeacherEtymology(bank,index,{attested:true});
+ assert.equal(matches.length,1);assert.equal(matches[0].lemma,'γυνή');assert.equal(matches[0].links[0].count,1);
+ assert.equal(teacherLemmaConcordance(inventory,index,matches[0].links[0].key).entries[0].word,'γυνή');
+ const other=M.clone(tree);other.tokens[3].postag='a-s---fn-';
+ const alt=await makeTeacherMorphologyBackup(await buildTeacherMorphology(inventory,parsed,{...source,id:'other',blob:'e'.repeat(40),sha256:'f'.repeat(64)},other),2);
+ assert.equal(searchTeacherEtymology(bank,buildTeacherLemmaIndex(inventory,[...b.runs,...alt.runs]),{attested:true}).length,0);
+ assert.deepEqual(bank,before);
+});

@@ -173,3 +173,23 @@ test('teacher-ratified grammar remains searchable with pending proposals disable
  await expect(d.getByText('Ratificada',{exact:true}).first()).toBeVisible();
  expect(await readSaved(page)).toEqual(fixture);
 });
+
+
+test('K10d session-only private etymology remains usable without corpus, rejects broken replacement and clears on reload',async({page})=>{
+ await page.goto('/');await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
+ const baseline=await readSaved(page);
+ await page.locator('nav').getByRole('button',{name:'Léxico',exact:true}).click();
+ const open=()=>page.getByRole('button',{name:'Banco etimológico',exact:true}).click();
+ await open();
+ const d=page.getByRole('dialog'),load=data=>d.getByLabel('Repertorio privado JSON').setInputFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
+ await load({schema:'kibotos/etymology/v1',source:'Fixture',rows:[{lemma:'λόγος',es:['uno','dos'],va:['un','dos'],page:7}]});
+ await expect(d.getByText('λόγος',{exact:true})).toBeVisible();
+ await d.getByLabel('Lengua moderna').selectOption('va');
+ await expect(d.getByText('Castellano · uno · dos')).toHaveCount(0);
+ await d.getByLabel('Étimo o helenismo').fill('uno');await expect(d.getByText('0 familias de 1')).toBeVisible();
+ await d.getByLabel('Étimo o helenismo').fill('λόγος');
+ await load({});await expect(d.getByText('Repertorio etimológico inválido.')).toBeVisible();
+ await expect(d.getByText('λόγος',{exact:true})).toBeVisible();
+ await page.reload();await open();await expect(d.getByText('Abre un fichero de etimologías de Griego II.')).toBeVisible();
+ expect(await readSaved(page)).toEqual(baseline);
+});
