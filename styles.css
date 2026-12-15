@@ -245,6 +245,7 @@ select{max-width:100%;text-overflow:ellipsis}
  .row:has(>.field)>.chip{align-self:flex-end;margin-bottom:.3rem}
  label.row{align-items:center}
  .row>.stack{flex:1 1 12rem;min-width:0}
+ .row>select{flex:1 1 8rem;width:auto;min-width:0}
  .row>.field{flex-basis:135px}
  .row>.field.wide-select{flex-basis:min(100%,24rem)}
  button:not(.word):not(.grammar-remove),.button{
@@ -253,6 +254,7 @@ select{max-width:100%;text-overflow:ellipsis}
  input:not([type=checkbox]):not([type=radio]):not([type=file]),select{
   min-height:var(--control-height);line-height:1.25
  }
+ .topbar nav button:not(.word),.topbar .tools button:not(.word),.topbar .hub-link{min-height:2.15rem}
  textarea{max-width:100%;min-width:0}
  input[type=checkbox],input[type=radio]{
   width:auto;min-width:1em;flex:none;margin:0;accent-color:var(--accent)
