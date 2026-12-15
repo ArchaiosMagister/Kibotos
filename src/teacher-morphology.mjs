@@ -131,3 +131,83 @@ export function morphologyReviewByAuthor(rows){
  }
  return [...groups.values()];
 }
+
+
+// K10a: a documentary concordance, not a lemma selector. The grouping key
+// preserves accents and POS. Homonymous entries sharing both remain unresolved.
+export const TEACHER_LEMMA_INDEX='kibotos/teacher-lemma-index/v1';
+const lemmaIdentity=n=>JSON.stringify([n.lemma.normalize('NFC'),n.postag[0]]);
+const lemmaSort=(a,b)=>a.lemma.localeCompare(b.lemma,'el')||a.pos.localeCompare(b.pos)||a.key.localeCompare(b.key);
+function countLemmaRows(rows){
+ const counts={total:rows.length,documented:0,divergent:0,pending:0};
+ for(const r of rows)counts[morphologyStatus(r)]++;
+ return counts;
+}
+function lemmaScope(r,{translationOnly=true,author=''}={}){
+ return (!translationOnly||r.translation)&&(!author||r.author===author);
+}
+function lemmaEntryScope(r,filters){
+ return lemmaScope(r,filters)&&(filters.includeDivergent||r.status==='documented');
+}
+export function buildTeacherLemmaIndex(inventory,runs){
+ const coverage=morphologyCoverage(inventory,runs),groups=new Map();
+ for(const r of coverage.rows){
+  const status=morphologyStatus(r),choices=new Map();
+  for(const p of r.proposals){
+   const key=lemmaIdentity(p.node);
+   if(!choices.has(key))choices.set(key,[]);
+   choices.get(key).push(p);
+  }
+  for(const [key,proposals] of choices){
+   if(!groups.has(key)){
+    const [lemma,pos]=JSON.parse(key);groups.set(key,{key,lemma,pos,entries:[]});
+   }
+   groups.get(key).entries.push({...r,status,matching:proposals});
+  }
+ }
+ return {schema:TEACHER_LEMMA_INDEX,groups:[...groups.values()].sort(lemmaSort),rows:coverage.rows,authors:[...new Set(coverage.rows.map(r=>r.author))].sort((a,b)=>a.localeCompare(b,'es'))};
+}
+export function searchTeacherLemmas(index,filters={}){
+ const {query='',offset=0,limit=60}=filters;
+ ensure(Number.isSafeInteger(offset)&&offset>=0&&Number.isSafeInteger(limit)&&limit>0&&limit<=200,'Página léxica inválida.');
+ const term=query.trim().normalize('NFC'),scoped=index.rows.filter(r=>lemmaScope(r,filters)),rows=[];
+ for(const g of index.groups){
+  const entries=g.entries.filter(r=>lemmaEntryScope(r,filters));
+  if(!entries.length||term&&!g.lemma.includes(term)&&!entries.some(r=>r.word.normalize('NFC').includes(term)))continue;
+  const documented=entries.filter(r=>r.status==='documented').length,divergent=entries.length-documented;
+  rows.push({key:g.key,lemma:g.lemma,pos:g.pos,documented,divergent,forms:new Set(entries.map(r=>r.word.normalize('NFC'))).size});
+ }
+ rows.sort((a,b)=>b.documented-a.documented||b.divergent-a.divergent||lemmaSort(a,b));
+ return {rows:rows.slice(offset,offset+limit),total:rows.length,offset,nextOffset:offset+limit<rows.length?offset+limit:null,counts:countLemmaRows(scoped)};
+}
+export function teacherLemmaConcordance(inventory,index,key,filters={}){
+ const g=index.groups.find(g=>g.key===key);if(!g)return null;
+ const units=new Map(inventory.units.map(u=>[unitVersionKey(u),u]));
+ const entries=g.entries.filter(r=>lemmaEntryScope(r,filters)).map(r=>{
+  const u=units.get(r.unitId);
+  ensure(u&&u.text.slice(r.start,r.end)===r.word,'Ocurrencia sin ancla literal.');
+  return {...r,text:u.text};
+ });
+ const forms=new Map(),authors=new Map();
+ for(const r of entries){
+  if(!authors.has(r.author))authors.set(r.author,{author:r.author,documented:0,divergent:0});
+  authors.get(r.author)[r.status]++;
+  // Count each reading at most once per original occurrence, even if
+  // several sources or historical runs contain it. Divergent alternatives
+  // are not added to the documented frequency.
+  const tags=new Set(r.matching.map(p=>p.node.postag));
+  for(const postag of tags){
+   const form=r.word.normalize('NFC'),k=JSON.stringify([form,postag]);
+   if(!forms.has(k))forms.set(k,{key:k,form,postag,variants:new Set(),documented:0,divergent:0});
+   const f=forms.get(k);f.variants.add(r.word);f[r.status]++;
+  }
+ }
+ return {key:g.key,lemma:g.lemma,pos:g.pos,documented:entries.filter(r=>r.status==='documented').length,divergent:entries.filter(r=>r.status==='divergent').length,entries,authors:[...authors.values()].sort((a,b)=>a.author.localeCompare(b.author,'es')),forms:[...forms.values()].map(f=>({...f,variants:[...f.variants]})).sort((a,b)=>b.documented-a.documented||b.divergent-a.divergent||a.form.localeCompare(b.form,'el')||a.postag.localeCompare(b.postag))};
+}
+export async function readTeacherLemmaIndex(store,inventory){
+ const ids=new Set(inventory.records.map(r=>r.unitId)),runs=[];
+ if(ids.size)await store.scanRuns((u,r)=>{
+  if(u.layer==='teacher:original'&&ids.has(u.id)&&r.unitId===u.id&&r.kind==='external-morphology'&&r.status==='automatic')runs.push(r);
+ },{kind:'external-morphology'});
+ return buildTeacherLemmaIndex(inventory,runs);
+}

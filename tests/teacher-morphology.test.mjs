@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as M from '../src/model.mjs';
 import {sha256Text} from '../src/corpus-units.mjs';
 import {buildTeacherInventory} from '../src/teacher-corpus.mjs';
-import {buildTeacherMorphology,makeTeacherMorphologyBackup,morphologyCoverage,morphologyStatus,filterMorphologyRows,morphologyReviewByAuthor} from '../src/teacher-morphology.mjs';
+import {buildTeacherMorphology,makeTeacherMorphologyBackup,morphologyCoverage,morphologyStatus,filterMorphologyRows,morphologyReviewByAuthor,buildTeacherLemmaIndex,searchTeacherLemmas,teacherLemmaConcordance,readTeacherLemmaIndex,TEACHER_LEMMA_INDEX} from '../src/teacher-morphology.mjs';
 import {describeExternalPostag,LEGACY_TEACHER_MORPHOLOGY_RULES,TEACHER_MORPHOLOGY_RULES} from '../src/teacher-morphology-record.mjs';
 import {validateAnalysisBackup,planAnalysisMerge} from '../src/analysis-backup.mjs';
 import {projectTeacherGrammar,searchTeacherGrammar,TEACHER_GRAMMAR_REVISION,TEACHER_SYNTAX_REVISION,auditTeacherGrammar,readTeacherGrammarAudit,teacherGrammarCapability,TEACHER_MORPH_CONCEPTS,explicitMorphConcepts,TEACHER_ADDITIONAL_PAIR_CONCEPTS,TEACHER_ADDITIONAL_CLOSED_CONCEPTS,TEACHER_ADDITIONAL_RULE_REVISION,TEACHER_CLASS_REVISION,TEACHER_LEMMA_CLASS_CONCEPTS,TEACHER_FORM_CLASS_CONCEPTS,explicitMorphClassProposals,TEACHER_CONTEXT_CONCEPTS,TEACHER_CONTEXT_RULE_REVISION,TEACHER_ORTHOGRAPHIC_CONCEPTS,TEACHER_ORTHOGRAPHIC_REVISION,explicitOrthographicProposals,TEACHER_RATIFIED_REVISION} from '../src/grammar-search.mjs';
@@ -485,6 +485,57 @@ test('explicit teacher tags remain searchable independently of pending analyses,
  assert.equal(c('all','Elipsis').ratifiedAnchors,2);assert.equal(c('translation','Elipsis').ratifiedAnchors,1);
  assert.equal(c('all','Elipsis').occurrences,0);assert.equal(c('all','Elipsis').manual,0);assert.equal(c('all','Elipsis').status,'documented');assert.equal(c('all','Elipsis').rule,'not-implemented');
  assert.equal(audit.revisions.ratified,TEACHER_RATIFIED_REVISION);assert(!JSON.stringify(audit).includes('φεύγοντος'));assert.deepEqual(f.s,saved);
- const empty=auditTeacherGrammar(baseline,await buildTeacherInventory(baseline.texts),[],taxonomy);
+ const empty=auditTeacherGrammar(baseline.texts,await buildTeacherInventory(baseline.texts),[],taxonomy);
  assert.equal(empty.scopes.all.total.concepts.find(x=>x.concept==='Elipsis').status,'not-implemented');
+});
+
+
+test('K10a groups exact source lemmas by POS and counts original occurrences rather than extracts or source votes',async()=>{
+ const {s,inventory,parsed,source,tree}=await fixture(),backup=await makeTeacherMorphologyBackup(await buildTeacherMorphology(inventory,parsed,source,tree),1);
+ const baseline=M.clone(s),runs=[...backup.runs,...backup.runs],index=buildTeacherLemmaIndex(inventory,runs);
+ assert.equal(index.schema,TEACHER_LEMMA_INDEX);
+ const full=searchTeacherLemmas(index,{translationOnly:false}),tr=searchTeacherLemmas(index);
+ assert.deepEqual(full.counts,{total:6,documented:6,divergent:0,pending:0});
+ assert.deepEqual(tr.counts,{total:4,documented:4,divergent:0,pending:0});
+ const article=full.rows.find(g=>g.lemma==='ὁ');assert.equal(article.documented,3);assert.equal(tr.rows.find(g=>g.key===article.key).documented,2);
+ const concordance=teacherLemmaConcordance(inventory,index,article.key);
+ assert.equal(concordance.entries.length,2);assert.equal(concordance.forms.length,2);
+ assert(concordance.entries.every(r=>r.text.slice(r.start,r.end)===r.word&&r.matching.length===1));
+ assert.equal(concordance.forms.find(f=>f.form==='ἡ').postag,'l-s---fn-');
+ assert.deepEqual(concordance.authors,[{author:'Lisias',documented:2,divergent:0}]);
+ assert.equal(searchTeacherLemmas(index,{query:'ἡ'}).rows[0].lemma,'ὁ');
+ assert.equal(searchTeacherLemmas(index,{query:'γυνή'.normalize('NFD')}).total,1);
+ assert.equal(searchTeacherLemmas(index,{query:'γυνη'}).total,0);
+ assert.equal(searchTeacherLemmas(index,{author:'Platón'}).total,0);
+ assert.equal(searchTeacherLemmas(index,{limit:1}).nextOffset,1);
+ assert.equal(teacherLemmaConcordance(inventory,index,'unknown'),null);
+ const store={scanRuns:async (visit,options)=>{assert.deepEqual(options,{kind:'external-morphology'});for(const r of runs)visit(backup.units.find(u=>u.id===r.unitId),r);}};
+ assert.deepEqual(await readTeacherLemmaIndex(store,inventory),index);
+ assert.deepEqual(s,baseline);
+});
+test('K10a separates ambiguous lemma/POS and tag readings without inflating documented frequencies',async()=>{
+ const {inventory,parsed,source,tree}=await fixture(),first=await makeTeacherMorphologyBackup(await buildTeacherMorphology(inventory,parsed,source,tree),1);
+ const other=M.clone(tree);other.tokens[2].postag='p-s---fn-';other.tokens[5].lemma='θεά';other.tokens[5].postag='n-s---fn-';
+ const second=await makeTeacherMorphologyBackup(await buildTeacherMorphology(inventory,parsed,{...source,id:'other',blob:'e'.repeat(40),sha256:'f'.repeat(64)},other),2);
+ const index=buildTeacherLemmaIndex(inventory,[...first.runs,...second.runs,...second.runs]),found=searchTeacherLemmas(index);
+ assert.deepEqual(found.counts,{total:4,documented:2,divergent:2,pending:0});
+ assert.equal(found.rows.filter(g=>g.lemma==='ὁ').length,1);assert.equal(found.rows.find(g=>g.lemma==='ὁ').documented,1);
+ assert(!found.rows.some(g=>g.lemma==='θεός'||g.lemma==='θεά'));
+ const including=searchTeacherLemmas(index,{includeDivergent:true});
+ const article=including.rows.find(g=>g.lemma==='ὁ'&&g.pos==='l'),pronoun=including.rows.find(g=>g.lemma==='ὁ'&&g.pos==='p');
+ assert.deepEqual([article.documented,article.divergent],[1,1]);assert.deepEqual([pronoun.documented,pronoun.divergent],[0,1]);
+ assert.equal(teacherLemmaConcordance(inventory,index,pronoun.key,{includeDivergent:true}).entries[0].proposals.length,2);
+ const deity=including.rows.find(g=>g.lemma==='θεός');assert.deepEqual([deity.documented,deity.divergent],[0,1]);
+ const empty=searchTeacherLemmas(buildTeacherLemmaIndex(inventory,[]));assert.equal(empty.total,0);assert.equal(empty.counts.pending,4);
+});
+test('K10a retains distinct feature readings of one lemma and one spelling as alternatives, never synthetic paradigm cells',async()=>{
+ const f=await additionalFixture('ὁ παῖς λέγει.',[['l-s---mn-','ATR',2,'ὁ'],['n-s---mn-','SBJ',3,'παῖς'],['v3spia---','PRED',0,'λέγω']]);
+ const a=await makeTeacherMorphologyBackup(await buildTeacherMorphology(f.inventory,f.parsed,f.source,f.tree),1);
+ const other=M.clone(f.tree);other.tokens[1].postag='n-s---mv-';
+ const b=await makeTeacherMorphologyBackup(await buildTeacherMorphology(f.inventory,f.parsed,{...f.source,id:'other',blob:'e'.repeat(40),sha256:'f'.repeat(64)},other),2);
+ const index=buildTeacherLemmaIndex(f.inventory,[...a.runs,...b.runs]);
+ const row=searchTeacherLemmas(index,{includeDivergent:true,query:'παῖς'}).rows[0],detail=teacherLemmaConcordance(f.inventory,index,row.key,{includeDivergent:true});
+ assert.equal(detail.entries.length,1);assert.equal(detail.documented,0);assert.equal(detail.divergent,1);
+ assert.deepEqual(detail.forms.map(f=>[f.postag,f.documented,f.divergent]).sort(),[['n-s---mn-',0,1],['n-s---mv-',0,1]]);
+ assert.equal(teacherLemmaConcordance(f.inventory,index,row.key).entries.length,0);
 });

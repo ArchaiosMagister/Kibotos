@@ -121,6 +121,21 @@ test('K08 imports byte-verified treebank proposals, keeps pending tokens and sur
  await d.getByRole('button',{name:'Buscar evidencias',exact:true}).click();
  await expect(d.getByText(/1 resultados · corpus docente anotado/)).toBeVisible();
  expect(await readSaved(page)).toEqual(fixture.state);expect((await readAnalysis()).runs).toEqual(first.runs);
+ await d.getByRole('button',{name:'Cerrar',exact:true}).click();
+ await page.locator('nav').getByRole('button',{name:'Léxico',exact:true}).click();
+ await page.getByRole('button',{name:'Concordancias por lema',exact:true}).click();d=page.getByRole('dialog');
+ await expect(d.getByRole('heading',{name:'Concordancias por lema'})).toBeVisible();
+ await expect(d.getByText(/1 pendientes sin lema/)).toBeVisible();
+ await d.getByLabel('Buscar lema o forma',{exact:true}).fill('ποιέω');
+ await d.getByRole('button',{name:'ποιέω',exact:true}).click();
+ await expect(d.getByRole('heading',{name:'Formas y rasgos atestiguados'})).toBeVisible();
+ await expect(d.locator('mark')).toHaveText(fixture.contractWord);
+ await d.getByRole('button',{name:fixture.contractWord,exact:true}).click();
+ await expect(d.getByRole('button',{name:'Todas las formas',exact:true})).toBeVisible();
+ await expect(d.locator('mark')).toHaveText(fixture.contractWord);
+ await d.getByLabel('Autor de concordancia',{exact:true}).selectOption('Lisias');
+ await expect(d.getByRole('button',{name:'ποιέω',exact:true})).toBeVisible();
+ expect(await readSaved(page)).toEqual(fixture.state);expect((await readAnalysis()).runs).toEqual(first.runs);
 });
 
 test('teacher-ratified grammar remains searchable with pending proposals disabled',async({page})=>{

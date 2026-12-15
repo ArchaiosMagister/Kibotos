@@ -6,7 +6,7 @@ import {createCorpusUnit} from './corpus-units.mjs';
 import {buildTeacherInventory,searchTeacherForms,teacherConcordance} from './teacher-corpus.mjs';
 import {collateTeacherInventory} from './teacher-collation.mjs';
 import {teacherBoundaryCandidates} from './teacher-boundary-collation.mjs';
-import {prepareTeacherMorphology,morphologyCoverage,morphologyStatus,filterMorphologyRows,morphologyReviewByAuthor} from './teacher-morphology.mjs';
+import {prepareTeacherMorphology,morphologyCoverage,morphologyStatus,filterMorphologyRows,morphologyReviewByAuthor,readTeacherLemmaIndex,searchTeacherLemmas,teacherLemmaConcordance} from './teacher-morphology.mjs';
 import {describeExternalPostag} from './teacher-morphology-record.mjs';
 import {unitVersionKey} from './analysis-records.mjs';
 import {sha256Text} from './corpus-units.mjs';
@@ -853,12 +853,56 @@ function renderLexicon(){
    disclosure('Por obra',...inventory.groups.map(g=>p(g.author+' · '+g.work+': '+g.originals+' originales, '+g.translationOccurrences+'/'+g.occurrences+' ocurrencias'))),
    p('Las ocurrencias de los extractos remiten al original. No se duplican ni se cuentan como otro testimonio. Las formas se agrupan en NFC, sin lematizar ni eliminar acentos.','muted'),
    inventory.issues.length?p(inventory.issues.length+' fichas sin original anclado, excluidas del inventario de análisis.','notice'):null,
-   row(register,registration,btn('Cotejar ediciones',()=>showTeacherCollation(inventory),'',{disabled:!n.originals}),btn('Morfología del corpus',()=>showTeacherMorphology(inventory,refreshRegistration),'',{disabled:!n.originals}),btn('Auditar gramática',showTeacherGrammarAudit,'',{disabled:!n.originals}))),div('split',panel(h(2,'Formas atestiguadas'),
+   row(register,registration,btn('Cotejar ediciones',()=>showTeacherCollation(inventory),'',{disabled:!n.originals}),btn('Morfología del corpus',()=>showTeacherMorphology(inventory,refreshRegistration),'',{disabled:!n.originals}),btn('Auditar gramática',showTeacherGrammarAudit,'',{disabled:!n.originals}),btn('Concordancias por lema',()=>showTeacherLemmas(inventory),'',{disabled:!n.originals}))),div('split',panel(h(2,'Formas atestiguadas'),
     field('Buscar forma griega',el('input',{type:'search',lang:'grc',oninput:e=>{query=e.target.value;reset();}})),
     el('label',{class:'row'},el('input',{type:'checkbox',checked:true,style:'width:auto',onchange:e=>{translationOnly=e.target.checked;reset();}}),'Sólo traducción'),
     summary,list),detail));
   draw();await refreshRegistration();
  });
+}
+async function showTeacherLemmas(inventory){
+ const d=el('dialog',{class:'panel',style:'width:min(980px,95vw);max-height:90vh;overflow:auto'}),content=div('stack',p('Consultando anotaciones locales…','muted'));
+ d.append(row(h(2,'Concordancias por lema'),btn('Cerrar',()=>d.close())),content);
+ d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();
+ try{
+  const store=await openAnalysisStore();let index;
+  try{index=await readTeacherLemmaIndex(store,inventory);}finally{store.close();}
+  if(!d.isConnected)return;
+  let query='',author='',translationOnly=true,includeDivergent=false,offset=0,readingOffset=0,formOffset=0,formFilter='';
+  const list=div('stack'),detail=div('stack'),summary=p('','muted');
+  const scope=()=>({query,author,translationOnly,includeDivergent});
+  const posLabel=pos=>describeExternalPostag(pos+'--------')[0]||'POS '+pos;
+  const provenance=p0=>div('item',row(chip(p0.node.analysis==='manual'?'Manual de origen':'Automática'),chip(p0.source.id)),el('p',{lang:'grc'},p0.node.lemma.normalize('NFC')),p(describeExternalPostag(p0.node.postag).join(' · ')||p0.node.postag),p('Etiqueta '+p0.node.postag+' · nodo '+p0.node.id,'muted'),p(p0.source.attribution+' · '+p0.source.license,'muted'),el('a',{href:p0.source.url,target:'_blank',rel:'noopener noreferrer'},'Fuente anotada'));
+  const detailTitle=(g)=>row(el('h3',{lang:'grc'},g.lemma),chip(posLabel(g.pos)),chip(g.documented+' documentadas'),g.divergent?chip(g.divergent+' divergentes'):null);
+  function show(key){
+   const g=teacherLemmaConcordance(inventory,index,key,scope());if(!g){detail.replaceChildren();return;}
+   const filtered=formFilter?g.entries.filter(r=>r.matching.some(p=>JSON.stringify([r.word.normalize('NFC'),p.node.postag])===formFilter)):g.entries;
+   const formPages=g.forms.slice(formOffset,formOffset+30),matches=filtered.slice(readingOffset,readingOffset+30);
+   detail.replaceChildren(panel(detailTitle(g),p('Lema y categoría de origen; posibles homónimos de la misma categoría no se desambiguan. No es un enunciado escolar ni un lema ratificado.','muted'),
+    disclosure('Por autor',...g.authors.map(x=>p(x.author+': '+x.documented+' documentadas'+(x.divergent?' · '+x.divergent+' divergentes':'')))),
+    h(3,'Formas y rasgos atestiguados'),p('Sólo combinaciones registradas en las fuentes; no se completan paradigmas.','muted'),
+    ...formPages.map(f=>div('item',row(btn(f.form,()=>{formFilter=f.key;readingOffset=0;show(key);}),chip(f.documented+' documentadas'),f.divergent?chip(f.divergent+' divergentes'):null),p(describeExternalPostag(f.postag).join(' · ')||f.postag,'muted'),f.variants.length>1?p(f.variants.join(' · '),'muted'):null)),
+    g.forms.length>30?row(btn('Formas anteriores',()=>{formOffset-=30;show(key);},'',{disabled:formOffset===0}),chip((formOffset+1)+'–'+Math.min(formOffset+30,g.forms.length)+' de '+g.forms.length),btn('Formas siguientes',()=>{formOffset+=30;show(key);},'',{disabled:formOffset+30>=g.forms.length})):null),
+    panel(row(h(3,'Ocurrencias originales'),chip(filtered.length+' ocurrencias'),formFilter?btn('Todas las formas',()=>{formFilter='';readingOffset=0;show(key);}):null),
+    ...matches.map(r=>div('item',row(chip(r.reference),r.author,r.status==='divergent'?chip('Divergente'):null,btn('Ver original',()=>{if(selectBank(r.textId)){for(const k of Object.keys(filters))filters[k]='';d.close();nav('bank');}})),
+     el('p',{lang:'grc',class:'greek'},r.text.slice(0,r.start),el('mark',{},r.word),r.text.slice(r.end)),
+     disclosure('Anotaciones de origen ('+r.proposals.length+')',...r.proposals.map(provenance)))),
+    !filtered.length?p('No hay ocurrencias en este ámbito.','muted'):null,
+    filtered.length>30?row(btn('Ocurrencias anteriores',()=>{readingOffset-=30;show(key);},'',{disabled:readingOffset===0}),chip((readingOffset+1)+'–'+Math.min(readingOffset+30,filtered.length)+' de '+filtered.length),btn('Ocurrencias siguientes',()=>{readingOffset+=30;show(key);},'',{disabled:readingOffset+30>=filtered.length})):null));
+  }
+  function draw(){
+   const found=searchTeacherLemmas(index,{...scope(),offset}),c=found.counts;
+   summary.textContent=found.total+' grupos de lema/categoría · '+c.documented+' ocurrencias documentadas · '+c.divergent+' divergentes · '+c.pending+' pendientes sin lema';
+   list.replaceChildren(...found.rows.map(g=>div('item',row(btn(g.lemma,()=>{readingOffset=0;formOffset=0;formFilter='';show(g.key);}),chip(posLabel(g.pos)),chip(g.documented+' doc.'),g.divergent?chip(g.divergent+' div.'):null),p(g.forms+' formas distintas','muted'))));
+   if(!found.total)list.append(p('No hay coincidencias. Importa anotaciones externas desde Morfología del corpus si aún no las tienes.','muted'));
+   if(found.total>60)list.append(row(btn('Anterior',()=>{offset-=60;draw();},'',{disabled:offset===0}),chip((offset+1)+'–'+Math.min(offset+60,found.total)+' de '+found.total),btn('Siguiente',()=>{offset+=60;draw();},'',{disabled:found.nextOffset===null})));
+  }
+  function reset(){offset=0;readingOffset=0;formOffset=0;formFilter='';detail.replaceChildren();draw();}
+  content.replaceChildren(p('Concordancia documental de las anotaciones externas importadas. Se cuentan originales, no copias de extractos ni votos de fuentes. Las lecturas divergentes son alternativas, no frecuencias confirmadas. No se modifica el banco ni se determina vocabulario exigible.','notice'),
+   row(field('Buscar lema o forma',el('input',{type:'search',lang:'grc',oninput:e=>{query=e.target.value.trim();reset();}})),field('Autor de concordancia',select([['','Todos'],...index.authors.map(v=>[v,v])],author,v=>{author=v;reset();}))),
+   row(el('label',{class:'row'},el('input',{type:'checkbox',checked:true,style:'width:auto',onchange:e=>{translationOnly=e.target.checked;reset();}}),'Sólo traducción'),el('label',{class:'row'},el('input',{type:'checkbox',checked:false,style:'width:auto',onchange:e=>{includeDivergent=e.target.checked;reset();}}),'Incluir lecturas divergentes')),
+   summary,div('split',list,detail));draw();
+ }catch(e){if(d.isConnected)content.replaceChildren(p(e.message||String(e),'notice'));}
 }
 async function showTeacherGrammarAudit(){
  const d=el('dialog',{class:'panel',style:'width:min(980px,95vw);max-height:90vh;overflow:auto'}),content=div('stack',p('Calculando la cobertura local…','muted'));
