@@ -747,14 +747,50 @@ function teacherSyntaxEvidence(unit,projection,run,byOccurrence,wanted){
 // Use the original occurrence identity and project offsets into the actual
 // selectable passage. No grammar is inferred from orthography or an unresolved
 // dependency. Conflicting lemma/tag proposals remain in the morphology queue.
+export const TEACHER_RATIFIED_REVISION='teacher-bank-tag-projection-1';
+// Use only explicit teacher-ratified bank tags with exact literal ranges.
+// Both source and target are verified projections of the same original.
+// Nothing is written back, and a tag is never propagated to another text
+// merely because its words happen to coincide.
+function teacherRatifiedIndex(inventory,units,byId,wanted){
+ const index=new Map();
+ for(const p of inventory.projections){
+  const u=units.get(p.unitId),t=byId.get(p.textId);
+  if(!u||!t||t.origin!=='teacher'||u.text.slice(p.start,p.end)!==t.text)continue;
+  for(const tag of t.tags||[]){
+   if(!wanted.has(tag.concept)||grammarTagState(tag)!=='ratified')continue;
+   const local=grammarTagRanges(t.text,tag);if(!local||!local.length)continue;
+   const primary=local.find(r=>r.start===tag.start&&r.end===tag.end)||local[0];
+   const ranges=local.map(r=>({start:r.start+p.start,end:r.end+p.start,text:r.text}));
+   if(ranges.some(r=>r.start<p.start||r.end>p.end||u.text.slice(r.start,r.end)!==r.text))continue;
+   const key=JSON.stringify([p.unitId,ranges.map(r=>[r.start,r.end])]);
+   if(!index.has(p.unitId))index.set(p.unitId,new Map());
+   const bucket=index.get(p.unitId),identity=JSON.stringify([tag.concept,key]);
+   if(!bucket.has(identity))bucket.set(identity,{concept:tag.concept,ranges,primary:{start:primary.start+p.start,end:primary.end+p.start,text:primary.text},key});
+  }
+ }
+ return index;
+}
+function projectedRatifiedEvidence(index,p,text){
+ const out=[];
+ for(const e of (index.get(p.unitId)||new Map()).values()){
+  if(e.ranges.some(r=>r.start<p.start||r.end>p.end))continue;
+  const local=r=>({start:r.start-p.start,end:r.end-p.start,text:r.text}),ranges=e.ranges.map(local);
+  if(ranges.some(r=>text.slice(r.start,r.end)!==r.text))continue;
+  out.push({concept:e.concept,status:'ratified',primary:local(e.primary),ranges,rule:'etiqueta docente explícita',ruleRevision:TEACHER_RATIFIED_REVISION,sourceAnalysis:'teacher',originalEvidenceKey:e.key});
+ }
+ return out;
+}
 export function projectTeacherGrammar(texts,inventory,runs,concepts,filters={}){
- if(!filters.includePending||!concepts.length)return [];
+ if(!concepts.length)return [];
+ if(!filters.includePending)runs=[];
  const wanted=new Set(concepts.filter(c=>KNOWN.has(c)));
  if(!wanted.size)return [];
  const coverage=morphologyCoverage(inventory,runs);
  const byOccurrence=new Map(coverage.rows.map(r=>[r.id,r]));
  const units=new Map(inventory.units.map(u=>[JSON.stringify([u.key,u.textSha256,u.tokenizer]),u]));
  const byId=new Map(texts.map(t=>[t.id,t])),results=[],runsByUnit=new Map();
+ const ratified=teacherRatifiedIndex(inventory,units,byId,wanted);
  for(const r of runs){if(!runsByUnit.has(r.unitId))runsByUnit.set(r.unitId,[]);runsByUnit.get(r.unitId).push(r);}
  for(const p of inventory.projections){
   // The full corpus searches originals once. Translation scope searches the
@@ -762,7 +798,7 @@ export function projectTeacherGrammar(texts,inventory,runs,concepts,filters={}){
   if(filters.translationOnly?!p.translation:p.kind!=='original')continue;
   const t=byId.get(p.textId),u=units.get(p.unitId);
   if(!t||!u||t.origin!=='teacher'||u.text.slice(p.start,p.end)!==t.text||!grammarMetadataMatch(t,filters))continue;
-  const evidence=[];
+  const evidence=projectedRatifiedEvidence(ratified,p,t.text);
   for(const [i,token] of p.tokens.entries()){
    const r=byOccurrence.get(token.occurrenceId);
    if(!r||r.unitId!==p.unitId||r.word!==token.word||r.start!==token.originalStart||r.end!==token.originalEnd||t.text.slice(token.start,token.end)!==token.word||token.start+p.start!==r.start||token.end+p.start!==r.end||morphologyStatus(r)!=='documented')continue;
@@ -795,12 +831,12 @@ async function readTeacherGrammarRuns(store,inventory){
  return runs;
 }
 export async function searchTeacherGrammar(store,texts,concepts,filters={}){
- if(!filters.includePending||!concepts.length)return [];
- const inventory=await buildTeacherInventory(texts),runs=await readTeacherGrammarRuns(store,inventory);
+ if(!concepts.length)return [];
+ const inventory=await buildTeacherInventory(texts),runs=filters.includePending?await readTeacherGrammarRuns(store,inventory):[];
  return projectTeacherGrammar(texts,inventory,runs,concepts,filters);
 }
 
-export const TEACHER_GRAMMAR_AUDIT='kibotos/teacher-grammar-audit/v1';
+export const TEACHER_GRAMMAR_AUDIT='kibotos/teacher-grammar-audit/v2';
 export function teacherGrammarCapability(concept){
  if(TEACHER_MORPH_CONCEPTS.includes(concept))return 'postag';
  if(TEACHER_LEMMA_CLASS_CONCEPTS.includes(concept))return 'lemma-class';
@@ -827,7 +863,7 @@ export function auditTeacherGrammar(texts,inventory,runs,taxonomy){
  }
  const scopes=[{key:'all',translationOnly:false},{key:'translation',translationOnly:true}];
  function bucket(){
-  return {passages:new Set(),occurrences:new Set(),documented:new Set(),pending:new Set(),divergent:new Set(),closedSpans:new Set(),closedTokens:new Set(),syntaxPassages:new Set(),concepts:new Map(names.map(c=>[c,{passages:new Set(),occurrences:new Set(),anchors:new Set(),manual:new Set(),automatic:new Set()}]))};
+  return {passages:new Set(),occurrences:new Set(),documented:new Set(),pending:new Set(),divergent:new Set(),closedSpans:new Set(),closedTokens:new Set(),syntaxPassages:new Set(),concepts:new Map(names.map(c=>[c,{passages:new Set(),occurrences:new Set(),anchors:new Set(),manual:new Set(),automatic:new Set(),ratifiedAnchors:new Set(),ratifiedPassages:new Set()}]))};
  }
  const aggregate=Object.fromEntries(scopes.map(s=>[s.key,{total:bucket(),authors:new Map(authors.map(a=>[a,bucket()]))}]));
  function each(scope,author,fn){const g=aggregate[scope];fn(g.total);const x=g.authors.get(author);if(x)fn(x);}
@@ -844,6 +880,7 @@ export function auditTeacherGrammar(texts,inventory,runs,taxonomy){
    const signature=JSON.stringify([e.originalOccurrenceId,[...ids].sort()]);
    each(s.key,row.author,x=>{
     const c=x.concepts.get(e.concept);if(!c)return;
+    if(e.status==='ratified'){c.ratifiedAnchors.add(e.originalEvidenceKey);c.ratifiedPassages.add(row.id);return;}
     c.passages.add(row.id);c.occurrences.add(e.originalOccurrenceId);c.anchors.add(signature);
     if(e.sourceAnalysis==='manual')c.manual.add(e.originalOccurrenceId);
     if(e.sourceAnalysis==='auto')c.automatic.add(e.originalOccurrenceId);
@@ -864,14 +901,14 @@ export function auditTeacherGrammar(texts,inventory,runs,taxonomy){
  const count=x=>({
   passages:x.passages.size,occurrences:x.occurrences.size,documented:x.documented.size,pending:x.pending.size,divergent:x.divergent.size,
   closedSpans:x.closedSpans.size,closedTokens:x.closedTokens.size,syntaxPassages:x.syntaxPassages.size,
-  concepts:concepts.map(c=>{const y=x.concepts.get(c.concept);return {...c,passages:y.passages.size,occurrences:y.occurrences.size,anchors:y.anchors.size,manual:y.manual.size,automatic:y.automatic.size,status:c.rule==='not-implemented'?'not-implemented':y.occurrences.size?'documented':'no-evidence'};})
+  concepts:concepts.map(c=>{const y=x.concepts.get(c.concept);return {...c,passages:y.passages.size,occurrences:y.occurrences.size,anchors:y.anchors.size,manual:y.manual.size,automatic:y.automatic.size,ratifiedAnchors:y.ratifiedAnchors.size,ratifiedPassages:y.ratifiedPassages.size,status:y.occurrences.size||y.ratifiedAnchors.size?'documented':c.rule==='not-implemented'?'not-implemented':'no-evidence'};})
  });
  const sources=new Map();
  for(const r of runs)if(units.has(r.unitId)&&r.kind==='external-morphology'&&r.status==='automatic'){
   const p=r.payload,s=p.source,key=JSON.stringify([s.id,s.blob,p.rules]);
   if(!sources.has(key))sources.set(key,{id:s.id,blob:s.blob,sha256:s.sha256,rules:p.rules,layer:s.annotationLayer});
  }
- return {schema:TEACHER_GRAMMAR_AUDIT,revisions:{morphology:TEACHER_GRAMMAR_REVISION,classes:TEACHER_CLASS_REVISION,syntax:TEACHER_SYNTAX_REVISION,orthography:TEACHER_ORTHOGRAPHIC_REVISION},taxonomy:taxonomy.schema,originals:inventory.counts.originals,excluded:inventory.issues.length,sources:[...sources.values()],scopes:Object.fromEntries(scopes.map(s=>{const g=aggregate[s.key];return [s.key,{total:count(g.total),authors:[...g.authors].map(([author,x])=>({author,...count(x)}))}];})),limitations:['Contextual syntax patterns are proposals, not explicit semantic annotations or definitive analyses.','Lemma and form class tables are finite positive rules, not complete paradigms.','No evidence does not establish absence.','Counts are unique original primary occurrences and anchor combinations, not votes from sources.','Manual and automatic source counts can overlap.','Closed spans count distinct complete lexical source sequences; different segmentations may overlap.','No teacher texts, individual annotations, or personal identifiers are included.']};
+ return {schema:TEACHER_GRAMMAR_AUDIT,revisions:{morphology:TEACHER_GRAMMAR_REVISION,classes:TEACHER_CLASS_REVISION,syntax:TEACHER_SYNTAX_REVISION,orthography:TEACHER_ORTHOGRAPHIC_REVISION,ratified:TEACHER_RATIFIED_REVISION},taxonomy:taxonomy.schema,originals:inventory.counts.originals,excluded:inventory.issues.length,sources:[...sources.values()],scopes:Object.fromEntries(scopes.map(s=>{const g=aggregate[s.key];return [s.key,{total:count(g.total),authors:[...g.authors].map(([author,x])=>({author,...count(x)}))}];})),limitations:['Explicit teacher ratifications are counted separately from external evidence, once per original range combination.','Contextual syntax patterns are proposals, not explicit semantic annotations or definitive analyses.','Lemma and form class tables are finite positive rules, not complete paradigms.','No evidence does not establish absence.','Counts are unique original primary occurrences and anchor combinations, not votes from sources.','Manual and automatic source counts can overlap.','Closed spans count distinct complete lexical source sequences; different segmentations may overlap.','No teacher texts, individual annotations, or personal identifiers are included.']};
 }
 export async function readTeacherGrammarAudit(store,texts,taxonomy){
  const inventory=await buildTeacherInventory(texts),runs=await readTeacherGrammarRuns(store,inventory);

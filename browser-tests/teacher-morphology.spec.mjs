@@ -122,3 +122,28 @@ test('K08 imports byte-verified treebank proposals, keeps pending tokens and sur
  await expect(d.getByText(/1 resultados · corpus docente anotado/)).toBeVisible();
  expect(await readSaved(page)).toEqual(fixture.state);expect((await readAnalysis()).runs).toEqual(first.runs);
 });
+
+test('teacher-ratified grammar remains searchable with pending proposals disabled',async({page})=>{
+ await page.goto('/');await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
+ const fixture=await page.evaluate(async()=>{
+  const M=await import('/src/model.mjs'),{sha256Text}=await import('/src/corpus-units.mjs'),{readFixture,saveFixture}=await import('/browser-tests/workspace-fixtures.mjs');
+  const text='ὁ παῖς λέγει.',sha='a'.repeat(64),hash=await sha256Text(text),urn='urn:cts:greekLit:tlg0540.tlg001.perseus-grc2';
+  const reading={key:'lysias:fixture',title:'Lectura ratificada',author:'Lisias',work:'Discurso',genre:'prose',canonicalUrn:urn,canonicalRef:'17',canonicalRefs:['17'],reference:'17',scope:'translation-candidate',paragraphIndex:0,group:'Fixture',heading:'',literalMarkers:false,text,sourceAnchor:{kind:'original',paragraphNumber:1,start:0,end:text.length,sourceLength:text.length,sourceSha256:hash,textSha256:hash}};
+  const s=await readFixture();M.importTeacherReadings(s,{schema:'kibotos/teacher-readings/v1',document:{id:'sha256:'+sha,sha256:sha,filename:'fixture.docx',bytes:100,profile:'cv-2027',redistribution:'local-only'},readings:[reading]});
+  s.texts[0].tags.push({...M.anchorEvidence(text,'Elipsis','λέγει',0),reviewStatus:'teacher-ratified'});
+  await saveFixture(s);return s;
+ });
+ await page.reload();await page.locator('nav').getByRole('button',{name:'Léxico',exact:true}).click();
+ await page.getByRole('button',{name:'Auditar gramática',exact:true}).click();let d=page.getByRole('dialog');
+ await d.getByLabel('Estado de cobertura',{exact:true}).selectOption('documented');
+ await d.getByLabel('Buscar concepto de auditoría',{exact:true}).fill('elipsis');
+ await expect(d.getByText(/1 evidencias ratificadas por el profesor/)).toBeVisible();
+ await d.getByRole('button',{name:'Elipsis',exact:true}).click();
+ d=page.getByRole('dialog');await expect(d.getByLabel('Incluir propuestas pendientes',{exact:true})).not.toBeChecked();
+ await d.getByRole('button',{name:'Buscar evidencias',exact:true}).click();
+ await expect(d.getByText(/1 resultados · corpus docente anotado · sólo ratificadas/)).toBeVisible();
+ await d.getByRole('button',{name:'Lectura ratificada',exact:true}).click();
+ await expect(d.locator('mark')).toHaveText('λέγει');
+ await expect(d.getByText('Ratificada',{exact:true}).first()).toBeVisible();
+ expect(await readSaved(page)).toEqual(fixture);
+});

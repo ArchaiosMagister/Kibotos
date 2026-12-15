@@ -6,7 +6,7 @@ import {buildTeacherInventory} from '../src/teacher-corpus.mjs';
 import {buildTeacherMorphology,makeTeacherMorphologyBackup,morphologyCoverage,morphologyStatus,filterMorphologyRows,morphologyReviewByAuthor} from '../src/teacher-morphology.mjs';
 import {describeExternalPostag,LEGACY_TEACHER_MORPHOLOGY_RULES,TEACHER_MORPHOLOGY_RULES} from '../src/teacher-morphology-record.mjs';
 import {validateAnalysisBackup,planAnalysisMerge} from '../src/analysis-backup.mjs';
-import {projectTeacherGrammar,searchTeacherGrammar,TEACHER_GRAMMAR_REVISION,TEACHER_SYNTAX_REVISION,auditTeacherGrammar,readTeacherGrammarAudit,teacherGrammarCapability,TEACHER_MORPH_CONCEPTS,explicitMorphConcepts,TEACHER_ADDITIONAL_PAIR_CONCEPTS,TEACHER_ADDITIONAL_CLOSED_CONCEPTS,TEACHER_ADDITIONAL_RULE_REVISION,TEACHER_CLASS_REVISION,TEACHER_LEMMA_CLASS_CONCEPTS,TEACHER_FORM_CLASS_CONCEPTS,explicitMorphClassProposals,TEACHER_CONTEXT_CONCEPTS,TEACHER_CONTEXT_RULE_REVISION,TEACHER_ORTHOGRAPHIC_CONCEPTS,TEACHER_ORTHOGRAPHIC_REVISION,explicitOrthographicProposals} from '../src/grammar-search.mjs';
+import {projectTeacherGrammar,searchTeacherGrammar,TEACHER_GRAMMAR_REVISION,TEACHER_SYNTAX_REVISION,auditTeacherGrammar,readTeacherGrammarAudit,teacherGrammarCapability,TEACHER_MORPH_CONCEPTS,explicitMorphConcepts,TEACHER_ADDITIONAL_PAIR_CONCEPTS,TEACHER_ADDITIONAL_CLOSED_CONCEPTS,TEACHER_ADDITIONAL_RULE_REVISION,TEACHER_CLASS_REVISION,TEACHER_LEMMA_CLASS_CONCEPTS,TEACHER_FORM_CLASS_CONCEPTS,explicitMorphClassProposals,TEACHER_CONTEXT_CONCEPTS,TEACHER_CONTEXT_RULE_REVISION,TEACHER_ORTHOGRAPHIC_CONCEPTS,TEACHER_ORTHOGRAPHIC_REVISION,explicitOrthographicProposals,TEACHER_RATIFIED_REVISION} from '../src/grammar-search.mjs';
 import {readFile} from 'node:fs/promises';
 const urn='urn:cts:greekLit:tlg0540.tlg001.perseus-grc2',sha='a'.repeat(64),git='b'.repeat(40);
 async function fixture(){
@@ -184,7 +184,7 @@ test('grammar audit uses the real search rules, counts originals once and export
  assert.equal(all.concepts.length,taxonomy.categories.flatMap(c=>c.concepts).length);
  assert.equal(concept(all,'Artículo').occurrences,2);assert.equal(concept(translation,'Artículo').occurrences,1);
  const gen=concept(translation,'Genitivo absoluto');
- assert.deepEqual(gen,{concept:'Genitivo absoluto',category:'Formas no personales',rule:'closed-sentence',passages:1,occurrences:1,anchors:1,manual:1,automatic:1,status:'documented'});
+ assert.deepEqual(gen,{concept:'Genitivo absoluto',category:'Formas no personales',rule:'closed-sentence',passages:1,occurrences:1,anchors:1,manual:1,automatic:1,ratifiedAnchors:0,ratifiedPassages:0,status:'documented'});
  assert.equal(concept(translation,'Subordinada final').status,'no-evidence');assert.equal(concept(translation,'Participio temporal').status,'no-evidence');
  assert.equal(report.sources.length,2);
  assert(!JSON.stringify(report).includes('φεύγοντος'));assert(!JSON.stringify(report).includes('fixture.docx'));assert(!JSON.stringify(report).includes(inventory.records[0].unitId));
@@ -463,4 +463,28 @@ test('orthographic evidence is exact, distinguishes elision from apostrophes and
  for(const c of TEACHER_ORTHOGRAPHIC_CONCEPTS)assert.equal(teacherGrammarCapability(c),'literal-phenomenon');
  assert.equal(teacherGrammarCapability('Participio condicional'),'not-implemented');
  assert.equal(teacherGrammarCapability('Elipsis'),'not-implemented');
+});
+
+test('explicit teacher tags remain searchable independently of pending analyses, across exact original/extract projections',async()=>{
+ const f=await syntaxFixture(),baseline=M.clone(f.s),original=f.s.texts.find(x=>x.title==='Mixto sintáctico'),extract=f.s.texts.find(x=>x.title==='Extracto sintáctico');
+ const tag=(text,concept,word,status='teacher-ratified')=>({...M.anchorEvidence(text,concept,word,0),reviewStatus:status});
+ original.tags.push(tag(original.text,'Participio condicional','φεύγοντος'),tag(original.text,'Elipsis','ὁ λόγος'),tag(original.text,'Artículo','τοῦ','manual-first-pass'));
+ extract.tags.push(tag(extract.text,'Participio condicional','φεύγοντος'),tag(extract.text,'Elipsis','ἔμεινε'),tag(extract.text,'Participio temporal','φεύγοντος','audited'));
+ const saved=M.clone(f.s),inventory=await buildTeacherInventory(f.s.texts);
+ const full=projectTeacherGrammar(f.s.texts,inventory,[],['Participio condicional','Elipsis'],{includePending:false,mode:'all'});
+ assert.equal(full.length,1);assert.equal(full[0].title,'Mixto sintáctico');assert.equal(full[0].evidence.length,3);
+ assert(full[0].evidence.every(e=>e.status==='ratified'&&e.ruleRevision===TEACHER_RATIFIED_REVISION&&e.ranges.every(r=>full[0].text.slice(r.start,r.end)===r.text)));
+ const tr=await searchTeacherGrammar(null,f.s.texts,['Participio condicional','Elipsis'],{translationOnly:true,mode:'all',includePending:false});
+ assert.equal(tr.length,1);assert.equal(tr[0].title,'Extracto sintáctico');assert.equal(tr[0].evidence.length,2);
+ assert.deepEqual(tr[0].evidence.map(e=>e.primary.text).sort(),['φεύγοντος','ἔμεινε'].sort());
+ assert.equal(projectTeacherGrammar(f.s.texts,inventory,[],['Artículo','Participio temporal'],{includePending:false,mode:'any'}).length,0);
+ const taxonomy=JSON.parse(await readFile(new URL('../data/grammar-taxonomy.json',import.meta.url)));
+ const audit=auditTeacherGrammar(f.s.texts,inventory,[],taxonomy);
+ const c=(s,n)=>audit.scopes[s].total.concepts.find(x=>x.concept===n);
+ assert.equal(c('all','Participio condicional').ratifiedAnchors,1);assert.equal(c('translation','Participio condicional').ratifiedAnchors,1);
+ assert.equal(c('all','Elipsis').ratifiedAnchors,2);assert.equal(c('translation','Elipsis').ratifiedAnchors,1);
+ assert.equal(c('all','Elipsis').occurrences,0);assert.equal(c('all','Elipsis').manual,0);assert.equal(c('all','Elipsis').status,'documented');assert.equal(c('all','Elipsis').rule,'not-implemented');
+ assert.equal(audit.revisions.ratified,TEACHER_RATIFIED_REVISION);assert(!JSON.stringify(audit).includes('φεύγοντος'));assert.deepEqual(f.s,saved);
+ const empty=auditTeacherGrammar(baseline,await buildTeacherInventory(baseline.texts),[],taxonomy);
+ assert.equal(empty.scopes.all.total.concepts.find(x=>x.concept==='Elipsis').status,'not-implemented');
 });

@@ -599,7 +599,8 @@ async function showGrammarSearch(options={}){
    const criteria={...prefs,concepts:[...prefs.concepts]},texts=state.texts;
    const bank=['bank','both'].includes(criteria.scope)?searchBankGrammar(texts,criteria.concepts,criteria):[];
    let corpus=[],teacher=[];
-   if(criteria.scope!=='bank'&&criteria.includePending){
+   if(criteria.scope==='teacher'&&!criteria.includePending)teacher=await searchTeacherGrammar(null,texts,criteria.concepts,criteria);
+   else if(criteria.scope!=='bank'&&criteria.includePending){
     const s=await openAnalysisStore();try{
      if(criteria.scope==='teacher')teacher=await searchTeacherGrammar(s,texts,criteria.concepts,criteria);
      else corpus=await searchExternalGrammar(s,catalog,criteria.concepts,criteria);
@@ -609,7 +610,7 @@ async function showGrammarSearch(options={}){
    if(criteria.unusedOnly)await refreshNotebookUsed();
    results=[...bank,...corpus,...teacher].filter(r=>!criteria.unusedOnly||!academicUseCount({id:r.kind==='corpus'?'':r.id,text:r.text}));
    offset=0;grammarPrefs={...criteria,concepts:[...criteria.concepts]};
-   summary.textContent=criteria.scope==='teacher'?results.length+' resultados · corpus docente anotado'+(!criteria.includePending?' · activa propuestas para consultar el corpus':' · evidencias explícitas; divergencias morfológicas excluidas'):results.length+' resultados · '+results.filter(x=>x.kind==='bank').length+' del banco · '+results.filter(x=>x.kind==='corpus').length+' del corpus anotado'+(criteria.scope!=='bank'&&!criteria.includePending?' · activa propuestas para consultar el corpus':'');
+   summary.textContent=criteria.scope==='teacher'?results.length+' resultados · corpus docente anotado'+(!criteria.includePending?' · sólo ratificadas; activa propuestas para consultar el corpus':' · ratificadas y propuestas; divergencias morfológicas excluidas'):results.length+' resultados · '+results.filter(x=>x.kind==='bank').length+' del banco · '+results.filter(x=>x.kind==='corpus').length+' del corpus anotado'+(criteria.scope!=='bank'&&!criteria.includePending?' · activa propuestas para consultar el corpus':'');
    drawResults();
   }finally{busy=false;searchButton.disabled=false;}
  }
@@ -879,11 +880,11 @@ async function showTeacherGrammarAudit(){
    const filtered=x.concepts.filter(c=>(status==='all'||c.status===status)&&(!query||M.searchKey(c.category+' '+c.concept).includes(M.searchKey(query))));
    body.replaceChildren(panel(row(chip(x.passages+' pasajes'),chip(x.occurrences+' ocurrencias'),chip(x.documented+' documentadas sin divergencia'),chip(x.pending+' pendientes'),chip(x.divergent+' divergentes')),
     p(x.closedSpans+' secuencias cerradas distintas · '+x.closedTokens+' ocurrencias en ellas · '+x.syntaxPassages+' pasajes con propuestas sintácticas','muted')),
-    ...taxonomy.categories.map(g=>({name:g.group,rows:filtered.filter(c=>c.category===g.group)})).filter(g=>g.rows.length).map(g=>panel(h(3,g.name),...g.rows.map(c=>div('item',row(c.occurrences?btn(c.concept,()=>{d.close();return showGrammarSearch({scope:'teacher',concepts:[c.concept],includePending:true,translationOnly:scope==='translation',author,work:'',origin:'',query:'',region:'',year:'',session:'',difficulty:'',unusedOnly:false,mode:'all'});}):el('strong',{},c.concept),chip(stateName[c.status])),
-     p(label[c.rule]+(c.occurrences?' · '+c.occurrences+' ocurrencias principales · '+c.passages+' pasajes · '+c.anchors+' ámbitos de evidencia · '+c.manual+' manuales de origen · '+c.automatic+' automáticas':''),'muted'))))));
+    ...taxonomy.categories.map(g=>({name:g.group,rows:filtered.filter(c=>c.category===g.group)})).filter(g=>g.rows.length).map(g=>panel(h(3,g.name),...g.rows.map(c=>div('item',row((c.occurrences||c.ratifiedAnchors)?btn(c.concept,()=>{d.close();return showGrammarSearch({scope:'teacher',concepts:[c.concept],includePending:!!c.occurrences,translationOnly:scope==='translation',author,work:'',origin:'',query:'',region:'',year:'',session:'',difficulty:'',unusedOnly:false,mode:'all'});}):el('strong',{},c.concept),chip(stateName[c.status])),
+     p(label[c.rule]+(c.occurrences?' · '+c.occurrences+' ocurrencias principales · '+c.passages+' pasajes · '+c.anchors+' ámbitos de evidencia · '+c.manual+' manuales de origen · '+c.automatic+' automáticas':'')+(c.ratifiedAnchors?' · '+c.ratifiedAnchors+' evidencias ratificadas por el profesor en '+c.ratifiedPassages+' pasajes':''),'muted'))))));
    if(!filtered.length)body.append(p('No hay coincidencias.','muted'));
   }
-  content.replaceChildren(p('Auditoría de propuestas externas, no de conocimientos exigibles ni de análisis ratificados. Las listas de clases de lema y forma son parciales. Sin evidencia localizada no significa ausencia de la construcción. Los recuentos de fuentes manuales y automáticas pueden solaparse.','notice'),
+  content.replaceChildren(p('Auditoría de propuestas externas, no de conocimientos exigibles ni de análisis ratificados. Las etiquetas ratificadas expresamente en las fichas del Banco se cuentan aparte, incluidas las de conceptos sin regla automática. Las listas de clases de lema y forma son parciales. Sin evidencia localizada no significa ausencia de la construcción. Los recuentos de fuentes manuales y automáticas pueden solaparse.','notice'),
    row(field('Ámbito de auditoría',select([['translation','Sólo traducción'],['all','Corpus completo']],scope,v=>{scope=v;draw();})),field('Autor de auditoría',select([['','Todos'],...report.scopes.all.authors.map(a=>[a.author,a.author])],author,v=>{author=v;draw();})),field('Estado de cobertura',select([['all','Todos'],['documented','Con evidencias'],['no-evidence','Sin evidencia localizada'],['not-implemented','Sin regla']],status,v=>{status=v;draw();}))),
    row(field('Buscar concepto de auditoría',el('input',{type:'search',oninput:e=>{query=e.target.value.trim();draw();}})),btn('Exportar resumen sin textos',()=>download('Kibotos-auditoria-gramatical.json',JSON.stringify(report,null,2)))),
    summary,report.excluded?p(report.excluded+' fichas sin original anclado, excluidas de la auditoría.','notice'):null,body);draw();
