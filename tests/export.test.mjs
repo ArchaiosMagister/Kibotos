@@ -27,5 +27,5 @@ test('export of historical Greek I document preserves the visible course and que
  const e={...blankExam(),course:'greek1',title:'Histórico'};
  e.a=passage(makeText({title:'Ficha',text:'ὁ λόγος.'}));e.questions[1].prompt='Pregunta histórica intacta';
  const xml=packageParts(e)['word/document.xml'];
- assert.match(xml,/Griego I<\/w:t>/);assert.match(xml,/Pregunta histórica intacta/);
+ assert.match(xml,/Griego I · Examen parcial<\/w:t>/);assert.match(xml,/Pregunta histórica intacta/);
 });

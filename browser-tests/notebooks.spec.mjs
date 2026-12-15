@@ -70,3 +70,24 @@ test('cumulative selection keeps unreviewed cards out and invalidates exact scop
  await expect(page.getByRole('button',{name:'Selección acumulativa',exact:true})).toBeDisabled();
  await page.getByRole('button',{name:'Guardar cuaderno',exact:true}).click();await expect(page.locator('#notebook-save-state')).toHaveText('Guardado');
 });
+
+test('K05: legacy notebook imported intact, read-only even at storage boundary',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
+ const fixture=await page.evaluate(async()=>{
+  const N=await import('/src/notebooks-model.mjs'),M=await import('/src/model.mjs'),{openNotebooks}=await import('/src/notebooks-store.mjs');
+  const db=await openNotebooks();
+  try{
+   const n=N.newNotebook('Cuaderno antiguo');N.addNotebookEntry(n,M.makeText({title:'Ficha antigua',text:'ὁ λόγος.'}));n.course='greek1';
+   const r=N.newRevision(n),bundle={schema:N.NOTEBOOK_BACKUP,notebookId:n.id,headId:r.id,revisions:[r],uses:[]};
+   await db.import(bundle);
+   let blocked=0;for(const f of [()=>db.save({...n,title:'Cambio'},r.id),()=>db.save({...n,course:'greek2'},r.id),()=>db.registerUse(n.id,r.id),()=>db.restore(n.id,r.id,r.id)])try{await f()}catch{blocked++}
+   return {id:n.id,blocked,exact:JSON.stringify(await db.export(n.id))===JSON.stringify(bundle)};
+  }finally{db.close()}
+ });
+ expect(fixture.blocked).toBe(4);expect(fixture.exact).toBe(true);
+ await page.getByRole('button',{name:'Cuadernos',exact:true}).click();
+ await page.getByLabel('Mis cuadernos').selectOption(fixture.id);
+ await expect(page.getByRole('heading',{name:'Cuaderno histórico de Griego I'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Guardar cuaderno',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Exportar cuaderno JSON',exact:true})).toBeVisible();
+});
