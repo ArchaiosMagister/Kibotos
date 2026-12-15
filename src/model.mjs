@@ -56,7 +56,7 @@ export function docxMarks(text,ranges){
 export function validateDocxImport(t){
  const m=t.docxImport,d=m?.document;
  ensure(t.origin==='own'&&m?.schema==='kibotos/docx-reading/v1'&&d&&str(d.filename,500)&&/\.docx$/iu.test(d.filename)&&Number.isSafeInteger(d.bytes)&&d.bytes>0&&d.bytes<=16*1024*1024&&/^[a-f0-9]{64}$/.test(d.sha256)&&d.redistribution==='local-only'&&/^[a-f0-9]{64}$/.test(m.textSha256),'Procedencia Word inválida.');
- const number=n=>Number.isSafeInteger(n)&&n>=1&&n<=5000;
+ const number=n=>Number.isSafeInteger(n)&&n>=1&&n<=10000;
  ensure(Array.isArray(m.paragraphs)&&m.paragraphs.length>=1&&m.paragraphs.length<=5000&&m.paragraphs.every((n,i)=>number(n)&&(i===0||n===m.paragraphs[i-1]+1)),'Párrafos de origen Word inválidos.');
  let last=0;
  ensure(Array.isArray(m.underlines)&&m.underlines.length<=20000&&m.underlines.every(r=>{const ok=r&&Number.isSafeInteger(r.start)&&Number.isSafeInteger(r.end)&&r.start>=last&&r.end>r.start&&r.end<=t.text.length&&r.text===t.text.slice(r.start,r.end);if(ok)last=r.end;return ok;}),'Subrayados Word sin ancla literal.');

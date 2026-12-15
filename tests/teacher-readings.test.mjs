@@ -16,3 +16,21 @@ test('invalid references, repeated keys and absent private source rejected atomi
  const s=M.emptyState(),b=fixture();b.readings[1].canonicalRef='99';assert.throws(()=>M.importTeacherReadings(s,b));assert.equal(s.texts.length,0);
  const c=fixture();c.readings[1].key=c.readings[0].key;assert.throws(()=>M.importTeacherReadings(s,c));assert.throws(()=>M.makeText({origin:'teacher',title:'Inválido',text:'λόγος'}));
 });
+
+import {verifyTeacherBundle,teacherCorpusGroups} from '../src/teacher-readings.mjs';
+import {sha256Text} from '../src/corpus-units.mjs';
+test('K07 exact teacher originals, canonical references and anchored translation extract',async()=>{
+ const b=fixture(),original=b.readings[2];b.readings=[original];original.key='lysias:16';original.canonicalRef='16';original.reference='16';original.canonicalRefs=['16'];original.text='[16] [ὁ λόγος.] ἡ γυνή.';original.paragraphIndex=880;
+ const hash=await sha256Text(original.text),start=original.text.indexOf('ἡ γυνή.');
+ original.sourceAnchor={kind:'original',paragraphNumber:881,start:0,end:original.text.length,sourceLength:original.text.length,sourceSha256:hash,textSha256:hash};
+ const suffix={...M.clone(original),key:'lysias:16:translation',scope:'translation-candidate',text:original.text.slice(start),sourceAnchor:{...original.sourceAnchor,kind:'extract',start,parentKey:original.key,textSha256:await sha256Text(original.text.slice(start))}};
+ b.readings.push(suffix);const verified=await verifyTeacherBundle(b),s=M.emptyState();
+ assert.equal(M.importTeacherReadings(s,verified).added,2);assert.deepEqual(s.texts.map(M.isTranslationEligible),[false,true]);
+ assert.deepEqual(s.texts[1].teacherReading.sourceAnchor,suffix.sourceAnchor);
+ assert.equal(teacherCorpusGroups(s.texts)[0].originals,1);assert.equal(teacherCorpusGroups(s.texts)[0].extracts,1);assert.equal(teacherCorpusGroups(s.texts)[0].candidates,1);
+ assert.equal(M.importTeacherReadings(s,verified).existing,2);
+ const bad=M.clone(b);bad.readings[1].text='ἡ γυνή!';await assert.rejects(verifyTeacherBundle(bad),/extracto no coincide/);
+ const forged=M.clone(b);forged.readings[0].sourceAnchor.sourceSha256=forged.readings[0].sourceAnchor.textSha256='b'.repeat(64);forged.readings[1].sourceAnchor.sourceSha256='b'.repeat(64);await assert.rejects(verifyTeacherBundle(forged),/Huella literal/);
+ const lone=M.clone(b);lone.readings.shift();await assert.rejects(verifyTeacherBundle(lone),/extracto no coincide/);
+ const duplicate=M.clone(b);duplicate.readings.push({...M.clone(original),key:'lysias:16-other'});await assert.rejects(verifyTeacherBundle(duplicate),/Párrafo original duplicado/);
+});

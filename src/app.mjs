@@ -6,7 +6,7 @@ import {createCorpusUnit} from './corpus-units.mjs';
 import {unitVersionKey} from './analysis-records.mjs';
 import {sha256Text} from './corpus-units.mjs';
 import {validateTaxonomy,filterConcepts,stateLabel,searchBankGrammar,searchExternalGrammar,ratifiedTag} from './grammar-search.mjs';
-import {teacherScopeLabel} from './teacher-readings.mjs';
+import {teacherScopeLabel,verifyTeacherBundle,teacherCorpusGroups,teacherCorpusKey} from './teacher-readings.mjs';
 import {clearCvSlot,cvProfileErrors,TOPICS,cvQuestionLocked,setCvQuestionLock,PROFILES} from './pau-cv.mjs';
 import {cvQuestionCandidates,regenerateCvQuestion} from './exam-selection.mjs';
 import {planPassageBankUpdate,planExamBankUpdate,approveExamBankUpdate} from './editorial-update.mjs';
@@ -25,7 +25,7 @@ import {providerLabel,sourceAttribution} from './library-source.mjs';
 import {normalizeCollectionTitle,changeCollectionMembership} from './collections-model.mjs';
 const $=id=>document.getElementById(id);
 const app=$('app'),status=$('status');
-let state,catalog,page='bank',selected='',filters={query:'',author:'',origin:'',tag:'',difficulty:'',region:'',year:'',session:'',collection:''},workIndex=0,workData=null,range=[0,0],libQuery='',libGroup='',libLimit=120,libEditorial=null,libRangeMode=false,notebookProgramOpen=false,activePass='a',installPrompt=null;
+let state,catalog,page='bank',selected='',filters={query:'',author:'',origin:'',tag:'',difficulty:'',region:'',year:'',session:'',collection:'',teacherCorpus:'',teacherScope:''},workIndex=0,workData=null,range=[0,0],libQuery='',libGroup='',libLimit=120,libEditorial=null,libRangeMode=false,notebookProgramOpen=false,activePass='a',installPrompt=null;
 const el=(tag,attrs={},...children)=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(v===null||v===undefined)continue;if(k==='class')n.className=v;else if(k==='text')n.textContent=v;else if(k.startsWith('on'))n.addEventListener(k.slice(2),v);else if(k==='checked'||k==='disabled'||k==='hidden')n[k]=v;else if(k==='value')n.value=v;else n.setAttribute(k,String(v));}for(const c of children.flat(Infinity))if(c!==null&&c!==undefined)n.append(c instanceof Node?c:document.createTextNode(String(c)));return n;};
 const div=(cl,...c)=>el('div',{class:cl},...(cl==='meta'?c.flat(Infinity).filter(x=>x!==''&&x!==null&&x!==undefined).map(x=>typeof x==='string'||typeof x==='number'?el('span',{},x):x):c)),panel=(...c)=>div('panel stack',...c),row=(...c)=>div('row',...c);
 const h=(n,t)=>el('h'+n,{text:t}),p=(t,cl='')=>el('p',{class:cl,text:t});
@@ -104,12 +104,54 @@ function bankInput(value,fn,attrs={}){return input(value,fn,{...attrs,oninput:e=
 function bankArea(value,fn,attrs={}){return textarea(value,fn,{...attrs,oninput:e=>fn(e.target.value)});}
 function renderBank(){
  const search=field('Buscar',el('input',{type:'search',placeholder:'Autor, griego, título…',value:filters.query,oninput:e=>{filters.query=e.target.value;bankOffset=0;bankReveal=false;renderBankList();}}));
- const fields=[field('Autor',select([['','Todos'],...unique(state.texts.map(t=>t.author)).map(x=>[x,x])],filters.author,v=>setFilter('author',v))),field('Procedencia',select([['','Todas'],...Object.entries(tagLabel).filter(([k])=>state.texts.some(t=>t.origin===k))],filters.origin,v=>setFilter('origin',v))),field('Gramática',select([['','Todas'],...M.TAGS.map(t=>[t,t])],filters.tag,v=>setFilter('tag',v)),'wide-select'),field('Dificultad',select([['','Todas'],['?','Sin revisar'],['B','Básica'],['M','Media'],['A','Alta']],filters.difficulty,v=>setFilter('difficulty',v))),field('Colección',select([['','Todas'],...state.collections.map(c=>[c.id,c.title])],filters.collection,v=>setFilter('collection',v)))];
+ const fields=[field('Autor',select([['','Todos'],...unique(state.texts.map(t=>t.author)).map(x=>[x,x])],filters.author,v=>setFilter('author',v))),field('Procedencia',select([['','Todas'],...Object.entries(tagLabel).filter(([k])=>state.texts.some(t=>t.origin===k))],filters.origin,v=>{filters.origin=v;if(v!=='teacher'){filters.teacherCorpus='';filters.teacherScope='';}bankOffset=0;bankReveal=false;render();}))),field('Gramática',select([['','Todas'],...M.TAGS.map(t=>[t,t])],filters.tag,v=>setFilter('tag',v)),'wide-select'),field('Dificultad',select([['','Todas'],['?','Sin revisar'],['B','Básica'],['M','Media'],['A','Alta']],filters.difficulty,v=>setFilter('difficulty',v))),field('Colección',select([['','Todas'],...state.collections.map(c=>[c.id,c.title])],filters.collection,v=>setFilter('collection',v)))];
  bankList=div('list');bankDetail=div('stack');
- const more=disclosure('Más opciones del banco',row(btn('Crear colección',newCollection),btn('Copias parciales',showBankPartial),btn('Importar Word',pickTeacherDocx),btn('Importar lecturas docentes',()=>pickFile(bundle=>{let r;mutate(s=>{r=M.importTeacherReadings(s,bundle);});say(r.added+' lecturas añadidas; '+r.existing+' ya presentes.');})),state.texts.some(t=>t.origin==='library'&&!t.tags.length&&t.difficulty==='?')?btn('Retirar fichas iniciales',showLegacyExamples):null));
+ const groups=teacherCorpusGroups(state.texts);
+ if(groups.length){
+  fields.push(field('Corpus docente',select([['','Todos'],...groups.map(g=>[g.key,g.author+' · '+g.work])],filters.teacherCorpus,v=>{filters.teacherCorpus=v;if(v)filters.origin='teacher';else filters.teacherScope='';bankOffset=0;bankReveal=false;render();})));
+  fields.push(field('Ámbito docente',select([['','Todos'],['translation-candidate','Traducción'],['context-with-translation','Contexto traducido'],['mixed-context-and-reading','Original mixto']],filters.teacherScope,v=>setFilter('teacherScope',v))));
+ }
+ const more=disclosure('Más opciones del banco',row(btn('Crear colección',newCollection),btn('Copias parciales',showBankPartial),btn('Importar Word',pickTeacherDocx),btn('Importar lecturas docentes',()=>pickFile(showTeacherCorpusImport)),state.texts.some(t=>t.origin==='library'&&!t.tags.length&&t.difficulty==='?')?btn('Retirar fichas iniciales',showLegacyExamples):null));
  app.append(div('section-heading',h(1,'Banco de textos'),row(btn('Nuevo texto',()=>{if(selectBank('new'))render();},'primary'),btn('Buscador gramatical',()=>showGrammarSearch()))),
-  div('split bank-layout'+(!state.texts.length?(selected==='new'?' bank-empty-new':' bank-empty'):''),panel(state.texts.length?search:null,state.texts.length?disclosure('Filtros',div('filters',fields),btn('Limpiar filtros',()=>{for(const k of Object.keys(filters))filters[k]='';bankOffset=0;bankReveal=false;render();})):null,bankList,more),bankDetail));
+  div('split bank-layout'+(!state.texts.length?(selected==='new'?' bank-empty-new':' bank-empty'):''),panel(groups.length?teacherCorpusPanel(groups):null,state.texts.length?search:null,state.texts.length?disclosure('Filtros',div('filters',fields),btn('Limpiar filtros',()=>{for(const k of Object.keys(filters))filters[k]='';bankOffset=0;bankReveal=false;render();})):null,bankList,more),bankDetail));
  renderBankList();renderBankDetail();
+}
+function teacherCorpusPanel(groups){
+ const totals=groups.reduce((a,g)=>({originals:a.originals+g.originals,candidates:a.candidates+g.candidates,extracts:a.extracts+g.extracts}),{originals:0,candidates:0,extracts:0});
+ const selectCorpus=(key,scope)=>{
+  for(const k of Object.keys(filters))filters[k]='';
+  filters.origin='teacher';filters.teacherCorpus=key;filters.teacherScope=scope;
+  bankOffset=0;bankReveal=false;render();
+ };
+ return div('stack',row(el('strong',{},'Corpus docente · CV 2027'),chip(totals.originals+' originales'),chip(totals.candidates+' candidatos')),
+  row(btn('Corpus completo',()=>selectCorpus('',''),filters.origin==='teacher'&&!filters.teacherScope?'primary':''),btn('Sólo traducción',()=>selectCorpus('','translation-candidate'),filters.teacherScope==='translation-candidate'&&!filters.teacherCorpus?'primary':'')),
+  disclosure('Obras del corpus',...groups.map(g=>div('item',row(btn(g.author+' · '+g.work,()=>selectCorpus(g.key,'')),btn('Traducción ('+g.candidates+')',()=>selectCorpus(g.key,'translation-candidate'))),p(g.originals+' originales · '+g.context+' contextos · '+g.mixed+' mixtos · '+g.extracts+' extractos','muted'),g.unanchored?p(g.unanchored+' fichas sin ancla de párrafo; conserva el testimonio de origen.','muted'):null))),
+  p('Selección de tu edición docente. No es una certificación independiente del repertorio oficial.','muted'));
+}
+async function showTeacherCorpusImport(raw){
+ requireSavedAcademic();workspace.assertWritable();
+ const bundle=await verifyTeacherBundle(raw),snapshot=await workspace.flush();
+ requireSavedAcademic();await workspace.assertSnapshot(snapshot.revision);
+ const initial=state,draft=M.clone(snapshot.state),report=M.importTeacherReadings(draft,bundle),groups=teacherCorpusGroups(draft.texts.filter(t=>t.teacherReading?.document.id===bundle.document.id));
+ const d=el('dialog',{class:'panel',style:'width:min(760px,95vw);max-height:90vh;overflow:auto'});
+ let busy=false;
+ const cancel=btn('Cancelar',()=>{if(!busy)d.close();});
+ const apply=btn('Incorporar lecturas',async()=>{
+  if(busy)return;requireSavedAcademic();workspace.assertWritable();busy=true;apply.disabled=true;cancel.disabled=true;
+  try{
+   await workspace.assertSnapshot(snapshot.revision);
+   if(state!==initial)throw Error('El banco ha cambiado; repite la revisión.');
+   store(draft);await workspace.flush();
+   for(const k of Object.keys(filters))filters[k]='';filters.origin='teacher';selected='';bankDraft=null;bankOffset=0;bankReveal=false;
+   d.close();nav('bank');say(report.added+' lecturas añadidas; '+report.existing+' ya presentes. Originales intactos.');
+  }finally{busy=false;apply.disabled=false;cancel.disabled=false;}
+ },'primary',{disabled:!report.added});
+ d.append(row(h(2,'Revisar corpus docente'),cancel),p(bundle.document.filename+' · '+bundle.document.profile,'muted'),p(report.added+' nuevas · '+report.existing+' existentes · '+report.candidates+' candidatas de traducción'),
+  ...groups.map(g=>panel(h(3,g.author+' · '+g.work),p(g.originals+' originales · '+g.candidates+' candidatos · '+g.context+' contextos · '+g.mixed+' mixtos · '+g.extracts+' extractos'))),
+  p('Los originales y las referencias se conservan íntegros. Los contextos traducidos y los originales mixtos no son seleccionables como traducción; los extractos se verifican contra su párrafo original. El archivo se importa sólo al dispositivo.','notice'),
+  apply);
+ d.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+ d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();
 }
 async function showLegacyExamples(){
  requireSavedAcademic();workspace.assertWritable();
@@ -142,7 +184,7 @@ async function showLegacyExamples(){
 }
 function filteredBank(s=state){
  const members=filters.collection?new Set(s.collections.find(c=>c.id===filters.collection)?.members||[]):null;
- return M.queryTexts(s.texts,filters).filter(t=>(!filters.region||t.pau?.region===filters.region)&&(!filters.year||String(t.pau?.year)===filters.year)&&(!filters.session||t.pau?.session===filters.session)&&(!members||members.has(t.id)));
+ return M.queryTexts(s.texts,filters).filter(t=>(!filters.region||t.pau?.region===filters.region)&&(!filters.year||String(t.pau?.year)===filters.year)&&(!filters.session||t.pau?.session===filters.session)&&(!members||members.has(t.id))&&(!filters.teacherCorpus||teacherCorpusKey(t)===filters.teacherCorpus)&&(!filters.teacherScope||t.teacherReading?.scope===filters.teacherScope));
 }
 function renderBankList(){
  const found=filteredBank();
@@ -393,7 +435,7 @@ function renderBankDetail(){
   bankDraft=null;selected=id;bankReveal=true;render();
  },'primary'));
  bankDetail.append(t?disclosure('Editar ficha y etiquetas',edit):edit);if(t&&bankDraftDirty())bankDetail.lastElementChild.open=true;
- if(t){const related=bankWitnesses?.related(t)||{literal:[],variants:[]};if(related.literal.length||related.variants.length)bankDetail.append(panel(h(3,'Otros testimonios'),p('Se conservan las referencias originales; las variantes son candidatas, no fusiones.','muted'),...[[related.literal,'Coincidencia literal'],[related.variants,'Variante posible']].flatMap(([items,label])=>items.map(x=>row(chip(label),btn(x.title,()=>{if(selectBank(x.id)){renderBankList();renderBankDetail();}}),x.reference,x.pau?x.pau.year+' · '+x.pau.session:'')))));const uses=academicUseCount(t);bankDetail.prepend(panel(h(2,t.title),div('meta',chip(tagLabel[t.origin]),t.author,t.work,t.reference),p(t.text,'greek'),t.teacherReading?div('stack',p(teacherScopeLabel(t.teacherReading.scope),'notice'),p(t.teacherReading.document.filename+' · '+t.teacherReading.canonicalRef+' · '+t.teacherReading.canonicalUrn,'muted'),p('Testimonio docente privado; no es una delimitación oficial ni una ratificación filológica.','muted')):null,t.source?div('stack',p(t.source.edition,'muted'),el('a',{href:t.source.url,target:'_blank',rel:'noopener'},'Edición TEI · '+t.source.urn),p(sourceAttribution(t.source)+' · '+t.source.license,'muted')):null,uses?row(chip('Usos anteriores: '+uses),btn('Ver usos anteriores',()=>showAcademicUses(t))):null,row(M.isTranslationEligible(t)?btn('Usar como A',()=>toExam(t,'a'),'primary'):null,M.isTranslationEligible(t)?btn('Usar como B',()=>toExam(t,'b')):null,M.isTranslationEligible(t)?btn('Añadir a cuaderno',()=>addToNotebook(t)):null,btn('Crear adaptación',()=>{
+ if(t){const related=bankWitnesses?.related(t)||{literal:[],variants:[]};if(related.literal.length||related.variants.length)bankDetail.append(panel(h(3,'Otros testimonios'),p('Se conservan las referencias originales; las variantes son candidatas, no fusiones.','muted'),...[[related.literal,'Coincidencia literal'],[related.variants,'Variante posible']].flatMap(([items,label])=>items.map(x=>row(chip(label),btn(x.title,()=>{if(selectBank(x.id)){renderBankList();renderBankDetail();}}),x.reference,x.pau?x.pau.year+' · '+x.pau.session:'')))));const uses=academicUseCount(t);bankDetail.prepend(panel(h(2,t.title),div('meta',chip(tagLabel[t.origin]),t.author,t.work,t.reference),p(t.text,'greek'),t.teacherReading?div('stack',p(teacherScopeLabel(t.teacherReading.scope),'notice'),p(t.teacherReading.document.filename+' · '+(t.teacherReading.canonicalRefs||[t.teacherReading.canonicalRef]).join('–')+' · '+t.teacherReading.canonicalUrn,'muted'),t.teacherReading.sourceAnchor?row(chip('Párrafo '+t.teacherReading.sourceAnchor.paragraphNumber),chip(t.teacherReading.sourceAnchor.kind==='original'?'Original íntegro':'Extracto literal'),t.teacherReading.sourceAnchor.kind==='extract'?btn('Ver original',()=>{const parent=state.texts.find(x=>x.origin==='teacher'&&x.teacherReading.document.id===t.teacherReading.document.id&&x.teacherReading.key===t.teacherReading.sourceAnchor.parentKey);if(!parent)throw Error('El original no está en este banco.');if(selectBank(parent.id)){for(const k of Object.keys(filters))filters[k]='';filters.origin='teacher';render();}}):null):null,p('Testimonio docente privado; no es una delimitación oficial ni una ratificación filológica.','muted')):null,t.source?div('stack',p(t.source.edition,'muted'),el('a',{href:t.source.url,target:'_blank',rel:'noopener'},'Edición TEI · '+t.source.urn),p(sourceAttribution(t.source)+' · '+t.source.license,'muted')):null,uses?row(chip('Usos anteriores: '+uses),btn('Ver usos anteriores',()=>showAcademicUses(t))):null,row(M.isTranslationEligible(t)?btn('Usar como A',()=>toExam(t,'a'),'primary'):null,M.isTranslationEligible(t)?btn('Usar como B',()=>toExam(t,'b')):null,M.isTranslationEligible(t)?btn('Añadir a cuaderno',()=>addToNotebook(t)):null,btn('Crear adaptación',()=>{
  if(!selectBank('new'))return;
  const empty={title:'',text:'',author:'',work:'',reference:'',origin:'own',difficulty:'?',tags:[]};
  bankDraft={key:'new',value:{...empty,title:t.title+' · adaptación',text:t.text,author:t.author,work:t.work,reference:t.reference},initial:JSON.stringify(empty),original:null};

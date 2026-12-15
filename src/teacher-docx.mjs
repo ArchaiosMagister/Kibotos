@@ -84,7 +84,7 @@ export function parseTeacherDocxParts(parts,parse=xml=>new DOMParser().parseFrom
    if(!namespaces.includes(e.namespaceURI))continue;
    seen.add(e.localName);
    if(skipped.has(e.localName))continue;
-   if(element(e,'p')){ensure(paragraphs.length<5000,'Demasiados párrafos en el DOCX.');paragraphs.push(literalParagraph(e,styles,paragraphs.length+1));}
+   if(element(e,'p')){ensure(paragraphs.length<10000,'Demasiados párrafos en el DOCX.');paragraphs.push(literalParagraph(e,styles,paragraphs.length+1));}
    else walk(e,depth+1);
   }
  };
@@ -106,7 +106,7 @@ export async function readTeacherDocx(file){
 }
 // The selectors use paragraph numbers as displayed, not offsets in XML.
 export function parseParagraphSelection(spec,total,{contiguous=false,required=false}={}){
- ensure(typeof spec==='string'&&spec.length<=2000&&Number.isSafeInteger(total)&&total>=1&&total<=5000,'Selección de párrafos inválida.');
+ ensure(typeof spec==='string'&&spec.length<=2000&&Number.isSafeInteger(total)&&total>=1&&total<=10000,'Selección de párrafos inválida.');
  if(!spec.trim()){ensure(!required,'Selecciona los párrafos del texto.');return [];}
  const picked=new Set();
  for(const part of spec.trim().split(/\s*,\s*/u)){

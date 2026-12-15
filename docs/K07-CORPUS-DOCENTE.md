@@ -1,0 +1,22 @@
+# K07 · Corpus de traducción del cuaderno docente
+
+El profesor ha indicado que su Cuaderno de Griego II contiene el corpus. La extracción se realiza fuera del repositorio sobre el DOCX original privado (no se versionan textos, glosas, traducciones ni el documento). Formato compatible `kibotos/teacher-readings/v1`, con anclas opcionales del párrafo íntegro, referencia canónica múltiple, SHA-256 del texto y del párrafo de origen, offsets UTF-16 y vínculo de extracto con el original. La importación verifica la huella y coteja los extractos antes de mostrar el plan de altas. Se conserva la compatibilidad con los paquetes docentes anteriores sin anclas. Los conflictos con versiones previas no se sobrescriben.
+
+## Inventario de la edición docente recuperada
+
+| Obra | Originales | Candidatos | Contextos | Mixtos | Extractos |
+|---|---:|---:|---:|---:|---:|
+| Pseudo-Apolodoro, Epítome VII 3–17 | 15 | 15 | 0 | 0 | 0 |
+| Lisias, En defensa de la muerte de Eratóstenes 6–26 | 22 | 17 | 5 | 1 | 1 |
+| Platón, Protágoras 320c–322d | 11 | 11 | 0 | 0 | 0 |
+| Total | 48 | 43 | 5 | 1 | 1 |
+
+El total de importación es 49 fichas; el extracto no se cuenta como otro original. El bloque de Platón 320c–320d se conserva como un solo párrafo con dos referencias. Lisias §17 bis conserva su referencia docente y referencia canónica 17; §§14, 15, 17 bis, 21 y 22 llevan traducción al castellano en el cuaderno y se conservan como contexto excluido de la selección de traducción. §16 tiene un tramo inicial entre corchetes acompañado de traducción; se conserva el original mixto completo y un extracto literal de su tramo no traducido, anclado al original. Los recuentos se hacen por ocurrencias griegas, sin normalización de las lecturas: 2.435 en los originales y 2.172 en los candidatos, incluida una sola vez la parte seleccionable de §16. No se incluyen las traducciones, ejercicios de repaso ni apéndices como textos de examen. Estas decisiones reflejan el cuaderno y no una certificación independiente de las exclusiones oficiales. Mantener separación de cursos: 2027 vigente, 2028 propuesta documental hasta su delimitación efectiva.
+
+## Interfaz
+
+Banco → Más opciones del banco → Importar lecturas docentes. Previsualización de recuentos, alta aditiva, revisión de anclas y protección de originales; filtros por obra y ámbito, acceso del extracto al original, separación entre banco completo y candidatos de traducción. Los textos privados se incorporan sólo al dispositivo por JSON. El repositorio contiene exclusivamente el código, pruebas sintéticas e inventario agregado. Se amplía asimismo el límite de párrafos de Word a 10.000: el cuaderno recuperado contiene 5.211 párrafos XML, superior al límite anterior.
+
+## Próximo paso académico
+
+Cotejo de la edición docente con los testimonios de biblioteca y delimitación oficial exacta; no se modificará el texto docente. Preparar unidades de corpus con identidades y anclas originales, sin contar extractos por duplicado. Anotar morfología y sintaxis por ocurrencia, no por forma aislada. Separar propuestas, ratificaciones docentes, paradigmas atestiguados y etimologías documentadas. No generar solucionarios ni incorporar fuentes privadas a la publicación.
