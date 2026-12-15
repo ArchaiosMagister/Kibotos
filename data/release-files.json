@@ -36,6 +36,7 @@
     "src/corpus-units.mjs",
     "src/docx-zip.mjs",
     "src/dropbox-plan.mjs",
+    "src/dropbox-transport.mjs",
     "src/editorial-update.mjs",
     "src/exam-selection.mjs",
     "src/export-docx.mjs",
