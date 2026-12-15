@@ -192,11 +192,12 @@ async function showBankPartialImport(raw){
  const cancel=btn('Cancelar',()=>{if(!busy)d.close();});
  const apply=btn('Incorporar seleccionadas',async()=>{
   if(busy)return;requireSavedAcademic();workspace.assertWritable();
+  const approved=[...picked];
   busy=true;cancel.disabled=true;apply.disabled=true;
   try{
    await workspace.assertSnapshot(snapshot.revision);
-   if(state!==initial)throw Error('El banco ha cambiado; repite la revisión.');
-   const result=applyBankPartial(state,bundle,[...picked]);
+   if(state!==initial||approved.length!==picked.size||approved.some(id=>!picked.has(id)))throw Error('El banco o la selección ha cambiado; repite la revisión.');
+   const result=applyBankPartial(state,bundle,approved);
    store(result.state);await workspace.flush();
    if(result.ids.length){selected=result.ids[0];bankReveal=true;bankDraft=null;}
    d.close();render();say(result.added+' fichas incorporadas. Las existentes y los documentos académicos no se han modificado.');

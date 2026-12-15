@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import * as M from '../src/model.mjs';
 import {makeBankPartial,inspectBankPartial,planBankPartial,applyBankPartial,canonicalBankJson} from '../src/bank-partial.mjs';
 const own=(id,text,title=id)=>M.makeText({id,title,text});
-const library=(id,text,reference)=>M.makeText({id,title:id,text,origin:'library',author:'Platón',work:'Protágoras',reference,source:{urn:'urn:cts:greekLit:tlg0059.tlg022.perseus-grc2',url:'https://github.com/PerseusDL/canonical-greekLit/blob/master/data/tlg0059/tlg022/tlg0059.tlg022.perseus-grc2.xml',license:'CC BY-SA 3.0',edition:'Perseus'}});
+const library=(id,text,reference)=>M.makeText({id,title:id,text,origin:'library',author:'Platón',work:'Protágoras',reference,source:{urn:'urn:cts:greekLit:tlg0059.tlg022.perseus-grc2',url:'https://raw.githubusercontent.com/PerseusDL/canonical-greekLit/master/data/tlg0059/tlg022/tlg0059.tlg022.perseus-grc2.xml',license:'CC BY-SA 3.0',edition:'Perseus'}});
 test('partial bank exact payload, text fingerprints and canonical object order',async()=>{
- const a=own('a','ὁ λόγος.'),b=own('b','ἡ γυνή.');b.tags=[{concept:'Artículo',evidence:'ἡ',start:0,end:2,reviewStatus:'teacher-ratified'}];b.extra={b:2,a:1};
+ const a=own('a','ὁ λόγος.'),b=own('b','ἡ γυνή.');b.tags=[{concept:'Artículo',evidence:'ἡ',start:0,end:1,reviewStatus:'teacher-ratified'}];b.extra={b:2,a:1};
  const rows=[a,b],bundle=await makeBankPartial(rows,'filtered','2026-12-15T00:00:00Z'),copy=await inspectBankPartial(JSON.parse(JSON.stringify(bundle)));
  assert.deepEqual(copy.texts,rows);assert.equal(copy.scope,'filtered');assert.equal(copy.textHashes[1].id,'b');
  const reordered={...copy,texts:copy.texts.map(t=>Object.fromEntries(Object.entries(t).reverse()))};assert.equal(canonicalBankJson(await inspectBankPartial(reordered)),canonicalBankJson(bundle));
