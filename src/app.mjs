@@ -10,7 +10,7 @@ import {prepareTeacherMorphology,morphologyCoverage,morphologyStatus,filterMorph
 import {describeExternalPostag} from './teacher-morphology-record.mjs';
 import {unitVersionKey} from './analysis-records.mjs';
 import {sha256Text} from './corpus-units.mjs';
-import {validateTaxonomy,filterConcepts,stateLabel,searchBankGrammar,searchExternalGrammar,ratifiedTag} from './grammar-search.mjs';
+import {validateTaxonomy,filterConcepts,stateLabel,searchBankGrammar,searchExternalGrammar,searchTeacherGrammar,ratifiedTag} from './grammar-search.mjs';
 import {teacherScopeLabel,verifyTeacherBundle,teacherCorpusGroups,teacherCorpusKey} from './teacher-readings.mjs';
 import {clearCvSlot,cvProfileErrors,TOPICS,cvQuestionLocked,setCvQuestionLock,PROFILES} from './pau-cv.mjs';
 import {cvQuestionCandidates,regenerateCvQuestion} from './exam-selection.mjs';
@@ -545,7 +545,7 @@ function grammarMarkedText(text,evidence){
  let from=0;for(const r of merged){node.append(text.slice(from,r.start),el('mark',{},text.slice(r.start,r.end)));from=r.end;}node.append(text.slice(from));return node;
 }
 async function grammarResultPassage(result){
- if(result.kind==='bank'){
+ if(result.kind==='bank'||result.kind==='teacher'){
   const t=state.texts.find(x=>x.id===result.id);if(!t||t.text!==result.text)throw Error('La ficha ha cambiado: repite la búsqueda.');return t;
  }
  const w=catalog.find(x=>x.urn===result.urn&&x.sha256===result.editionSha256);
@@ -597,16 +597,19 @@ async function showGrammarSearch(options={}){
   if(busy)return;busy=true;searchButton.disabled=true;list.replaceChildren();detail.replaceChildren();summary.textContent='Buscando evidencias…';
   try{
    const criteria={...prefs,concepts:[...prefs.concepts]},texts=state.texts;
-   const bank=criteria.scope==='corpus'?[]:searchBankGrammar(texts,criteria.concepts,criteria);
-   let corpus=[];
+   const bank=['bank','both'].includes(criteria.scope)?searchBankGrammar(texts,criteria.concepts,criteria):[];
+   let corpus=[],teacher=[];
    if(criteria.scope!=='bank'&&criteria.includePending){
-    const s=await openAnalysisStore();try{corpus=await searchExternalGrammar(s,catalog,criteria.concepts,criteria);}finally{s.close();}
+    const s=await openAnalysisStore();try{
+     if(criteria.scope==='teacher')teacher=await searchTeacherGrammar(s,texts,criteria.concepts,criteria);
+     else corpus=await searchExternalGrammar(s,catalog,criteria.concepts,criteria);
+    }finally{s.close();}
    }
    if(!d.isConnected)return;
    if(criteria.unusedOnly)await refreshNotebookUsed();
-   results=[...bank,...corpus].filter(r=>!criteria.unusedOnly||!academicUseCount({id:r.kind==='bank'?r.id:'',text:r.text}));
+   results=[...bank,...corpus,...teacher].filter(r=>!criteria.unusedOnly||!academicUseCount({id:r.kind==='corpus'?'':r.id,text:r.text}));
    offset=0;grammarPrefs={...criteria,concepts:[...criteria.concepts]};
-   summary.textContent=results.length+' resultados · '+results.filter(x=>x.kind==='bank').length+' del banco · '+results.filter(x=>x.kind==='corpus').length+' del corpus anotado'+(criteria.scope!=='bank'&&!criteria.includePending?' · activa propuestas para consultar el corpus':'');
+   summary.textContent=criteria.scope==='teacher'?results.length+' resultados · corpus docente anotado'+(!criteria.includePending?' · activa propuestas para consultar el corpus':' · rasgos explícitos; divergencias excluidas'):results.length+' resultados · '+results.filter(x=>x.kind==='bank').length+' del banco · '+results.filter(x=>x.kind==='corpus').length+' del corpus anotado'+(criteria.scope!=='bank'&&!criteria.includePending?' · activa propuestas para consultar el corpus':'');
    drawResults();
   }finally{busy=false;searchButton.disabled=false;}
  }
@@ -615,7 +618,7 @@ async function showGrammarSearch(options={}){
   if(!results.length){list.append(p('Sin evidencias registradas para esta consulta. No equivale a ausencia gramatical.','muted'));return;}
   for(const r of results.slice(offset,offset+40)){
    const concepts=[...new Set(r.evidence.map(e=>e.concept))],statuses=[...new Set(r.evidence.map(e=>e.status))];
-   list.append(div('item',btn(r.title,()=>showResult(r)),div('meta',chip(r.kind==='bank'?tagLabel[r.origin]:'Corpus anotado'),...statuses.map(s=>chip(stateLabel(s))),r.reference),p(concepts.join(' · '),'muted'),p(r.text,'greek')));
+   list.append(div('item',btn(r.title,()=>showResult(r)),div('meta',chip(r.kind==='teacher'?'Corpus docente anotado':r.kind==='bank'?tagLabel[r.origin]:'Corpus anotado'),...statuses.map(s=>chip(stateLabel(s))),r.reference),p(concepts.join(' · '),'muted'),p(r.text,'greek')));
   }
   if(results.length>40)list.append(row(btn('Anterior',()=>{offset=Math.max(0,offset-40);drawResults();},'',{disabled:offset===0}),chip((offset+1)+'–'+Math.min(offset+40,results.length)+' / '+results.length),btn('Siguiente',()=>{offset+=40;drawResults();},'',{disabled:offset+40>=results.length})));
  }
@@ -625,15 +628,15 @@ async function showGrammarSearch(options={}){
    const t=await grammarResultPassage(r);if(!M.isTranslationEligible(t))throw Error('Texto no habilitado para traducción.');
    close();await toExam(t,slot);
   };
-  detail.replaceChildren(panel(h(2,r.title),div('meta',r.author,r.work,r.reference,chip(r.kind==='corpus'?'Corpus anotado':tagLabel[r.origin])),grammarMarkedText(r.text,r.evidence),
-   row(r.kind==='bank'?btn('Abrir ficha',()=>{if(selectBank(r.id)){close();nav('bank');}}):btn('Guardar en banco',async()=>{const t=await saveGrammarCorpus(r);say('Ficha guardada sin confirmar propuestas.');if(selectBank(t.id)){close();nav('bank');}}),
+  detail.replaceChildren(panel(h(2,r.title),div('meta',r.author,r.work,r.reference,chip(r.kind==='teacher'?'Corpus docente anotado':r.kind==='corpus'?'Corpus anotado':tagLabel[r.origin])),grammarMarkedText(r.text,r.evidence),
+   row(r.kind!=='corpus'?btn('Abrir ficha',()=>{if(selectBank(r.id)){close();nav('bank');}}):btn('Guardar en banco',async()=>{const t=await saveGrammarCorpus(r);say('Ficha guardada sin confirmar propuestas.');if(selectBank(t.id)){close();nav('bank');}}),
     eligible?btn('Usar como A',()=>open('a'),'primary'):null,eligible?btn('Usar como B',()=>open('b')):null,eligible?btn('Añadir a cuaderno',async()=>{const t=await grammarResultPassage(r);close();await addToNotebook(t);}):null)),
    panel(h(3,'Evidencias ('+r.evidence.length+')'),p('Las marcas muestran posiciones literales. Una propuesta no es una ratificación.','muted'),...r.evidence.map(e=>div('item',row(chip(e.concept),chip(stateLabel(e.status)),e.sourceId?chip(e.sourceId):null),p(e.ranges.length?e.ranges.map(x=>x.text).join(' … '):e.evidence||'Sin posición inequívoca','greek grammar-result-text'),e.ranges.length?div('meta',e.ranges.map(x=>(x.start+1)+'–'+x.end).join(' · ')):p('Sin ancla inequívoca','muted'),e.rule?p(e.rule+' · '+(e.sourceAnalysis||'')+' · '+(e.ruleRevision||''),'muted'):null,e.sourceSemantic?p('Etiqueta SG original: '+e.sourceSemantic,'muted'):null,e.sourceUrl?el('a',{href:e.sourceUrl,target:'_blank',rel:'noopener'},'Fuente de la propuesta'):null,
     r.kind==='corpus'&&e.status==='external'?btn('Confirmar esta etiqueta',async()=>{if(!confirm('¿Ratificar únicamente esta evidencia y guardarla en la ficha del banco? La anotación de origen se conserva.'))return;const t=await saveGrammarCorpus(r,e);say('Etiqueta ratificada en '+t.title+'.');}):null))));
  }
  d.append(row(h(2,'Buscador gramatical'),btn('Cerrar',close)),
   panel(row(gfield('Buscar concepto',conceptSearch),gfield('Concepto',conceptPicker),gfield('Coincidencia',select([['all','Todos los conceptos'],['any','Alguno de los conceptos']],prefs.mode,v=>prefs.mode=v))),chosen,
-   row(gfield('Ámbito',select([['bank','Banco docente'],['corpus','Corpus anotado'],['both','Banco y corpus']],prefs.scope,v=>prefs.scope=v)),el('label',{class:'row'},pending,'Incluir propuestas pendientes'),el('label',{class:'row'},trans,'Solo traducción'),el('label',{class:'row'},used,'Excluir usados')),
+   row(gfield('Ámbito',select([['bank','Banco docente'],['teacher','Corpus docente anotado'],['corpus','Corpus anotado'],['both','Banco y corpus']],prefs.scope,v=>prefs.scope=v)),el('label',{class:'row'},pending,'Incluir propuestas pendientes'),el('label',{class:'row'},trans,'Solo traducción'),el('label',{class:'row'},used,'Excluir usados')),
    row(gfield('Buscar texto o referencia',input(prefs.query,v=>prefs.query=v,{type:'search'})),combo('author','Autor',metadata().map(t=>t.author)),combo('work','Obra',metadata().map(t=>t.work)),gfield('Procedencia',select([['','Todas'],...Object.entries(tagLabel)],prefs.origin,v=>prefs.origin=v))),
    el('details',{},el('summary',{},'Dificultad'),row(gfield('Dificultad',select([['','Todas'],['?','Sin revisar'],['B','Básica'],['M','Media'],['A','Alta']],prefs.difficulty,v=>prefs.difficulty=v)))),
    row(searchButton,summary)),div('split',panel(list),detail));

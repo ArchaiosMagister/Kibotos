@@ -6,6 +6,7 @@ import {buildTeacherInventory} from '../src/teacher-corpus.mjs';
 import {buildTeacherMorphology,makeTeacherMorphologyBackup,morphologyCoverage,morphologyStatus,filterMorphologyRows,morphologyReviewByAuthor} from '../src/teacher-morphology.mjs';
 import {describeExternalPostag} from '../src/teacher-morphology-record.mjs';
 import {validateAnalysisBackup,planAnalysisMerge} from '../src/analysis-backup.mjs';
+import {projectTeacherGrammar,searchTeacherGrammar,TEACHER_GRAMMAR_REVISION} from '../src/grammar-search.mjs';
 const urn='urn:cts:greekLit:tlg0540.tlg001.perseus-grc2',sha='a'.repeat(64),git='b'.repeat(40);
 async function fixture(){
  const common={author:'Lisias',work:'Discurso',genre:'prose',canonicalUrn:urn,group:'Docente',heading:'Pasaje',literalMarkers:true};
@@ -70,4 +71,37 @@ test('review counts unique occurrences, distinguishes divergence from multiple a
  assert.deepEqual(morphologyReviewByAuthor(coverage.rows),[{author:'Lisias',all:{total:6,proposed:6,pending:0,divergent:1,manual:6,automatic:6},translation:{total:4,proposed:4,pending:0,divergent:1,manual:4,automatic:4}}]);
  const partial=morphologyCoverage(inventory,first.runs.slice(0,1));
  assert.equal(filterMorphologyRows(partial.rows,{status:'pending'}).length,2);
+});
+
+test('teacher grammar search projects exact anchors to translation extracts, excludes context and unresolved syntax',async()=>{
+ const {s,inventory,parsed,source,tree}=await fixture(),backup=await makeTeacherMorphologyBackup(await buildTeacherMorphology(inventory,parsed,source,tree),1);
+ const baseline=M.clone(s),filters={includePending:true,translationOnly:true};
+ const store={scanRuns:async (visitor,options)=>{assert.deepEqual(options,{kind:'external-morphology'});for(const r of backup.runs)visitor(backup.units.find(u=>u.id===r.unitId),r);}};
+ assert.deepEqual(await searchTeacherGrammar(store,s.texts,['Artículo'],{}),[]);
+ const rows=await searchTeacherGrammar(store,s.texts,['Artículo'],filters);
+ assert.deepEqual(rows.map(r=>r.title).sort(),['Extracto','Lectura']);
+ const extract=rows.find(r=>r.title==='Extracto'),e=extract.evidence[0];
+ assert.equal(extract.evidence.length,1);assert.deepEqual(e.primary,{start:0,end:1,text:'ἡ'});assert.equal(e.originalOccurrenceId,inventory.records[0].occurrences[2].id);
+ assert.equal(e.status,'external');assert.equal(e.ruleRevision,TEACHER_GRAMMAR_REVISION);assert.equal(e.sourceNode,'3');assert.equal(e.runKey,backup.runs[0].key);
+ assert.deepEqual(rows.flatMap(r=>r.evidence).map(e=>e.primary.text).sort(),['ἡ','ὁ'].sort());
+ const full=projectTeacherGrammar(s.texts,inventory,[...backup.runs,...backup.runs],['Artículo'],{includePending:true});
+ assert.deepEqual(full.map(r=>r.title).sort(),['Lectura','Mixto']);assert.equal(full.flatMap(r=>r.evidence).length,3);
+ assert.deepEqual(projectTeacherGrammar(s.texts,inventory,backup.runs,['Artículo','Genitivo absoluto'],filters),[]);
+ assert.equal(projectTeacherGrammar(s.texts,inventory,backup.runs,['Artículo','Genitivo absoluto'],{...filters,mode:'any'}).length,2);
+ assert.deepEqual(projectTeacherGrammar(s.texts,inventory,backup.runs,['Artículo'],{...filters,author:'Platón'}),[]);
+ assert.deepEqual(projectTeacherGrammar(s.texts,inventory,backup.runs,['Artículo'],{...filters,origin:'library'}),[]);
+ assert.deepEqual(s,baseline);
+ const changed=M.clone(s.texts);changed.find(t=>t.id===extract.id).text='ὁ γυνή.';
+ assert.equal(projectTeacherGrammar(changed,inventory,backup.runs,['Artículo'],filters).length,1);
+});
+test('teacher grammar keeps disagreements in morphology review rather than combining incompatible readings',async()=>{
+ const {s,inventory,parsed,source,tree}=await fixture();
+ const first=await makeTeacherMorphologyBackup(await buildTeacherMorphology(inventory,parsed,source,tree),1);
+ const other=M.clone(tree);other.tokens[2].postag='p-s---fn-';
+ const secondSource={...source,id:'fixture-other',blob:'e'.repeat(40),sha256:'f'.repeat(64)};
+ const second=await makeTeacherMorphologyBackup(await buildTeacherMorphology(inventory,parsed,secondSource,other),2);
+ const rows=projectTeacherGrammar(s.texts,inventory,[...first.runs,...second.runs],['Artículo'],{includePending:true,translationOnly:true});
+ assert.deepEqual(rows.map(r=>r.title),['Lectura']);
+ assert.equal(rows[0].evidence.length,2);
+ assert.deepEqual(projectTeacherGrammar(s.texts,inventory,[...first.runs,...second.runs],['Pronombres'],{includePending:true,translationOnly:true}),[]);
 });

@@ -2,6 +2,8 @@
 import {TAGS,searchKey,grammarTagState,grammarTagRanges,isTranslationEligible} from './model.mjs';
 import {ALIGNMENT_REVISION} from './annotation-alignment.mjs';
 import {SEMANTIC_REVISION} from './external-annotations.mjs';
+import {buildTeacherInventory} from './teacher-corpus.mjs';
+import {morphologyCoverage,morphologyStatus} from './teacher-morphology.mjs';
 export const GRAMMAR_RULE_REVISION='agdt-explicit-2';
 const BASIC_RULE_REVISION='agdt-explicit-1';
 export const COMPLEX_CONCEPTS=Object.freeze(['Genitivo absoluto','Participio concertado','Participio atributivo','Participio sustantivado','Participio predicativo','Participio completivo','Infinitivo articular','Acusativo con infinitivo','Infinitivo no concertado','Subordinada de relativo','Subordinada completiva','Subordinada temporal','Subordinada causal','Subordinada final','Subordinada condicional','Subordinada consecutiva','Infinitivo consecutivo']);
@@ -244,4 +246,48 @@ export function ratifiedTag(text,proposal){
  const tag={concept:proposal.concept,evidence:p.text,start:p.start,end:p.end,ranges:proposal.ranges.map(r=>({...r})),reviewStatus:'teacher-ratified',provenance:{type:'external-confirmed-by-teacher',sourceId:proposal.sourceId,sourceUrl:proposal.sourceUrl,sourceLicense:proposal.sourceLicense,sourceAnalysis:proposal.sourceAnalysis,...(proposal.sourceSemantic?{sourceSemantic:proposal.sourceSemantic}:{}),sourceNode:proposal.sourceNode,sourceNodes:proposal.sourceNodes,runKey:proposal.runKey,rule:proposal.rule,ruleRevision:proposal.ruleRevision}};
  ensure(grammarTagRanges(text,tag)!==null,'La propuesta no coincide con el texto.');
  return tag;
+}
+
+export const TEACHER_GRAMMAR_REVISION='teacher-postag-projection-1';
+// Use the original occurrence identity and project offsets into the actual
+// selectable passage. No grammar is inferred from orthography or an unresolved
+// dependency. Conflicting lemma/tag proposals remain in the morphology queue.
+export function projectTeacherGrammar(texts,inventory,runs,concepts,filters={}){
+ if(!filters.includePending||!concepts.length)return [];
+ const wanted=new Set(concepts.filter(c=>KNOWN.has(c)));
+ if(!wanted.size)return [];
+ const coverage=morphologyCoverage(inventory,runs);
+ const byOccurrence=new Map(coverage.rows.map(r=>[r.id,r]));
+ const units=new Map(inventory.units.map(u=>[JSON.stringify([u.key,u.textSha256,u.tokenizer]),u]));
+ const byId=new Map(texts.map(t=>[t.id,t])),results=[];
+ for(const p of inventory.projections){
+  // The full corpus searches originals once. Translation scope searches the
+  // literal selectable extracts instead of their containing context paragraphs.
+  if(filters.translationOnly?!p.translation:p.kind!=='original')continue;
+  const t=byId.get(p.textId),u=units.get(p.unitId);
+  if(!t||!u||t.origin!=='teacher'||u.text.slice(p.start,p.end)!==t.text||!grammarMetadataMatch(t,filters))continue;
+  const evidence=[];
+  for(const token of p.tokens){
+   const r=byOccurrence.get(token.occurrenceId);
+   if(!r||r.unitId!==p.unitId||r.word!==token.word||r.start!==token.originalStart||r.end!==token.originalEnd||t.text.slice(token.start,token.end)!==token.word||token.start+p.start!==r.start||token.end+p.start!==r.end||morphologyStatus(r)!=='documented')continue;
+   const primary={start:token.start,end:token.end,text:token.word};
+   for(const q of r.proposals){
+    if(q.anchor.unitId!==p.unitId||q.anchor.start!==r.start||q.anchor.end!==r.end||q.anchor.word!==r.word||q.status!=='external-proposal')continue;
+    for(const concept of explicitMorphConcepts(q.node.postag)){
+     if(!wanted.has(concept))continue;
+     evidence.push({concept,status:'external',primary,ranges:[primary],rule:'postag:'+q.node.postag,ruleRevision:TEACHER_GRAMMAR_REVISION,runKey:q.runKey,sourceId:q.source.id,sourceUrl:q.source.url,sourceLicense:q.source.license,sourceAnalysis:q.node.analysis,sourceNode:q.node.id,sourceNodes:[q.node.id],postag:q.node.postag,originalOccurrenceId:r.id});
+    }
+   }
+  }
+  const unique=mergeGrammarEvidence(evidence);
+  if(matchGrammarConcepts(unique,[...wanted],filters.mode))results.push({kind:'teacher',id:t.id,title:t.title,author:t.author,work:t.work,reference:t.reference,text:t.text,origin:t.origin,evidence:unique});
+ }
+ return results;
+}
+export async function searchTeacherGrammar(store,texts,concepts,filters={}){
+ if(!filters.includePending||!concepts.length)return [];
+ const inventory=await buildTeacherInventory(texts),ids=new Set(inventory.records.map(r=>r.unitId)),runs=[];
+ if(!ids.size)return [];
+ await store.scanRuns((u,r)=>{if(u.layer==='teacher:original'&&ids.has(u.id)&&r.unitId===u.id&&r.kind==='external-morphology')runs.push(r);},{kind:'external-morphology'});
+ return projectTeacherGrammar(texts,inventory,runs,concepts,filters);
 }

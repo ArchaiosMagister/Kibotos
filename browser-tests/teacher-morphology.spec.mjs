@@ -10,14 +10,15 @@ test('K08 imports byte-verified treebank proposals, keeps pending tokens and sur
   // A synthetic annotation source over a real library passage. These are
   // intentionally test labels, not actual morphological assertions.
   const xmlEscape=s=>s.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-  const xml='<treebank version="2" xml:lang="grc"><sentence document_id="0540-001" id="1" analysis="manual">'+tokens.map((t,i)=>'<word id="'+(i+1)+'" div_section="17" form="'+xmlEscape(t.word.normalize('NFD'))+'" lemma="'+xmlEscape(t.word.normalize('NFD'))+'" postag="'+(i===0?'invalid':'n-s---mn-')+'" head="0" relation="ATR"/>').join('')+'</sentence></treebank>';
+  const selected=tokens.slice(1).find(t=>tokens.filter(x=>x.word===t.word).length===1),grammatical=tokens.find((t,i)=>i>0&&t!==selected);
+  if(!selected||!grammatical)throw Error('Insufficient fixture tokens');
+  const xml='<treebank version="2" xml:lang="grc"><sentence document_id="0540-001" id="1" analysis="manual">'+tokens.map((t,i)=>'<word id="'+(i+1)+'" div_section="17" form="'+xmlEscape(t.word.normalize('NFD'))+'" lemma="'+xmlEscape(t.word.normalize('NFD'))+'" postag="'+(i===0?'invalid':t===grammatical?'l-s---mn-':'n-s---mn-')+'" head="0" relation="ATR"/>').join('')+'</sentence></treebank>';
   const bytes=new TextEncoder().encode(xml),prefix=new TextEncoder().encode('blob '+bytes.length+'\0'),joined=new Uint8Array(prefix.length+bytes.length);joined.set(prefix);joined.set(bytes,prefix.length);
   const blob=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1',joined)),b=>b.toString(16).padStart(2,'0')).join(''),sourceSha=await sha256Text(xml);
   const descriptor={id:'fixture-lysias',format:'glaux',repo:'fixture/treebank',ref:'b'.repeat(40),path:'xml/0540-001.xml',blob,document:'0540-001',editionUrn:urn,license:'Fixture only',attribution:'Synthetic fixture only',annotationLayer:'manual',referenceAttribute:'div_section',actualNodes:tokens.length,sha256:sourceSha,bytes:bytes.length};
   const reading={key:'lysias:17',title:'Lectura de prueba',author:'Lisias',work:'Discurso',genre:'prose',canonicalUrn:urn,canonicalRef:'17',canonicalRefs:['17'],reference:'17',scope:'translation-candidate',paragraphIndex:0,group:'Fixture',heading:'',literalMarkers:false,text,sourceAnchor:{kind:'original',paragraphNumber:1,start:0,end:text.length,sourceLength:text.length,sourceSha256:hash,textSha256:hash}};
   const s=await readFixture();M.importTeacherReadings(s,{schema:'kibotos/teacher-readings/v1',document:{id:'sha256:'+sha,sha256:sha,filename:'fixture.docx',bytes:100,profile:'cv-2027',redistribution:'local-only'},readings:[reading]});await saveFixture(s);
-  const selected=tokens.slice(1).find(t=>tokens.filter(x=>x.word===t.word).length===1);
-  return {state:s,bytes:Array.from(bytes),descriptor,count:tokens.length,word:selected.word,pending:tokens[0].word};
+  return {state:s,bytes:Array.from(bytes),descriptor,count:tokens.length,word:selected.word,pending:tokens[0].word,grammatical:grammatical.word};
  });
  // Override only the source manifest for this synthetic XML fixture.
  // The real production parser, verification, persistence and UI are used.
@@ -65,4 +66,24 @@ test('K08 imports byte-verified treebank proposals, keeps pending tokens and sur
  const second=await readAnalysis();expect(second.runs).toEqual(first.runs);expect(second.jobs).toEqual(first.jobs);expect(await readSaved(page)).toEqual(fixture.state);
  await d.getByRole('button',{name:'Cerrar',exact:true}).click();await page.reload();await page.getByRole('button',{name:'Morfología del corpus',exact:true}).click();
  d=page.getByRole('dialog');await expect(d.getByText((fixture.count-1)+'/'+fixture.count+' ocurrencias con propuesta externa · '+(fixture.count-1)+'/'+fixture.count+' de traducción · 0 con propuestas divergentes',{exact:true})).toBeVisible();expect(await readSaved(page)).toEqual(fixture.state);
+ await d.getByRole('button',{name:'Cerrar',exact:true}).click();
+ await page.locator('nav').getByRole('button',{name:'Banco',exact:true}).click();
+ await page.getByRole('button',{name:'Buscador gramatical',exact:true}).click();
+ d=page.getByRole('dialog');
+ await d.getByLabel('Buscar concepto',{exact:true}).fill('articulo');
+ await d.getByLabel('Concepto',{exact:true}).selectOption('Artículo');
+ await d.getByLabel('Ámbito',{exact:true}).selectOption('teacher');
+ await d.getByLabel('Solo traducción',{exact:true}).check();
+ await d.getByRole('button',{name:'Buscar evidencias',exact:true}).click();
+ await expect(d.getByText(/0 resultados.*activa propuestas/)).toBeVisible();
+ await d.getByLabel('Incluir propuestas pendientes',{exact:true}).check();
+ await d.getByRole('button',{name:'Buscar evidencias',exact:true}).click();
+ await expect(d.getByText(/1 resultados · corpus docente anotado/)).toBeVisible();
+ await d.getByRole('button',{name:'Lectura de prueba',exact:true}).click();
+ await expect(d.locator('mark')).toHaveText(fixture.grammatical);
+ await expect(d.getByRole('button',{name:'Abrir ficha',exact:true})).toBeVisible();
+ await expect(d.getByRole('button',{name:'Confirmar esta etiqueta',exact:true})).toHaveCount(0);
+ await expect(d.getByRole('button',{name:'Guardar en banco',exact:true})).toHaveCount(0);
+ expect(await readSaved(page)).toEqual(fixture.state);
+ expect((await readAnalysis()).runs).toEqual(first.runs);
 });
