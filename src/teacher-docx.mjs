@@ -2,7 +2,7 @@
 // no automatic assignment to the official syllabus or exam model.
 import {readDocxParts,DOCX_MAX_FILE} from './docx-zip.mjs';
 import {words,makeText,docxMarks,clone} from './model.mjs';
-import {sha256Text} from './corpus-units.mjs';
+import {sha256Text,isGreekWord} from './corpus-units.mjs';
 const namespaces=['http://schemas.openxmlformats.org/wordprocessingml/2006/main','http://purl.oclc.org/ooxml/wordprocessingml/main'];
 const CONTENT='http://schemas.openxmlformats.org/package/2006/content-types';
 const MAIN='application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml';
@@ -68,7 +68,7 @@ function literalParagraph(p,styles,number){
   }
  };
  traverse(p);
- return {number,text,underlines:ranges.map(r=>({...r,text:text.slice(r.start,r.end)})),greekWords:words(text).length};
+ return {number,text,underlines:ranges.map(r=>({...r,text:text.slice(r.start,r.end)})),greekWords:words(text).filter(w=>isGreekWord(w.word)).length};
 }
 export function parseTeacherDocxParts(parts,parse=xml=>new DOMParser().parseFromString(xml,'application/xml')){
  const types=parseXml(parts['[Content_Types].xml'],parse),root=types.documentElement;
@@ -124,7 +124,7 @@ export function parseDocxGlossary(rows){
   const s=raw.trim();if(!s||/^(?:vocabulari[o]?|glosario|[ABCD]|[-–—_?.…]+)$/iu.test(s))continue;
   const m=s.match(/^(.+?)(?::|\s+[–—]\s+)\s*(.*)$/u);
   const entry=m?.[1].trim(),meaning=m?.[2].trim();
-  if(!entry||!words(entry).length||!meaning||/^[-–—_?.…]+$/u.test(meaning)||entry.length>500||meaning.length>4000){ignored.push({number:p.number,text:s});continue;}
+  if(!entry||!words(entry).some(w=>isGreekWord(w.word))||!meaning||/^[-–—_?.…]+$/u.test(meaning)||entry.length>500||meaning.length>4000){ignored.push({number:p.number,text:s});continue;}
   const key=JSON.stringify([entry,meaning]);if(!seen.has(key)){seen.add(key);glossary.push({entry,meaning});}
  }
  return {glossary,ignored};
@@ -138,11 +138,12 @@ export function selectDocxPassage(parsed,{textSelection,glossSelection='',questi
   if(i)text+='\n';const at=text.length;text+=p.text;
   for(const r of p.underlines){ensure(p.text.slice(r.start,r.end)===r.text,'Subrayado Word sin ancla literal.');underlines.push({start:at+r.start,end:at+r.end,text:r.text});}
  }
- ensure(text.length<=200000&&words(text).length>0,'El pasaje seleccionado no contiene griego o es demasiado largo.');
- const marks=docxMarks(text,underlines),tokens=words(text),marked=new Set(marks),partial=tokens.filter((t,i)=>!marked.has(i)&&underlines.some(r=>r.start<t.end&&r.end>t.start));
+ ensure(text.length<=200000&&words(text).some(w=>isGreekWord(w.word)),'El pasaje seleccionado no contiene griego o es demasiado largo.');
+ const marks=docxMarks(text,underlines),tokens=words(text),marked=new Set(marks);let cursor=0,partialCount=0;
+ for(const [i,t] of tokens.entries()){while(cursor<underlines.length&&underlines[cursor].end<=t.start)cursor++;if(!marked.has(i)&&underlines[cursor]&&underlines[cursor].start<t.end)partialCount++;}
  const clean=rows=>rows.filter(p=>p.text.trim()).map(({number,text})=>({number,text}));
  const glossaryParagraphs=clean(rows(gids)),questionParagraphs=clean(rows(qids)),{glossary,ignored}=parseDocxGlossary(glossaryParagraphs);
- return {text,paragraphs:ids,underlines,marks,glossary,ignoredGlosses:ignored,glossaryParagraphs,questionParagraphs,warnings:[...parsed.warnings,...(partial.length?['Hay '+partial.length+' palabras parcialmente subrayadas: se conserva el rango original, pero no se convierten en marcas de palabra completa.']:[]),...(ignored.length?['Hay '+ignored.length+' líneas de vocabulario sin glosa inequívoca; se conservan para revisión y no se inventan traducciones.']:[])]};
+ return {text,paragraphs:ids,underlines,marks,glossary,ignoredGlosses:ignored,glossaryParagraphs,questionParagraphs,warnings:[...parsed.warnings,...(partialCount?['Hay '+partialCount+' palabras parcialmente subrayadas: se conserva el rango original, pero no se convierten en marcas de palabra completa.']:[]),...(ignored.length?['Hay '+ignored.length+' líneas de vocabulario sin glosa inequívoca; se conservan para revisión y no se inventan traducciones.']:[])]};
 }
 export async function makeDocxReading(parsed,selection,{title,author='',work='',reference='',genre='unknown',syntax=''}){
  const p=selectDocxPassage(parsed,selection);
