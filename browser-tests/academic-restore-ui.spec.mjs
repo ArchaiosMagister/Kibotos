@@ -5,7 +5,7 @@ test('academic restore explicitly preserves prior ZIP and imports verified works
  const fixture=await page.evaluate(async()=>{
   const M=await import('/src/model.mjs'),N=await import('/src/notebooks-model.mjs'),{makeAcademicArchive}=await import('/src/academic-backup.mjs');
   const current=JSON.parse(localStorage.getItem(M.KEY)),incoming=M.clone(current);incoming.exam.title='Examen recuperado';
-  const n=N.newNotebook('Cuaderno recuperado');N.addNotebookEntry(n,current.texts[0]);
+  const t=M.makeText({title:'Ficha recuperada',text:'ὁ λόγος ἐστὶ καλός.'});M.addText(incoming,t);const n=N.newNotebook('Cuaderno recuperado');N.addNotebookEntry(n,t);
   const r=N.newRevision(n),b={schema:N.NOTEBOOK_BACKUP,notebookId:n.id,headId:r.id,revisions:[r],uses:[]};
   const archive=await makeAcademicArchive(incoming,[b],1700000000000);
   return {bytes:Array.from(new Uint8Array(await archive.blob.arrayBuffer())),id:n.id,original:current,incoming};
