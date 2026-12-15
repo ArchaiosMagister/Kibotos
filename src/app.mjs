@@ -303,7 +303,7 @@ async function showTeacherDocx(parsed){
    const other=M.findImportDuplicate([...initial.texts,...staged],t);
    if(other)throw Error('Este testimonio Word ya está presente: '+other.title);
    staged.push(t);message.textContent='Pasaje preparado. Puedes seleccionar otro tramo del mismo Word.';drawStaged();
-  }finally{busy=false;cancel.disabled=false;refresh();}
+  }finally{busy=false;cancel.disabled=false;drawStaged();refresh();}
  },'primary');
  function textControl(key,attrs={}){
   return el('input',{value:draft[key],...attrs,oninput:e=>{draft[key]=e.target.value;refresh();}});

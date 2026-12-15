@@ -43,7 +43,7 @@ test('Word import reads real OOXML styles and direct marks, stages separate Gree
  await d.getByLabel('Fragmento sintáctico literal',{exact:true}).fill('');await d.getByLabel('Referencia',{exact:true}).fill('7');
  await expect(d.getByText(/1 palabras parcialmente subrayadas/)).toBeVisible();
  await d.getByRole('button',{name:'Añadir pasaje a la selección',exact:true}).click();await expect(d.getByText('2 pasajes preparados',{exact:true})).toBeVisible();
- await d.getByRole('button',{name:'Incorporar 2 fichas',exact:true}).click();await expect(d).toHaveCount(0);await expect(page.getByText('2 de 2 fichas',{exact:true})).toBeVisible();
+ await expect(d.getByRole('button',{name:'Incorporar 2 fichas',exact:true})).toBeEnabled();await d.getByRole('button',{name:'Incorporar 2 fichas',exact:true}).click();await expect(d).toHaveCount(0);await expect(page.getByText('2 de 2 fichas',{exact:true})).toBeVisible();
  const saved=await readSaved(page),[a,b]=saved.texts;
  expect(a.title).toBe('Primer pasaje Word');expect(a.docxImport.document.sha256).toBe(fixture.hash);expect(a.docxImport.marks).toEqual([1,3]);expect(a.docxImport.glossary).toEqual([{entry:'λόγος',meaning:'palabra'},{entry:'θεός',meaning:'dios'}]);
  expect(a.docxImport.ignoredGlosses).toEqual([{number:6,text:'βίος: —'}]);expect(a.docxImport.questionParagraphs).toEqual([{number:7,text:'Analiza las palabras subrayadas.'}]);
