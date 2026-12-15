@@ -6,7 +6,7 @@ import {createCorpusUnit} from './corpus-units.mjs';
 import {buildTeacherInventory,searchTeacherForms,teacherConcordance} from './teacher-corpus.mjs';
 import {collateTeacherInventory} from './teacher-collation.mjs';
 import {teacherBoundaryCandidates} from './teacher-boundary-collation.mjs';
-import {prepareTeacherMorphology,morphologyCoverage} from './teacher-morphology.mjs';
+import {prepareTeacherMorphology,morphologyCoverage,morphologyStatus,filterMorphologyRows,morphologyReviewByAuthor} from './teacher-morphology.mjs';
 import {describeExternalPostag} from './teacher-morphology-record.mjs';
 import {unitVersionKey} from './analysis-records.mjs';
 import {sha256Text} from './corpus-units.mjs';
@@ -904,16 +904,17 @@ async function showTeacherCollation(inventory){
 }
 async function showTeacherMorphology(inventory,refreshRegistration){
  const d=el('dialog',{class:'panel',style:'width:min(980px,95vw);max-height:90vh;overflow:auto'}),importArea=div('stack'),summary=p('','muted'),list=div('stack'),detail=div('stack'),progress=p('','muted'),preview=div('stack');
- let busy=false,pending=null,coverage=null,query='',onlyTranslation=true,onlyPending=false,author='',offset=0;
+ let busy=false,pending=null,coverage=null,query='',onlyTranslation=true,status='all',author='',offset=0;
+ const reviewByAuthor=div('stack');
  const close=btn('Cerrar',()=>{if(!busy)d.close();});
- d.append(row(h(2,'Morfología del corpus docente'),close),p('Propuestas de corpus anotados. No son una selección de Lexicon Classicum ni análisis ratificados por el profesor. No se modifican los textos, exámenes o glosarios.','notice'),summary,disclosure('Importar anotaciones externas',importArea,preview,progress),div('split',list,detail));
+ d.append(row(h(2,'Morfología del corpus docente'),close),p('Propuestas de corpus anotados. No son una selección de Lexicon Classicum ni análisis ratificados por el profesor. No se modifican los textos, exámenes o glosarios.','notice'),summary,disclosure('Cobertura por autor',reviewByAuthor),disclosure('Importar anotaciones externas',importArea,preview,progress),div('split',list,detail));
  d.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
  d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();
  const units=new Map(inventory.units.map(u=>[unitVersionKey(u),u]));
  function showOccurrence(r){
   const u=units.get(r.unitId);
   detail.replaceChildren(panel(row(h(3,r.word),chip(r.reference),r.author),el('p',{lang:'grc',class:'greek'},u.text.slice(0,r.start),el('mark',{},r.word),u.text.slice(r.end)),
-   r.proposals.length?p(r.proposals.length+' propuestas documentadas · no ratificadas','muted'):p('Pendiente de análisis. La ausencia de una propuesta no indica que la forma carezca de análisis.','notice'),
+   r.proposals.length?p(r.proposals.length+' propuestas documentadas · no ratificadas'+(morphologyStatus(r)==='divergent'?' · divergentes':''),'muted'):p('Pendiente de análisis. La ausencia de una propuesta no indica que la forma carezca de análisis.','notice'),
    ...r.proposals.map(p0=>div('item',row(chip(p0.node.analysis==='manual'?'Manual de origen':'Automática'),chip(p0.source.id),chip(p0.library.kind==='literal'&&p0.sourceKind==='literal'?'Literal':'Normalización gráfica')),
     el('p',{lang:'grc'},'Lema de origen: ',el('strong',{},p0.node.lemma.normalize('NFC'))),p(describeExternalPostag(p0.node.postag).join(' · ')||'Consultar etiqueta original'),p('Etiqueta de origen: '+p0.node.postag+' · nodo '+p0.node.id,'muted'),p(p0.source.attribution+' · '+p0.source.license,'muted'),el('a',{href:p0.source.url,target:'_blank',rel:'noopener noreferrer'},'Fuente anotada'))),
    btn('Ver original en Banco',()=>{if(selectBank(r.textId)){for(const k of Object.keys(filters))filters[k]='';d.close();nav('bank');}})));
@@ -923,13 +924,13 @@ async function showTeacherMorphology(inventory,refreshRegistration){
  controls.append(row(field('Autor',select([['','Todos'],...unique(inventory.records.map(r=>r.author)).map(v=>[v,v])],author,v=>{author=v;reset();})),
   field('Buscar forma o lema de origen',el('input',{lang:'grc',type:'search',oninput:e=>{query=e.target.value.trim().normalize('NFC');reset();}}))),
   row(el('label',{class:'row'},el('input',{type:'checkbox',checked:true,style:'width:auto',onchange:e=>{onlyTranslation=e.target.checked;reset();}}),'Sólo traducción'),
-   el('label',{class:'row'},el('input',{type:'checkbox',checked:false,style:'width:auto',onchange:e=>{onlyPending=e.target.checked;reset();}}),'Sin propuesta externa')));
+   field('Estado de propuesta',select([['all','Todas'],['proposed','Con propuesta externa'],['pending','Sin propuesta externa'],['divergent','Con propuestas divergentes']],status,v=>{status=v;reset();}))));
  list.append(controls,count,items);
  function draw(){
   if(!coverage||!d.isConnected)return;
-  const rows=coverage.rows.filter(r=>(!onlyTranslation||r.translation)&&(!onlyPending||!r.proposals.length)&&(!author||r.author===author)&&(!query||r.word.normalize('NFC').includes(query)||r.proposals.some(p0=>p0.node.lemma.normalize('NFC').includes(query))));
+  const rows=filterMorphologyRows(coverage.rows,{translationOnly:onlyTranslation,status,author,query});
   offset=Math.min(offset,Math.max(0,Math.floor((rows.length-1)/50)*50));count.textContent=rows.length+' ocurrencias';
-  items.replaceChildren(...rows.slice(offset,offset+50).map(r=>div('item',row(btn(r.word,()=>showOccurrence(r)),chip(r.reference),chip(r.proposals.length?r.proposals.length+' propuestas':'Pendiente')),p(r.author,'muted'))));
+  items.replaceChildren(...rows.slice(offset,offset+50).map(r=>div('item',row(btn(r.word,()=>showOccurrence(r)),chip(r.reference),chip(morphologyStatus(r)==='divergent'?'Divergentes':r.proposals.length?r.proposals.length+' propuestas':'Pendiente')),p(r.author,'muted'))));
   if(!rows.length)items.append(p('No hay coincidencias.','muted'));
   if(rows.length>50)items.append(row(btn('Anterior',()=>{offset-=50;draw();},'',{disabled:offset===0}),chip((offset+1)+'–'+Math.min(offset+50,rows.length)+' de '+rows.length),btn('Siguiente',()=>{offset+=50;draw();},'',{disabled:offset+50>=rows.length})));
  }
@@ -939,7 +940,10 @@ async function showTeacherMorphology(inventory,refreshRegistration){
   finally{db.close();}
   if(!d.isConnected)return;
   coverage=morphologyCoverage(inventory,runs);
-  const c=coverage.summary;summary.textContent=c.proposed+'/'+c.total+' ocurrencias con propuesta externa · '+c.translationProposed+'/'+c.translation+' de traducción · '+c.divergent+' con propuestas divergentes';draw();
+  const c=coverage.summary;summary.textContent=c.proposed+'/'+c.total+' ocurrencias con propuesta externa · '+c.translationProposed+'/'+c.translation+' de traducción · '+c.divergent+' con propuestas divergentes';
+  const describe=(label,x)=>p(label+': '+x.proposed+'/'+x.total+' con propuesta · '+x.pending+' pendientes · '+x.divergent+' divergentes · '+x.manual+' de fuente manual · '+x.automatic+' automáticas','muted');
+  reviewByAuthor.replaceChildren(p('Recuento por ocurrencia. Las fuentes manuales y automáticas pueden coincidir; no constituyen ratificaciones.','muted'),...morphologyReviewByAuthor(coverage.rows).map(g=>div('item',h(3,g.author),describe('Traducción',g.translation),describe('Corpus completo',g.all))));
+  draw();
  }
  try{
   const response=await fetch('data/annotated-source-inventory.json');if(!response.ok)throw Error('Inventario de fuentes no disponible.');

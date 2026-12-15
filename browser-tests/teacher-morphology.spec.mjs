@@ -54,7 +54,12 @@ test('K08 imports byte-verified treebank proposals, keeps pending tokens and sur
  await d.getByLabel('Buscar forma o lema de origen',{exact:true}).fill(fixture.word);
  await d.getByRole('button',{name:fixture.word,exact:true}).click();
  await expect(d.getByText('Manual de origen',{exact:true})).toBeVisible();await expect(d.getByText('Sustantivo · Singular · Masculino · Nominativo',{exact:true})).toBeVisible();await expect(d.locator('mark')).toHaveText(fixture.word);
- await d.getByLabel('Buscar forma o lema de origen',{exact:true}).fill('');await d.getByLabel('Sin propuesta externa',{exact:true}).check();
+ await d.getByLabel('Buscar forma o lema de origen',{exact:true}).fill('');
+ await d.getByText('Cobertura por autor',{exact:true}).click();
+ await expect(d.getByText('Traducción: '+(fixture.count-1)+'/'+fixture.count+' con propuesta · 1 pendientes · 0 divergentes · '+(fixture.count-1)+' de fuente manual · 0 automáticas',{exact:true})).toBeVisible();
+ const status=d.getByLabel('Estado de propuesta',{exact:true});
+ await status.selectOption('divergent');await expect(d.getByText('No hay coincidencias.',{exact:true})).toBeVisible();
+ await status.selectOption('pending');
  await d.getByRole('button',{name:fixture.pending,exact:true}).click();await expect(d.getByText(/Pendiente de análisis/)).toBeVisible();
  await setValid();await d.getByRole('button',{name:'Revisar propuestas',exact:true}).click();await expect(d.getByRole('heading',{name:'Revisión de propuestas'})).toBeVisible();await d.getByRole('button',{name:'Incorporar propuestas',exact:true}).click();await expect(d.getByText(/0 resultados nuevos/)).toBeVisible();
  const second=await readAnalysis();expect(second.runs).toEqual(first.runs);expect(second.jobs).toEqual(first.jobs);expect(await readSaved(page)).toEqual(fixture.state);

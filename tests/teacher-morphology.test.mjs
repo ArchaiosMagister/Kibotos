@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as M from '../src/model.mjs';
 import {sha256Text} from '../src/corpus-units.mjs';
 import {buildTeacherInventory} from '../src/teacher-corpus.mjs';
-import {buildTeacherMorphology,makeTeacherMorphologyBackup,morphologyCoverage} from '../src/teacher-morphology.mjs';
+import {buildTeacherMorphology,makeTeacherMorphologyBackup,morphologyCoverage,morphologyStatus,filterMorphologyRows,morphologyReviewByAuthor} from '../src/teacher-morphology.mjs';
 import {describeExternalPostag} from '../src/teacher-morphology-record.mjs';
 import {validateAnalysisBackup,planAnalysisMerge} from '../src/analysis-backup.mjs';
 const urn='urn:cts:greekLit:tlg0540.tlg001.perseus-grc2',sha='a'.repeat(64),git='b'.repeat(40);
@@ -50,4 +50,24 @@ test('ambiguous repeats, different case and missing source morphology remain pen
  ]){
   const bad=M.clone(b);change(bad);await assert.rejects(validateAnalysisBackup(bad));
  }
+});
+
+test('review counts unique occurrences, distinguishes divergence from multiple agreeing sources and filters translation independently',async()=>{
+ const {inventory,parsed,source,tree}=await fixture();
+ const first=await makeTeacherMorphologyBackup(await buildTeacherMorphology(inventory,parsed,source,tree),1);
+ const secondTree=M.clone(tree);secondTree.tokens.forEach(n=>{n.analysis='auto';n.lemma=n.lemma.normalize('NFC');});
+ secondTree.tokens[3].postag='a-s---fn-';
+ const secondSource={...source,id:'fixture-auto',annotationLayer:'auto',blob:'e'.repeat(40),sha256:'f'.repeat(64)};
+ const second=await makeTeacherMorphologyBackup(await buildTeacherMorphology(inventory,parsed,secondSource,secondTree),2);
+ const coverage=morphologyCoverage(inventory,[...first.runs,...second.runs,...first.runs]);
+ assert.equal(coverage.summary.proposed,6);assert.equal(coverage.summary.divergent,1);
+ const conflict=filterMorphologyRows(coverage.rows,{status:'divergent'});assert.equal(conflict.length,1);assert.equal(conflict[0].word,'γυνή');assert.equal(morphologyStatus(conflict[0]),'divergent');
+ assert.equal(filterMorphologyRows(coverage.rows,{status:'proposed'}).length,4);
+ assert.equal(filterMorphologyRows(coverage.rows,{status:'pending'}).length,0);
+ assert.equal(filterMorphologyRows(coverage.rows,{query:'λόγος'}).length,0);
+ assert.equal(filterMorphologyRows(coverage.rows,{translationOnly:false,query:'λόγος'.normalize('NFD')}).length,1);
+ assert.equal(filterMorphologyRows(coverage.rows,{author:'Otro'}).length,0);
+ assert.deepEqual(morphologyReviewByAuthor(coverage.rows),[{author:'Lisias',all:{total:6,proposed:6,pending:0,divergent:1,manual:6,automatic:6},translation:{total:4,proposed:4,pending:0,divergent:1,manual:4,automatic:4}}]);
+ const partial=morphologyCoverage(inventory,first.runs.slice(0,1));
+ assert.equal(filterMorphologyRows(partial.rows,{status:'pending'}).length,2);
 });

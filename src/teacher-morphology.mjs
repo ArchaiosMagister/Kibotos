@@ -87,5 +87,33 @@ export function morphologyCoverage(inventory,runs){
   }
  }
  const rows=inventory.records.flatMap(r=>r.occurrences.map(o=>({id:o.id,unitId:r.unitId,textId:r.textId,reference:r.canonicalRefs.join('–'),author:r.author,work:r.work,word:o.word,start:o.start,end:o.end,translation:translation.has(o.id),proposals:[...(byOccurrence.get(o.id)?.values()||[])]})));
- return {rows,summary:{total:rows.length,proposed:rows.filter(r=>r.proposals.length).length,translation:rows.filter(r=>r.translation).length,translationProposed:rows.filter(r=>r.translation&&r.proposals.length).length,divergent:rows.filter(r=>new Set(r.proposals.map(p=>JSON.stringify([p.node.lemma.normalize('NFC'),p.node.postag]))).size>1).length}};
+ return {rows,summary:{total:rows.length,proposed:rows.filter(r=>r.proposals.length).length,translation:rows.filter(r=>r.translation).length,translationProposed:rows.filter(r=>r.translation&&r.proposals.length).length,divergent:rows.filter(r=>morphologyStatus(r)==='divergent').length}};
+}
+
+ // An occurrence is counted once, even when several sources or historical
+ // calculations support the same lemma and tag. Source diversity is not a vote.
+export function morphologyStatus(row){
+ const proposals=row.proposals;
+ if(!proposals.length)return 'pending';
+ return new Set(proposals.map(p=>JSON.stringify([p.node.lemma.normalize('NFC'),p.node.postag]))).size>1?'divergent':'documented';
+}
+export function filterMorphologyRows(rows,{translationOnly=true,status='all',author='',query=''}={}){
+ const q=query.trim().normalize('NFC');
+ return rows.filter(r=>(!translationOnly||r.translation)&&(!author||r.author===author)&&(status==='all'||(status==='proposed'?r.proposals.length>0:morphologyStatus(r)===status))&&(!q||r.word.normalize('NFC').includes(q)||r.proposals.some(p=>p.node.lemma.normalize('NFC').includes(q))));
+}
+export function morphologyReviewByAuthor(rows){
+ const groups=new Map();
+ function totals(){return {total:0,proposed:0,pending:0,divergent:0,manual:0,automatic:0};}
+ function add(s,r){
+  s.total++;const status=morphologyStatus(r);
+  if(status==='pending')s.pending++;else s.proposed++;
+  if(status==='divergent')s.divergent++;
+  if(r.proposals.some(p=>p.node.analysis==='manual'))s.manual++;
+  if(r.proposals.some(p=>p.node.analysis==='auto'))s.automatic++;
+ }
+ for(const r of rows){
+  if(!groups.has(r.author))groups.set(r.author,{author:r.author,all:totals(),translation:totals()});
+  const g=groups.get(r.author);add(g.all,r);if(r.translation)add(g.translation,r);
+ }
+ return [...groups.values()];
 }
