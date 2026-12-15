@@ -6,7 +6,7 @@ import {buildTeacherInventory} from '../src/teacher-corpus.mjs';
 import {buildTeacherMorphology,makeTeacherMorphologyBackup,morphologyCoverage,morphologyStatus,filterMorphologyRows,morphologyReviewByAuthor} from '../src/teacher-morphology.mjs';
 import {describeExternalPostag,LEGACY_TEACHER_MORPHOLOGY_RULES,TEACHER_MORPHOLOGY_RULES} from '../src/teacher-morphology-record.mjs';
 import {validateAnalysisBackup,planAnalysisMerge} from '../src/analysis-backup.mjs';
-import {projectTeacherGrammar,searchTeacherGrammar,TEACHER_GRAMMAR_REVISION,TEACHER_SYNTAX_REVISION,auditTeacherGrammar,readTeacherGrammarAudit,teacherGrammarCapability,TEACHER_MORPH_CONCEPTS,explicitMorphConcepts} from '../src/grammar-search.mjs';
+import {projectTeacherGrammar,searchTeacherGrammar,TEACHER_GRAMMAR_REVISION,TEACHER_SYNTAX_REVISION,auditTeacherGrammar,readTeacherGrammarAudit,teacherGrammarCapability,TEACHER_MORPH_CONCEPTS,explicitMorphConcepts,TEACHER_ADDITIONAL_PAIR_CONCEPTS,TEACHER_ADDITIONAL_CLOSED_CONCEPTS,TEACHER_ADDITIONAL_RULE_REVISION} from '../src/grammar-search.mjs';
 import {readFile} from 'node:fs/promises';
 const urn='urn:cts:greekLit:tlg0540.tlg001.perseus-grc2',sha='a'.repeat(64),git='b'.repeat(40);
 async function fixture(){
@@ -203,4 +203,71 @@ test('capability inventory covers every emitted morphology concept and separates
  }
  assert.deepEqual([...found].sort(),[...TEACHER_MORPH_CONCEPTS].sort());
  assert.equal(teacherGrammarCapability('Genitivo absoluto'),'closed-sentence');assert.equal(teacherGrammarCapability('Nominativo sujeto'),'dependency-pair');assert.equal(teacherGrammarCapability('Primera declinación'),'not-implemented');
+});
+
+async function additionalFixture(text,rows){
+ const {source,parsed}=await fixture(),hash=await sha256Text(text),original={key:'lysias:16',title:'Fixture sintáctica K09d',author:'Lisias',work:'Discurso',genre:'prose',canonicalUrn:urn,canonicalRef:'16',canonicalRefs:['16'],reference:'16',scope:'translation-candidate',paragraphIndex:0,group:'Docente',heading:'Pasaje',literalMarkers:false,text,sourceAnchor:{kind:'original',paragraphNumber:1,start:0,end:text.length,sourceLength:text.length,sourceSha256:hash,textSha256:hash}};
+ const s=M.emptyState();M.importTeacherReadings(s,{schema:'kibotos/teacher-readings/v1',document:{id:'sha256:'+sha,sha256:sha,filename:'fixture.docx',bytes:100,profile:'cv-2027',redistribution:'local-only'},readings:[original]});
+ const inventory=await buildTeacherInventory(s.texts),tokens=inventory.units[0].tokens;
+ assert.equal(tokens.length,rows.length);
+ const tree={tokens:rows.map(([postag,relation,head,lemma],i)=>({id:String(i+1),sentence:'1',ref:'16',form:tokens[i].word,lemma:lemma||tokens[i].word,postag,relation,head:String(head),headId:head?String(head):null,analysis:'manual',lexical:true,artificial:false})),sentences:1};
+ return {s,inventory,parsed:{...parsed,parts:[{ref:'16',text}]},source,tree};
+}
+async function additionalResults(f,concepts,mutate=null){
+ const tr=M.clone(f.tree);if(mutate)mutate(tr.tokens);
+ const c=await buildTeacherMorphology(f.inventory,f.parsed,f.source,tr),b=await validateAnalysisBackup(await makeTeacherMorphologyBackup(c,1));
+ const found=projectTeacherGrammar(f.s.texts,f.inventory,b.runs,concepts,{includePending:true,translationOnly:true,mode:'any'}).flatMap(r=>r.evidence);
+ for(const e of found){assert.equal(e.sourceRuleRevision,TEACHER_ADDITIONAL_RULE_REVISION);assert.equal(e.ruleRevision,TEACHER_SYNTAX_REVISION);assert(e.ranges.every(r=>f.s.texts[0].text.slice(r.start,r.end)===r.text));}
+ return found;
+}
+test('additional pair rules require an actual governed genitive or verbal particle dependency',async()=>{
+ const g=await additionalFixture('συγγνώμης ἔτυχεν.',[['n-s---fg-','OBJ',2,'συγγνώμη'],['v3saia---','PRED',0,'τυγχάνω']]);
+ assert.equal((await additionalResults(g,['Genitivo regido'])).length,1);
+ assert.deepEqual(await additionalResults(g,['Genitivo regido'],a=>a[0].relation='ATR'),[]);
+ const p=await additionalFixture('ἄν λέγοι.',[['g--------','AuxY',2,'ἄν'],['v3spoa---','PRED',0,'λέγω']]);
+ assert.equal((await additionalResults(p,['Construcción con ἄν','Optativo potencial'])).length,2);
+ assert.deepEqual(await additionalResults(p,['Construcción con ἄν','Optativo potencial'],a=>a[0].relation='ATR'),[]);
+ assert.deepEqual(await additionalResults(p,['Optativo potencial'],a=>a[1].postag='v3spia---'),[]);
+});
+test('closed coordination, modal infinitives and conditional subtypes use explicit dependencies',async()=>{
+ const co=await additionalFixture('λέγει καὶ γράφει.',[['v3spia---','PRED_CO',2,'λέγω'],['b--------','COORD',0,'καί'],['v3spia---','PRED_CO',2,'γράφω']]);
+ assert.equal((await additionalResults(co,['Coordinación copulativa'])).length,1);
+ assert.deepEqual(await additionalResults(co,['Coordinación copulativa'],a=>a[2].relation='OBJ_CO'),[]);
+ const ad=await additionalFixture('λέγει ἀλλὰ ψεύδεται.',[['v3spia---','PRED_CO',2,'λέγω'],['b--------','COORD',0,'ἀλλά'],['v3spim---','PRED_CO',2,'ψεύδομαι']]);
+ assert.equal((await additionalResults(ad,['Coordinación adversativa'])).length,1);
+ const inf=await additionalFixture('ὁ παῖς δύναται φεύγειν.',[['l-s---mn-','ATR',2,'ὁ'],['n-s---mn-','SBJ',3,'παῖς'],['v3spim---','PRED',0,'δύναμαι'],['v--pna---','OBJ',3,'φεύγω']]);
+ assert.equal((await additionalResults(inf,['Infinitivo complementario','Infinitivo concertado'])).length,2);
+ assert.deepEqual(await additionalResults(inf,['Infinitivo complementario','Infinitivo concertado'],a=>Object.assign(a[1],{head:'4',headId:'4'})),[]);
+ const ev=await additionalFixture('ἐὰν ἔλθῃ, φεύξεται.',[['c--------','AuxC',3,'ἐάν'],['v3sasa---','ADV',1,'ἔρχομαι'],['v3sfim---','PRED',0,'φεύγω']]);
+ assert.equal((await additionalResults(ev,['Condicional eventual'])).length,1);
+ assert.deepEqual(await additionalResults(ev,['Condicional eventual'],a=>a[1].postag='v3saia---'),[]);
+ const pot=await additionalFixture('εἰ ἔλθοι, ἂν φύγοι.',[['c--------','AuxC',4,'εἰ'],['v3saoa---','ADV',1,'ἔρχομαι'],['g--------','AuxY',4,'ἄν'],['v3saoa---','PRED',0,'φεύγω']]);
+ assert.equal((await additionalResults(pot,['Condicional potencial'])).length,1);
+ assert.deepEqual(await additionalResults(pot,['Condicional potencial'],a=>a[2].relation='AuxG'),[]);
+});
+test('nominal syntax distinguishes lexical valency, secondary predicates and article positions',async()=>{
+ const transfer=await additionalFixture('δίδωσι τῷ παιδὶ βιβλίον.',[['v3spia---','PRED',0,'δίδωμι'],['l-s---md-','ATR',3,'ὁ'],['n-s---md-','OBJ',1,'παῖς'],['n-s---na-','OBJ',1,'βιβλίον']]);
+ assert.equal((await additionalResults(transfer,['Dativo de objeto indirecto'])).length,1);
+ assert.deepEqual(await additionalResults(transfer,['Dativo de objeto indirecto'],a=>a[3].relation='ADV'),[]);
+ const da=await additionalFixture('διδάσκει με γράμματα.',[['v3spia---','PRED',0,'διδάσκω'],['p1s---ca-','OBJ',1,'ἐγώ'],['n-p---na-','OBJ',1,'γράμμα']]);
+ assert.equal((await additionalResults(da,['Doble acusativo'])).length,1);
+ assert.deepEqual(await additionalResults(da,['Doble acusativo'],a=>a[0].lemma='βλέπω'),[]);
+ const pred=await additionalFixture('νομίζει τὸν παῖδα σοφόν.',[['v3spia---','PRED',0,'νομίζω'],['l-s---ma-','ATR',3,'ὁ'],['n-s---ma-','OBJ',1,'παῖς'],['a-s---ma-','OCOMP',1,'σοφός']]);
+ assert.equal((await additionalResults(pred,['Predicativo','Posición predicativa'])).length,2);
+ assert.deepEqual(await additionalResults(pred,['Predicativo','Posición predicativa'],a=>a[3].postag='a-p---ma-'),[]);
+ const first=await additionalFixture('ὁ σοφὸς παῖς λέγει.',[['l-s---mn-','ATR',3,'ὁ'],['a-s---mn-','ATR',3,'σοφός'],['n-s---mn-','SBJ',4,'παῖς'],['v3spia---','PRED',0,'λέγω']]);
+ assert.equal((await additionalResults(first,['Posición atributiva'])).length,1);
+ assert.deepEqual(await additionalResults(first,['Posición atributiva'],a=>a[0].relation='ADV'),[]);
+ const second=await additionalFixture('ὁ παῖς ὁ σοφὸς λέγει.',[['l-s---mn-','ATR',2,'ὁ'],['n-s---mn-','SBJ',5,'παῖς'],['l-s---mn-','ATR',4,'ὁ'],['a-s---mn-','ATR',2,'σοφός'],['v3spia---','PRED',0,'λέγω']]);
+ assert.equal((await additionalResults(second,['Posición atributiva'])).length,1);
+ const art=await additionalFixture('ὁ σοφὸς λέγει.',[['l-s---mn-','ATR',2,'ὁ'],['a-s---mn-','SBJ',3,'σοφός'],['v3spia---','PRED',0,'λέγω']]);
+ assert.equal((await additionalResults(art,['Artículo sustantivador'])).length,1);
+ assert.deepEqual(await additionalResults(art,['Artículo sustantivador'],a=>a[0].postag='l-p---mn-'),[]);
+});
+test('additional rule catalogue is represented in the audit and does not infer unavailable constructions',()=>{
+ assert.equal(TEACHER_ADDITIONAL_PAIR_CONCEPTS.length,2);
+ assert.equal(TEACHER_ADDITIONAL_CLOSED_CONCEPTS.length,13);
+ for(const c of TEACHER_ADDITIONAL_PAIR_CONCEPTS)assert.equal(teacherGrammarCapability(c),'dependency-pair');
+ for(const c of TEACHER_ADDITIONAL_CLOSED_CONCEPTS)assert.equal(teacherGrammarCapability(c),'closed-sentence');
+ assert.equal(teacherGrammarCapability('Condicional irreal'),'not-implemented');
 });

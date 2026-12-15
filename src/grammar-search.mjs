@@ -258,7 +258,104 @@ export function ratifiedTag(text,proposal){
 }
 
 export const TEACHER_GRAMMAR_REVISION='teacher-postag-projection-1';
-export const TEACHER_SYNTAX_REVISION='teacher-dependency-projection-1';
+export const TEACHER_SYNTAX_REVISION='teacher-dependency-projection-2';
+export const TEACHER_ADDITIONAL_RULE_REVISION='teacher-explicit-3';
+export const TEACHER_ADDITIONAL_PAIR_CONCEPTS=Object.freeze(['Genitivo regido','Construcción con ἄν']);
+export const TEACHER_ADDITIONAL_CLOSED_CONCEPTS=Object.freeze(['Coordinación copulativa','Coordinación adversativa','Infinitivo complementario','Infinitivo concertado','Dativo de objeto indirecto','Doble acusativo','Predicativo','Artículo sustantivador','Posición atributiva','Posición predicativa','Optativo potencial','Condicional eventual','Condicional potencial']);
+const MODAL_GOVERNORS=new Set(['δύναμαι','βούλομαι','ἐθέλω','μέλλω']);
+const TRANSFER_GOVERNORS=new Set(['δίδωμι','ἀποδίδωμι','παραδίδωμι','δωρέομαι','προσφέρω','πέμπω']);
+const DOUBLE_ACC_GOVERNORS=new Set(['διδάσκω','ἐρωτάω','αἰτέω','ἀφαιρέω','κρύπτω']);
+const particleAn=x=>tagOf(x)[0]==='g'&&lemmaKey(x.source.lemma)==='ἄν'&&['AuxY','AuxZ'].includes(relOf(x));
+function additionalPairProposals(x,h,emit){
+ const tag=tagOf(x),ht=tagOf(h);
+ if(substantive(tag)&&tag[7]==='g'&&relOf(x)==='OBJ'&&ht[0]==='v')
+  emit('Genitivo regido','gen+explicit-verbal-OBJ',[x,h],TEACHER_ADDITIONAL_RULE_REVISION);
+ if(particleAn(x)&&ht[0]==='v')
+  emit('Construcción con ἄν','particle-ἄν+verbal-head',[x,h],TEACHER_ADDITIONAL_RULE_REVISION);
+}
+// These rules require the entire closed lexical source sentence. No claim
+// about missing subjects, articles or competing objects is made on a partial
+// graph. Lemma lists are narrow positive rule conditions, not a lexicon or
+// a general valency model. In particular these are proposals, not solutions.
+function additionalClosedProposals(nodes,heads,emit){
+ const children=new Map(),index=new Map(nodes.map((n,i)=>[n.source.id,i]));
+ for(const n of nodes){const h=heads.get(n.source.id);if(h){if(!children.has(h.source.id))children.set(h.source.id,[]);children.get(h.source.id).push(n);}}
+ const deps=(n,fn)=> (children.get(n.source.id)||[]).filter(fn);
+ const articles=n=>deps(n,a=>relOf(a)==='ATR'&&tagOf(a)[0]==='l');
+ const agreedArticles=n=>articles(n).filter(a=>agrees(tagOf(n),tagOf(a)));
+ const before=(a,b)=>a.anchor.start<b.anchor.start;
+ const adjacent=(...xs)=>xs.slice(1).every((x,i)=>index.get(x.source.id)===index.get(xs[i].source.id)+1);
+ const roots=n=>n.source.head==='0'&&relOf(n)==='PRED';
+ const add=(concept,rule,...xs)=>{if(distinctNodes(xs))emit(concept,rule,xs,TEACHER_ADDITIONAL_RULE_REVISION);};
+ for(const x of nodes){
+  const t=tagOf(x),rel=relOf(x),h=heads.get(x.source.id),ht=h?tagOf(h):'',lemma=lemmaKey(x.source.lemma);
+  if(rel==='COORD'&&['b','c'].includes(t[0])){
+   const label=['καί','οὐδέ','μηδέ'].includes(lemma)?'Coordinación copulativa':lemma==='ἀλλά'?'Coordinación adversativa':null;
+   const conjuncts=deps(x,y=>/^(?:PRED|SBJ|OBJ|ADV|ATR|APOS|PNOM|OCOMP)_CO$/u.test(relOf(y)));
+   const left=conjuncts.filter(y=>before(y,x)).at(-1),right=conjuncts.find(y=>before(x,y));
+   if(label&&left&&right&&relOf(left)===relOf(right))
+    add(label,'COORD+explicit-matching-conjuncts',x,left,right);
+  }
+  if(infinitive(t)&&h&&rel==='OBJ'&&(finite(ht)||participle(ht))&&MODAL_GOVERNORS.has(lemmaKey(h.source.lemma))&&!articles(x).length&&!deps(x,n=>relation(relOf(n))==='SBJ').length){
+   add('Infinitivo complementario','modal-verbal-OBJ+inf',x,h);
+   const controllers=deps(h,n=>relation(relOf(n))==='SBJ');
+   if(finite(ht)&&controllers.length===1&&relOf(controllers[0])==='SBJ'&&substantive(tagOf(controllers[0]))&&tagOf(controllers[0])[7]==='n')
+    add('Infinitivo concertado','modal-inf+explicit-main-SBJ',x,h,controllers[0]);
+  }
+  if(finite(t)){
+   const objects=deps(x,n=>relOf(n)==='OBJ'&&substantive(tagOf(n))),acc=objects.filter(n=>tagOf(n)[7]==='a'),dat=objects.filter(n=>['n','p'].includes(tagOf(n)[0])&&tagOf(n)[7]==='d');
+   if(TRANSFER_GOVERNORS.has(lemma)&&acc.length===1&&dat.length===1)
+    add('Dativo de objeto indirecto','transfer+dat-OBJ+acc-OBJ',dat[0],x,acc[0]);
+   if(DOUBLE_ACC_GOVERNORS.has(lemma)&&acc.length===2){
+    const persons=acc.filter(n=>tagOf(n)[0]==='p'&&['ἐγώ','σύ','αὐτός'].includes(lemmaKey(n.source.lemma)));
+    const things=acc.filter(n=>tagOf(n)[0]==='n');
+    if(persons.length===1&&things.length===1)add('Doble acusativo','double-acc-verb+two-OBJ',x,persons[0],things[0]);
+   }
+   const an=deps(x,particleAn);
+   if(roots(x)&&t[4]==='o'&&an.length===1)add('Optativo potencial','main-optative+anchored-ἄν',x,an[0]);
+  }
+  if((t[0]==='a'||participle(t))&&h&&finite(ht)&&['SBJ','OBJ'].includes(rel)&&['n','a','g','d'].includes(t[7])){
+   const art=agreedArticles(x);
+   if(art.length===1&&before(art[0],x)&&!deps(x,n=>relation(relOf(n))==='SBJ').length)
+    add('Artículo sustantivador','article+agreeing-adjective/participle+nominal-role',art[0],x,h);
+  }
+  if(infinitive(t)){
+   const art=articles(x).filter(a=>tagOf(a)[2]==='s'&&tagOf(a)[6]==='n'&&['n','a','g','d'].includes(tagOf(a)[7])&&before(a,x));
+   if(art.length===1)add('Artículo sustantivador','neuter-article+inf',art[0],x);
+  }
+  if(t[0]==='a'&&h&&finite(ht)){
+   const role=rel==='OCOMP'&&t[7]==='a'?'OBJ':rel==='PNOM'&&t[7]==='n'&&lemmaKey(h.source.lemma)==='εἰμί'?'SBJ':null;
+   const controllers=role?deps(h,n=>relOf(n)===role&&['n','p'].includes(tagOf(n)[0])&&agrees(t,tagOf(n))):[];
+   if(controllers.length===1&&!articles(x).length){
+    const noun=controllers[0];
+    if(rel==='OCOMP')add('Predicativo','adjective-OCOMP+acc-controller',x,noun,h);
+    const art=agreedArticles(noun);
+    if(art.length===1&&(adjacent(x,art[0],noun)||adjacent(art[0],noun,x)))
+     add('Posición predicativa','adjective-outside-article-nominal-group',x,art[0],noun,h);
+   }
+  }
+  if(t[0]==='a'&&rel==='ATR'&&h&&tagOf(h)[0]==='n'&&agrees(t,ht)){
+   const nounArt=agreedArticles(h),adjArt=agreedArticles(x);
+   // First attributive position: article adjective noun. Second: article
+   // noun article adjective. Require literal lexical adjacency and matching
+   // article dependencies rather than guessing from word order alone.
+   if(nounArt.length===1&&!adjArt.length&&adjacent(nounArt[0],x,h))
+    add('Posición atributiva','first-attributive-position',x,nounArt[0],h);
+   if(nounArt.length===1&&adjArt.length===1&&adjacent(nounArt[0],h,adjArt[0],x))
+    add('Posición atributiva','second-attributive-position',x,nounArt[0],h,adjArt[0]);
+  }
+  if(finite(t)&&rel==='ADV'&&h&&relOf(h)==='AuxC'&&tagOf(h)[0]==='c'){
+   const main=heads.get(h.source.id);if(!main||!finite(tagOf(main)))continue;
+   const marker=lemmaKey(h.source.lemma),mt=tagOf(main);
+   if(['ἐάν','ἤν'].includes(marker)&&t[4]==='s'&&(mt[4]==='m'||mt[4]==='i'&&mt[3]==='f'))
+    add('Condicional eventual','ἐάν+subjunctive+future/imperative',x,h,main);
+   const an=deps(main,particleAn);
+   if(marker==='εἰ'&&t[4]==='o'&&mt[4]==='o'&&an.length===1)
+    add('Condicional potencial','εἰ+optative+optative-ἄν',x,h,main,an[0]);
+  }
+ }
+}
+
 export const TEACHER_PAIR_CONCEPTS=Object.freeze(['Nominativo sujeto','Nominativo atributo','Acusativo de objeto directo','Aposición','Preposición con acusativo','Preposición con genitivo','Preposición con dativo']);
 // Never combine nodes from different runs. Positive two-node constructions
 // need both endpoints; rules relying on complete child sets are only evaluated
@@ -310,8 +407,11 @@ function teacherSyntaxEvidence(unit,projection,run,byOccurrence,wanted){
   const ranges=tokens.map(t=>({start:t.start,end:t.end,text:t.word})),primary=ranges[0],n=parts[0].source;
   out.push({concept,status:'external',primary,ranges:[...ranges].sort((a,b)=>a.start-b.start),rule,ruleRevision:TEACHER_SYNTAX_REVISION,sourceRuleRevision:revision,runKey:run.key,sourceId:source.id,sourceUrl:source.url,sourceLicense:source.license,sourceAnalysis:n.analysis,sourceNode:n.id,sourceNodes:parts.map(x=>x.source.id),postag:n.postag,relation:n.relation,originalOccurrenceId:idOf(parts[0].anchor),originalOccurrenceIds:parts.map(x=>idOf(x.anchor))});
  }
- if(TEACHER_PAIR_CONCEPTS.some(c=>wanted.has(c)))for(const x of nodes){const h=heads.get(x.source.id);if(h)structuralPairProposals(x,h,emit);}
- if(COMPLEX_CONCEPTS.some(c=>wanted.has(c)))for(const entry of closed)complexProposals(entry.group,entry.heads,emit);
+ if(TEACHER_PAIR_CONCEPTS.some(c=>wanted.has(c))||TEACHER_ADDITIONAL_PAIR_CONCEPTS.some(c=>wanted.has(c)))for(const x of nodes){const h=heads.get(x.source.id);if(h){structuralPairProposals(x,h,emit);additionalPairProposals(x,h,emit);}}
+ if(COMPLEX_CONCEPTS.some(c=>wanted.has(c))||TEACHER_ADDITIONAL_CLOSED_CONCEPTS.some(c=>wanted.has(c)))for(const entry of closed){
+  complexProposals(entry.group,entry.heads,emit);
+  additionalClosedProposals(entry.group,entry.heads,emit);
+ }
  return out;
 }
 // Use the original occurrence identity and project offsets into the actual
@@ -345,7 +445,7 @@ export function projectTeacherGrammar(texts,inventory,runs,concepts,filters={}){
     }
    }
   }
-  if(TEACHER_PAIR_CONCEPTS.some(c=>wanted.has(c))||COMPLEX_CONCEPTS.some(c=>wanted.has(c)))for(const r of runsByUnit.get(p.unitId)||[])evidence.push(...teacherSyntaxEvidence(u,p,r,byOccurrence,wanted));
+  if([...TEACHER_PAIR_CONCEPTS,...COMPLEX_CONCEPTS,...TEACHER_ADDITIONAL_PAIR_CONCEPTS,...TEACHER_ADDITIONAL_CLOSED_CONCEPTS].some(c=>wanted.has(c)))for(const r of runsByUnit.get(p.unitId)||[])evidence.push(...teacherSyntaxEvidence(u,p,r,byOccurrence,wanted));
   const unique=mergeGrammarEvidence(evidence);
   if(matchGrammarConcepts(unique,[...wanted],filters.mode))results.push({kind:'teacher',id:t.id,title:t.title,author:t.author,work:t.work,reference:t.reference,text:t.text,origin:t.origin,evidence:unique});
  }
@@ -365,8 +465,8 @@ export async function searchTeacherGrammar(store,texts,concepts,filters={}){
 export const TEACHER_GRAMMAR_AUDIT='kibotos/teacher-grammar-audit/v1';
 export function teacherGrammarCapability(concept){
  if(TEACHER_MORPH_CONCEPTS.includes(concept))return 'postag';
- if(TEACHER_PAIR_CONCEPTS.includes(concept))return 'dependency-pair';
- if(COMPLEX_CONCEPTS.includes(concept))return 'closed-sentence';
+ if(TEACHER_PAIR_CONCEPTS.includes(concept)||TEACHER_ADDITIONAL_PAIR_CONCEPTS.includes(concept))return 'dependency-pair';
+ if(COMPLEX_CONCEPTS.includes(concept)||TEACHER_ADDITIONAL_CLOSED_CONCEPTS.includes(concept))return 'closed-sentence';
  return 'not-implemented';
 }
 // Aggregate-only, reproducible snapshot of the same search rules used by the
