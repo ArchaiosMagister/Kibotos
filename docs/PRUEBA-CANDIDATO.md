@@ -1,4 +1,4 @@
-# Kibotos · prueba de aceptación local (1.0.0-rc.3)
+# Kibotos · prueba de aceptación local (1.0.0-rc.4)
 
 Este es un candidato, no la versión publicada. La copia ZIP se construye sólo con archivos versionados de la aplicación y se comprueba por SHA-256. No contiene bancos personales ni copias de seguridad del profesor.
 
@@ -31,3 +31,6 @@ Anotar para cada incidencia: commit/versión, dispositivo, navegador, sección y
 Sin sincronización Dropbox, sin ampliación nacional PAU y sin integración Lexicon. Las propuestas gramaticales no son ratificaciones docentes. La copia académica no incluye los PDF originales ni las ediciones descargadas; el ZIP de análisis es independiente. Las dos copias no están cifradas. No importar materiales reales hasta comprobar el recorrido de copia y recuperación en el dispositivo.
 
 Este paquete no equivale a aprobación de publicación. Sólo el titular puede autorizarla.
+
+## Pulido de iOS (RC4)
+En iPhone e iPad, comprueba que la franja de la zona superior deja al menos 25 px antes de la cabecera interactiva, y que respeta el área segura física y la barra de inicio. Prueba el iPad con y sin teclado/trackpad, en ambas orientaciones; no debe aparecer un margen extra en Mac. Comprueba especialmente la separación entre «Nuevo texto» y la primera ficha, la alineación de campos, los desplegables y las referencias largas. El emulador no reproduce el difuminado real del sistema.

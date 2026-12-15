@@ -664,11 +664,11 @@ function renderNotebookEditor(){
 }
 function renderNotebooks(){
  const epoch=++notebookEpoch;notebookList=div('stack',p('Cargando cuadernos…','muted'));
- app.append(row(h(1,'Cuadernos'),btn('Nuevo cuaderno',notebookCreate,'primary'),btn('Importar cuaderno',()=>pickFile(async b=>{
+ app.append(div('section-heading',h(1,'Cuadernos'),row(btn('Nuevo cuaderno',notebookCreate,'primary'),btn('Importar cuaderno',()=>pickFile(async b=>{
   if(notebookDirty||notebookSaving){say('Guarda el borrador antes de importar.',true);return;}
   if(!confirm('¿Incorporar el diario del cuaderno sin sobrescribir versiones divergentes?'))return;
   await withNotebooks(s=>s.import(b));await refreshNotebookUsed();const r=await withNotebooks(s=>s.get(b.notebookId));notebookSet(r);render();
- }))),notebookList);
+ })))),notebookList);
  safe(async()=>{const rows=await withNotebooks(s=>s.list());if(page!=='notebooks'||epoch!==notebookEpoch)return;
   notebookList.replaceChildren(panel(row(field('Mis cuadernos',select([['','Selecciona un cuaderno'],...rows.map(r=>[r.id,r.title])],notebookDraft?.id||'',v=>v?notebookOpen(v):null)),notebookDraft?el('span',{id:'notebook-save-state',class:'chip'},notebookDirty?'Sin guardar':'Guardado'):null)));
  });
