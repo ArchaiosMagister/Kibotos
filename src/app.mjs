@@ -16,6 +16,11 @@ import {makeAcademicArchive,inspectAcademicArchive,ACADEMIC_MAX} from './academi
 import {makeBankPartial,inspectBankPartial,planBankPartial,applyBankPartial} from './bank-partial.mjs';
 import {makeTagExchange,inspectTagExchange,planTagExchange,applyTagExchange} from './tag-exchange.mjs';
 import {readTeacherDocx,selectDocxPassage,makeDocxReading} from './teacher-docx.mjs';
+import {createDropboxAuth} from './dropbox-auth.mjs';
+import {createDropboxTransport} from './dropbox-transport.mjs';
+import {openDropboxJournal,syncScope} from './dropbox-journal.mjs';
+import {createDropboxSync} from './dropbox-sync.mjs';
+import {createAcademicSyncAdapter} from './dropbox-local.mjs';
 import * as M from './model.mjs';
 import {makeDocx,makeNotebookDocx} from './export-docx.mjs';
 import * as N from './notebooks-model.mjs';
@@ -972,6 +977,7 @@ function notebookUsesPanel(){
 window.addEventListener('beforeunload',e=>{if(bankDraftDirty()||notebookDirty||notebookSaving||workspace.status().pending||workspace.status().hasRejected||academicOperation){e.preventDefault();e.returnValue='';}});
 
 let academicOperation=false;
+const dropboxAuth=createDropboxAuth();
 function requireSavedAcademic(){
  if(bankDraftDirty())throw Error('Guarda la ficha del banco antes de preparar o restaurar una copia académica.');
  if(notebookDirty||notebookSaving)throw Error('Guarda el cuaderno abierto antes de preparar o restaurar una copia académica.');
@@ -990,6 +996,100 @@ async function captureAcademic(){
 function academicCounts(saved,notebooks){
  const revisions=notebooks.reduce((n,b)=>n+b.revisions.length,0),uses=notebooks.reduce((n,b)=>n+b.uses.length,0);
  return saved.texts.length+' fichas · '+saved.versions.length+' versiones de examen · '+saved.uses.length+' usos de examen · '+notebooks.length+' cuadernos · '+revisions+' revisiones · '+uses+' usos de cuaderno';
+}
+// The cloud connection is explicit and manual. No network request is made
+// by opening History or during normal local editing.
+const cloudActions={same:'Sin cambios: las copias coinciden',upload:'Subir cambios locales',download:'Recuperar cambios de Dropbox',merge:'Reunir cambios independientes',conflict:'Conflictos que requieren revisión'};
+const cloudPhases={prepare:'Protegiendo la copia local anterior…',upload:'Subiendo copia con revisión condicionada…',notebooks:'Fusionando los diarios de cuadernos…',workspace:'Aplicando los cambios académicos…',verify:'Comprobando las copias local y remota…'};
+const cloudPending={prepared:'Operación preparada', 'remote-confirmed':'Dropbox confirmado', 'notebooks-applied':'Cuadernos confirmados', 'workspace-applied':'Banco y exámenes confirmados'};
+const cloudReasons={'remote-missing-after-sync':'La copia remota ha desaparecido después de una sincronización.', 'first-link-with-independent-data':'Primera vinculación con datos distintos en ambos dispositivos.', 'concurrent-root-edit':'Cambios simultáneos de estructura.', 'concurrent-exam-edit':'El examen activo se ha editado en los dos dispositivos.', 'delete-versus-edit':'Una copia ha retirado este registro y la otra lo ha editado.', 'concurrent-edit':'Este registro se ha editado en los dos dispositivos.', 'incompatible-order':'No se puede conservar el orden editorial de ambas copias.', 'table-removed-with-records':'Una copia ha retirado un archivo que contiene registros.', 'missing-or-altered-diary-history':'Falta una revisión de cuaderno previamente conocida.', 'divergent-diary':'Las dos cadenas de revisiones del cuaderno divergen.', 'different-notebook-use':'Un mismo uso de cuaderno tiene dos contenidos.', 'duplicate-import-identity':'Posible importación duplicada del mismo testimonio.'};
+const cloudSections={workspace:'Espacio académico',exam:'Examen activo',texts:'Banco',versions:'Versiones',uses:'Historial',collections:'Colecciones',pauDocuments:'Archivo PAU',notebooks:'Cuadernos',remote:'Dropbox'};
+function dropboxPanel(){
+ let linked=false;try{linked=!!dropboxAuth.describe();}catch{}
+ return panel(row(h(2,'Dropbox'),chip(linked?'Vinculado · manual':'Sin vincular'),btn('Configurar y sincronizar',showDropbox,'primary')),
+  p('Banco, exámenes, historial y diarios de cuadernos. Las copias de análisis siguen separadas. No se conecta ni sincroniza automáticamente.','muted'));
+}
+async function refreshAfterDropbox(){
+ // Read only the durable result. If a transaction was rejected, the editor
+ // still exposes its rejected copy through the existing recovery control.
+ const saved=await workspace.durableRecovery();
+ if(saved)state=saved;
+ if(!notebookDirty&&!notebookSaving){notebookDraft=null;notebookRevision=null;notebookEntryId='';notebookEpoch++;}
+ if(!bankDraftDirty()){bankDraft=null;selected='';}
+ try{await refreshNotebookUsed();}catch{}
+ render();
+}
+async function showDropbox(){
+ const d=el('dialog',{class:'panel',style:'width:min(780px,95vw);max-height:90vh;overflow:auto'}),body=div('stack'),progress=p('','muted');
+ let busy=false,review=null;
+ const cancel=btn('Cerrar',()=>{if(!busy)d.close();});
+ const message=(v,error=false)=>{progress.textContent=v;progress.className=error?'status-error':'muted';};
+ function locked(value){busy=value;cancel.disabled=value;for(const e of body.querySelectorAll('button,input,select')){if(value){e.dataset.wasDisabled=e.disabled?'1':'0';e.disabled=true;}else if(e.dataset.wasDisabled!==undefined){e.disabled=e.dataset.wasDisabled==='1';delete e.dataset.wasDisabled;}}}
+ async function withService(fn,{academic=false}={}){
+  const c=dropboxAuth.describe();if(!c)throw Error('Vincula Dropbox antes de continuar.');
+  const scope=await syncScope(c.appKey,c.accountId),journal=await openDropboxJournal();
+  const authGuard=()=>dropboxAuth.assertConnection(c);
+  const transport=createDropboxTransport({accessToken:options=>dropboxAuth.accessToken(c,options)});
+  const local=createAcademicSyncAdapter({workspace,guard:()=>{requireSavedAcademic();authGuard();}});
+  const sync=createDropboxSync({scope,journal,transport,local,onProgress:key=>message(cloudPhases[key]||key)});
+  try{authGuard();return await fn({c,scope,journal,transport,local,sync});}finally{journal.close();}
+ }
+ async function run(fn,{academic=false,redraw=false}={}){
+  if(busy)return;
+  if(academicOperation)throw Error('Termina primero la otra operación académica.');
+  if(academic){requireSavedAcademic();workspace.assertWritable();}
+  locked(true);academicOperation=true;
+  try{await fn();if(redraw)await refreshAfterDropbox();}
+  catch(e){if(redraw)try{await refreshAfterDropbox();}catch{}message(e.message||String(e),true);}
+  finally{academicOperation=false;locked(false);}
+ }
+ async function archive(snapshot,name){
+  const {blob}=await makeAcademicArchive(snapshot.workspace,snapshot.notebooks);
+  download(name,blob,'application/zip');
+ }
+ async function draw(){
+  if(!d.isConnected)return;
+  body.replaceChildren();let c;
+  try{c=dropboxAuth.describe();}catch(e){body.append(p(e.message,'notice'),btn('Retirar vinculación local inválida',()=>{if(confirm('¿Retirar sólo la autorización local? Las copias y diarios se conservan.')){dropboxAuth.disconnect();return draw();}}));return;}
+  if(!c){
+   let appKey='';body.append(p('Vincula una aplicación Dropbox propia con acceso App folder y permisos files.content.read y files.content.write. No uses un secreto de aplicación.','muted'),
+    field('URL de retorno',el('input',{value:dropboxAuth.redirect(),readonly:'readonly'})),
+    el('a',{href:'https://www.dropbox.com/developers/apps',target:'_blank',rel:'noopener noreferrer'},'Consola de aplicaciones Dropbox'),
+    field('Clave pública de aplicación (App key)',el('input',{autocomplete:'off',spellcheck:'false',oninput:e=>appKey=e.target.value.trim()})),
+    btn('Vincular Dropbox',()=>run(async()=>{requireSavedAcademic();workspace.assertWritable();const url=await dropboxAuth.begin(appKey);location.assign(url);},{academic:true}),'primary'));
+   return;
+  }
+  const row0=await withService(({sync})=>sync.status());
+  body.append(row(chip('Vinculado'),chip('Sincronización manual')),p(row0.checkpoint?'Última sincronización confirmada: '+new Date(row0.checkpoint.completedAt).toLocaleString('es-ES'):'Aún no hay una sincronización confirmada.','muted'));
+  if(row0.pending){
+   body.append(p('Hay una operación pendiente: '+cloudPending[row0.pending.phase]+'. No inicies otra sincronización hasta resolverla.','notice'),
+    row(btn('Reanudar sincronización',()=>run(async()=>{const result=await withService(({sync})=>sync.resume());review=null;message('Sincronización confirmada · '+cloudActions[result.action]);await draw();},{academic:true,redraw:true}),'primary'),
+     btn('Descargar copia anterior',()=>run(()=>archive(row0.pending.before,'Kibotos-Dropbox-antes.zip'))),
+     btn('Descargar objetivo pendiente',()=>run(()=>archive(row0.pending.target,'Kibotos-Dropbox-objetivo.zip')))));
+  }else{
+   body.append(row(btn('Revisar sincronización',()=>run(async()=>{message('Comparando las copias verificadas…');review=await withService(({sync})=>sync.preview());message(cloudActions[review.action]);await draw();},{academic:true}),'primary'),
+    btn('Descargar copia local',()=>run(async()=>{const current=await captureAcademic();download('Kibotos-Dropbox-local.zip',current.blob,'application/zip');},{academic:true})),
+    btn('Descargar copia de Dropbox',()=>run(async()=>{const remote=await withService(({transport})=>transport.read());if(!remote)throw Error('No hay copia remota.');download('Kibotos-Dropbox-remota.zip',remote.blob,'application/zip');}))));
+   if(review){
+    body.append(h(3,cloudActions[review.action]));
+    if(review.conflicts.length){
+     body.append(p('No se ha aplicado ningún cambio. Conserva las dos copias y revisa las divergencias; no se permite sobrescribir un conflicto.','notice'),
+      ...review.conflicts.slice(0,100).map(c=>div('item',row(chip(cloudSections[c.section]||c.section),c.id||''),p(cloudReasons[c.reason]||c.reason))));
+     if(review.conflicts.length>100)body.append(p(review.conflicts.length+' conflictos en total.','muted'));
+    }else{
+     body.append(p('Se volverán a verificar los cambios antes de ejecutar. El diario conserva una copia previa y las revisiones incompatibles bloquean la operación.','muted'),
+      btn('Confirmar sincronización',()=>run(async()=>{const result=await withService(({sync})=>sync.start(review));review=null;message('Sincronización confirmada · '+cloudActions[result.action]);await draw();},{academic:true,redraw:true}),'primary'));
+    }
+   }
+  }
+  if(row0.recovery)body.append(btn('Descargar copia previa de la última sincronización',()=>run(()=>archive(row0.recovery.before,'Kibotos-Dropbox-recuperacion.zip'))));
+  body.append(disclosure('Vinculación',p('Desvincular sólo retira la autorización de este dispositivo; no elimina datos remotos ni diarios. Para revocar el permiso de Dropbox usa la configuración de tu cuenta.','muted'),
+   btn('Desvincular este dispositivo',()=>run(async()=>{if(!confirm('¿Retirar sólo la autorización local de Dropbox?'))return;dropboxAuth.disconnect(c);review=null;message('Dropbox desvinculado.');await draw();}),'danger')));
+ }
+ d.append(row(h(2,'Sincronización Dropbox'),cancel),progress,body);
+ d.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+ d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();
+ try{await draw();}catch(e){message(e.message||String(e),true);}
 }
 function academicBackupPanel(){
  const exportCopy=async()=>{
@@ -1106,7 +1206,7 @@ function renderHistory(){
  app.append(h(1,'Historial académico'),
  panel(field('Buscar en historial',el('input',{type:'search',value:historyPrefs.query,placeholder:'Título, autor, texto A o B',oninput:e=>{historyPrefs.query=e.target.value;draw();}})),row(choose('Tipo','type',[['','Todos'],...Object.entries(typeLabel)]),dates('Desde','dateFrom'),dates('Hasta','dateTo')),el('label',{class:'row'},el('input',{type:'checkbox',style:'width:auto',checked:historyPrefs.showUsedVersions,onchange:e=>{historyPrefs.showUsedVersions=e.target.checked;draw();}}),'Mostrar versiones ya registradas'),[...state.uses,...state.versions].some(x=>x.exam.course==='greek1')?el('label',{class:'row'},el('input',{type:'checkbox',style:'width:auto',checked:historyPrefs.course==='greek1',onchange:e=>{historyPrefs.course=e.target.checked?'greek1':'greek2';draw();}}),'Consultar archivo histórico de Griego I'):null,counts),
  div('split',panel(h(2,'Usos académicos'),p('Exámenes o repasos registrados expresamente.','muted'),uses),panel(h(2,'Versiones de borradores'),p('Recuperar crea un borrador independiente. Las versiones ya registradas se ocultan, no se borran.','muted'),versions)));
- draw();app.append(notebookUsesPanel(),academicBackupPanel(),disclosure('Copias avanzadas',legacyBackup,analysisBackupPanel()));
+ draw();app.append(notebookUsesPanel(),academicBackupPanel(),dropboxPanel(),disclosure('Copias avanzadas',legacyBackup,analysisBackupPanel()));
 }
 function showSnapshot(a){
  const d=el('dialog',{class:'panel',style:'max-width:min(850px,95vw);max-height:90vh;overflow:auto'},row(btn('Cerrar',()=>d.close()),btn('Word del documento',()=>downloadExamWord(a.exam)),btn('Descargar .examen',()=>download('Kibotos-'+a.exam.id+'.examen',JSON.stringify({schema:'kibotos-exam/v1',exam:a.exam},null,2)))),sheet(a.exam));
@@ -1157,6 +1257,7 @@ async function start(){
  try{await refreshNotebookUsed();}catch(e){console.warn('Historial de cuadernos no disponible',e);}
  page=['bank','library','exam','notebooks','lexicon','history'].includes(location.hash.slice(1))?location.hash.slice(1):'bank';render();renderWorkspaceStatus();
  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(e=>say('PWA: '+e.message,true));
+ try{if(await dropboxAuth.callback()){nav('history');say('Dropbox vinculado. Revisa y confirma la primera sincronización.');}}catch(e){say(e.message||String(e),true);}
  }catch(e){await workspace.close();app.replaceChildren(panel(h(1,'No se ha podido abrir Kibotos'),p(String(e.message||e)),p('Los datos locales no se han sobrescrito.'),btn('Descargar datos locales originales',()=>download('Kibotos-recuperacion.json',localStorage.getItem(M.KEY)||'')),btn('Descargar datos guardados en IndexedDB',downloadDurableRecovery)));app.setAttribute('aria-busy','false');say('Error de inicio',true);}
 }
 start();
