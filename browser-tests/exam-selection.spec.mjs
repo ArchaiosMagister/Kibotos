@@ -1,17 +1,18 @@
 import {test,expect} from '@playwright/test';
+import {readSaved} from './workspace-fixtures.mjs';
 test('regenerate and lock one CV question; preview and replace only B from filtered bank',async({page})=>{
  await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
  const fixture=await page.evaluate(async()=>{
-  const M=await import('/src/model.mjs'),{makeCvProfile}=await import('/src/pau-cv.mjs'),s=JSON.parse(localStorage.getItem(M.KEY));
+  const M=await import('/src/model.mjs'),{makeCvProfile}=await import('/src/pau-cv.mjs'),s=(await (await import('/browser-tests/workspace-fixtures.mjs')).readFixture());
   const text='ὁ λόγος ἐστὶ καλός. ὁ θεὸς λέγει.';
   const tags=[['Segunda declinación','λόγος'],['Presente','ἐστὶ'],['Adjetivo de tres terminaciones','καλός'],['Segunda declinación','θεὸς']].map(([concept,evidence])=>({concept,evidence,start:text.indexOf(evidence),end:text.indexOf(evidence)+evidence.length,reviewStatus:'teacher-ratified'}));
   const a=M.makeText({title:'Ficha A revisada',text,tags}),b=M.makeText({title:'Ficha B anterior',text:'ἡ γυνή.'}),c=M.makeText({title:'Ficha B nueva',text:'οἱ ἄνδρες φεύγουσι.',author:'Autor de prueba'});
   for(const t of [a,b,c])M.addText(s,t);
   s.exam.a=M.passage(a);s.exam.b=M.passage(b);s.exam.cvProfile=makeCvProfile();
   s.exam.cvProfile.a.decline='καλός';s.exam.cvProfile.b.analysis='γυνή';s.exam.cvProfile.common.topic='Tema conservado';
-  s.exam.a.glossary=[{entry:'λόγος',meaning:'palabra'}];localStorage.setItem(M.KEY,JSON.stringify(s));return {a:a.id,b:b.id,c:c.id};
+  s.exam.a.glossary=[{entry:'λόγος',meaning:'palabra'}];await (await import('/browser-tests/workspace-fixtures.mjs')).saveFixture(s);return {a:a.id,b:b.id,c:c.id};
  });
- const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('kibotos:v1:workspace')).exam);
+ const read=async()=>(await readSaved(page)).exam;
  await page.reload();await page.getByRole('button',{name:'Δοκιμαστής',exact:true}).click();
  await page.getByRole('button',{name:'Otra · Forma para análisis',exact:true}).click();await expect(page.getByLabel('Forma para análisis',{exact:true})).toHaveValue('λόγος');
  await page.getByRole('button',{name:'Otra · Forma para análisis',exact:true}).click();await expect(page.getByLabel('Forma para análisis',{exact:true})).toHaveValue('ἐστὶ');

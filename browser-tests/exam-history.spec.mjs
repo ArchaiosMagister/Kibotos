@@ -1,14 +1,15 @@
 import {test,expect} from '@playwright/test';
+import {readSaved} from './workspace-fixtures.mjs';
 import {readFile} from 'node:fs/promises';
 test('exact used exam, editable academic metadata and reversible draft visibility',async({page})=>{
  await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
  const original=await page.evaluate(async()=>{
-  const M=await import('/src/model.mjs'),s=JSON.parse(localStorage.getItem(M.KEY));
+  const M=await import('/src/model.mjs'),s=(await (await import('/browser-tests/workspace-fixtures.mjs')).readFixture());
   const a=M.makeText({title:'Ficha A de historial',text:'ὁ λόγος ἐστὶ καλός.'}),b=M.makeText({title:'Ficha B de historial',text:'ἡ γυνὴ λέγει.'});
   M.addText(s,a);M.addText(s,b);s.exam=M.blankExam();s.exam.a=M.passage(a);s.exam.b=M.passage(b);s.exam.title='Examen original';s.exam.date='2026-12-14';
   M.saveVersion(s);M.saveVersion(s);M.markUsed(s,'2026-12-14T10:00:00Z');M.markUsed(s,'2026-12-14T11:00:00Z');
   const used=M.clone(s.uses[0].exam);s.exam.questions[1].body='Pregunta posterior';M.saveVersion(s);
-  localStorage.setItem(M.KEY,JSON.stringify(s));return used;
+  await (await import('/browser-tests/workspace-fixtures.mjs')).saveFixture(s);return used;
  });
  await page.reload();await page.getByRole('button',{name:'Historial',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Historial académico'})).toBeVisible();
@@ -34,6 +35,6 @@ test('exact used exam, editable academic metadata and reversible draft visibilit
  expect(raw.exam).toEqual(original);await d.getByRole('button',{name:'Cerrar',exact:true}).click();
  await page.reload();await page.getByRole('button',{name:'Historial',exact:true}).click();
  await expect(page.getByText('Repaso corregido',{exact:true})).toBeVisible();
- const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('kibotos:v1:workspace')));
+ const saved=await (await readSaved(page));
  expect(saved.uses).toHaveLength(1);expect(saved.versions).toHaveLength(2);expect(saved.uses[0].exam).toEqual(original);expect(saved.uses[0].academic).toEqual({title:'Repaso corregido',type:'review',date:'2026-12-13',unit:'UD2'});
 });

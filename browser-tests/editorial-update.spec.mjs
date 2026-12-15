@@ -1,16 +1,17 @@
 import {test,expect} from '@playwright/test';
+import {readSaved} from './workspace-fixtures.mjs';
 test('exam refresh previews exact copy, cancels cleanly and saves former version',async({page})=>{
  await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
  const original=await page.evaluate(async()=>{
-  const M=await import('/src/model.mjs'),{makeCvProfile,setCvQuestionLock}=await import('/src/pau-cv.mjs'),s=JSON.parse(localStorage.getItem(M.KEY));
+  const M=await import('/src/model.mjs'),{makeCvProfile,setCvQuestionLock}=await import('/src/pau-cv.mjs'),s=(await (await import('/browser-tests/workspace-fixtures.mjs')).readFixture());
   const a=M.makeText({title:'Ficha anterior',text:'ὁ λόγος ἐστὶ καλός.'}),b=M.makeText({title:'Ficha B',text:'ἡ γυνὴ λέγει.'});
   M.addText(s,a);M.addText(s,b);s.exam=M.blankExam();s.exam.a=M.passage(a);s.exam.b=M.passage(b);s.exam.a.editorialTitle='Título docente A';
   s.exam.a.marks=[1,3];s.exam.a.glossary=[{entry:'λόγος',meaning:'palabra'}];s.exam.cvProfile=makeCvProfile();s.exam.cvProfile.a.analysis='λόγος';s.exam.cvProfile.a.decline='καλός';s.exam.cvProfile.b.analysis='γυνὴ';s.exam.cvProfile.common.topic='Tema conservado';
   setCvQuestionLock(s.exam,'a','analysis',true);setCvQuestionLock(s.exam,'a','decline',true);
   M.updateText(s,{...a,title:'Ficha actualizada',text:'νῦν ὁ λόγος ἐστὶ μέγας.'});
-  localStorage.setItem(M.KEY,JSON.stringify(s));return M.clone(s.exam);
+  await (await import('/browser-tests/workspace-fixtures.mjs')).saveFixture(s);return M.clone(s.exam);
  });
- const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('kibotos:v1:workspace')));
+ const read=async()=>(await readSaved(page));
  await page.reload();await page.getByRole('button',{name:'Δοκιμαστής',exact:true}).click();
  await page.getByRole('button',{name:'Actualizar desde el banco',exact:true}).click();
  const d=page.getByRole('dialog');await expect(d.getByText('2 elementos sin ancla segura',{exact:true})).toBeVisible();
@@ -31,11 +32,11 @@ test('exam refresh previews exact copy, cancels cleanly and saves former version
 test('notebook refresh preserves teacher content and previous saved revision',async({page})=>{
  await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
  const fixture=await page.evaluate(async()=>{
-  const M=await import('/src/model.mjs'),N=await import('/src/notebooks-model.mjs'),{openNotebooks}=await import('/src/notebooks-store.mjs'),s=JSON.parse(localStorage.getItem(M.KEY));
+  const M=await import('/src/model.mjs'),N=await import('/src/notebooks-model.mjs'),{openNotebooks}=await import('/src/notebooks-store.mjs'),s=(await (await import('/browser-tests/workspace-fixtures.mjs')).readFixture());
   const t=M.makeText({title:'Ficha de cuaderno',text:'ὁ λόγος ἐστὶ καλός.'});M.addText(s,t);
   const n=N.newNotebook('Actualización editorial'),e=N.addNotebookEntry(n,t);e.title='Tarjeta docente';e.passage.marks=[1,3];e.passage.glossary=[{entry:'λόγος',meaning:'palabra'}];e.questions=[{id:'q',prompt:'Pregunta docente'}];e.notes='Nota privada';
   N.setNotebookPlanningYear(n,'2026-2027');n.program=[{concept:'Artículo',role:'background'}];N.reviewNotebookEntry(n,e,'background',true);
-  M.updateText(s,{...t,text:'νῦν ὁ λόγος ἐστὶ μέγας.'});localStorage.setItem(M.KEY,JSON.stringify(s));
+  M.updateText(s,{...t,text:'νῦν ὁ λόγος ἐστὶ μέγας.'});await (await import('/browser-tests/workspace-fixtures.mjs')).saveFixture(s);
   const db=await openNotebooks();try{const r=await db.save(n);return {id:n.id,revision:r.id,original:r.content};}finally{db.close();}
  });
  await page.reload();await page.getByRole('button',{name:'Cuadernos',exact:true}).click();await page.getByLabel('Mis cuadernos').selectOption(fixture.id);

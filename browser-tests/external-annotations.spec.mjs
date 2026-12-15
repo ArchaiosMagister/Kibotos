@@ -61,6 +61,6 @@ test('legacy AGDT alignment gains a semantic layer without overwriting its revie
  await expect(d.locator('mark')).toHaveText(['ἀποθανούσης','κατῆλθεν']);
  page.once('dialog',x=>x.accept());await d.getByRole('button',{name:'Confirmar esta etiqueta',exact:true}).click();
  await expect(page.locator('#status')).toContainText('Etiqueta ratificada');
- const tag=await page.evaluate(async()=>{const M=await import('/src/model.mjs');return JSON.parse(localStorage.getItem(M.KEY)).texts.flatMap(t=>t.tags).find(t=>t.concept==='Participio temporal');});
+ const tag=await page.evaluate(async()=>{const M=await import('/src/model.mjs');return (await (await import('/browser-tests/workspace-fixtures.mjs')).readFixture()).texts.flatMap(t=>t.tags).find(t=>t.concept==='Participio temporal');});
  expect(tag.provenance.sourceSemantic).toBe('adj crc tmp sml_lct');expect(tag.reviewStatus).toBe('teacher-ratified');
 });

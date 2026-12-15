@@ -2,9 +2,9 @@ import {test,expect} from '@playwright/test';
 test('shared grammar picker separates bank and external evidence and ratifies only explicitly',async({page})=>{
  await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
  await page.evaluate(async()=>{
-  const M=await import('/src/model.mjs'),state=JSON.parse(localStorage.getItem(M.KEY));
+  const M=await import('/src/model.mjs'),state=(await (await import('/browser-tests/workspace-fixtures.mjs')).readFixture());
   const own=M.makeText({title:'Ficha gramatical de prueba',text:'ὁ λόγος λόγος.',author:'Autor de prueba',tags:[{concept:'Artículo',evidence:'ὁ',start:0,end:1,reviewStatus:'teacher-ratified'},{concept:'Aoristo',evidence:'λόγος',reviewStatus:'manual-first-pass'}]});
-  M.addText(state,own);localStorage.setItem(M.KEY,JSON.stringify(state));
+  M.addText(state,own);await (await import('/browser-tests/workspace-fixtures.mjs')).saveFixture(state);
   const {loadWork}=await import('/src/library.mjs'),{prepareExternalComparison,makeExternalBackup}=await import('/src/external-annotations.mjs'),{openAnalysisStore}=await import('/src/analysis-store.mjs');
   const catalog=await(await fetch('/data/catalog.json')).json(),w=catalog.find(x=>x.work==='Biblioteca'&&x.author==='Pseudo-Apolodoro'),parsed=await loadWork(w),part=parsed.parts[0];
   const token=M.words(part.text).find(x=>x.word==='τοῦ');if(!token)throw Error('fixture article not found');
@@ -36,7 +36,7 @@ test('shared grammar picker separates bank and external evidence and ratifies on
  page.once('dialog',x=>x.accept());await d.getByRole('button',{name:'Confirmar esta etiqueta',exact:true}).click();
  await expect(page.locator('#status')).toContainText('Etiqueta ratificada');
  const saved=await page.evaluate(async()=>{
-  const M=await import('/src/model.mjs'),state=JSON.parse(localStorage.getItem(M.KEY)),t=state.texts.find(x=>x.title==='Pseudo-Apolodoro · Biblioteca 1.1.1');
+  const M=await import('/src/model.mjs'),state=(await (await import('/browser-tests/workspace-fixtures.mjs')).readFixture()),t=state.texts.find(x=>x.title==='Pseudo-Apolodoro · Biblioteca 1.1.1');
   return {tags:t?.tags,exam:state.exam.a};
  });
  expect(saved.tags).toHaveLength(1);expect(saved.tags[0].reviewStatus).toBe('teacher-ratified');expect(saved.tags[0].evidence).toBe('τοῦ');expect(saved.exam).toBeNull();
@@ -78,12 +78,12 @@ test('complex syntax uses three literal anchors, preserves the source and requir
  await expect(d.getByText('1 resultados · 0 del banco · 1 del corpus anotado',{exact:true})).toBeVisible();
  await d.getByRole('button',{name:'Pseudo-Apolodoro · Biblioteca 1.3.2',exact:true}).click();
  await expect(d.locator('mark')).toHaveText(['ἀποθανούσης','Εὐρυδίκης','κατῆλθεν']);
- const before=await page.evaluate(async()=>{const M=await import('/src/model.mjs');return JSON.parse(localStorage.getItem(M.KEY)).texts.filter(x=>x.tags.some(t=>t.concept==='Genitivo absoluto')).length;});
+ const before=await page.evaluate(async()=>{const M=await import('/src/model.mjs');return (await (await import('/browser-tests/workspace-fixtures.mjs')).readFixture()).texts.filter(x=>x.tags.some(t=>t.concept==='Genitivo absoluto')).length;});
  expect(before).toBe(0);
  page.once('dialog',x=>x.accept());await d.getByRole('button',{name:'Confirmar esta etiqueta',exact:true}).click();
  await expect(page.locator('#status')).toContainText('Etiqueta ratificada');
  const saved=await page.evaluate(async()=>{
-  const M=await import('/src/model.mjs'),{openAnalysisStore}=await import('/src/analysis-store.mjs'),state=JSON.parse(localStorage.getItem(M.KEY)),t=state.texts.find(x=>x.title==='Pseudo-Apolodoro · Biblioteca 1.3.2');
+  const M=await import('/src/model.mjs'),{openAnalysisStore}=await import('/src/analysis-store.mjs'),state=(await (await import('/browser-tests/workspace-fixtures.mjs')).readFixture()),t=state.texts.find(x=>x.title==='Pseudo-Apolodoro · Biblioteca 1.3.2');
   const s=await openAnalysisStore();try{return {text:t.text,tag:t.tags[0],stats:await s.stats(),exam:state.exam.a};}finally{s.close();}
  });
  expect(saved.text).toBe(baseline);expect(saved.tag.reviewStatus).toBe('teacher-ratified');
