@@ -13,8 +13,9 @@ test('bank, TEI, A/B, vocabulary, DOCX and history',async({page})=>{
  await page.getByRole('button',{name:'Usar como A',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Δοκιμαστής · Creador de exámenes'})).toBeVisible();
  await page.locator('.word').first().click();await expect(page.locator('.preview u')).toHaveCount(1);
- await page.getByLabel('Buscar lema o traducción en GeneradorExamenes').fill('λογος');
- await page.getByRole('button',{name:'Añadir',exact:true}).first().click();
+ await page.getByPlaceholder('Enunciado',{exact:true}).fill('λόγος');
+ await page.getByPlaceholder('Traducción',{exact:true}).fill('palabra');
+ await page.getByRole('button',{name:'Añadir manual',exact:true}).click();
  await expect(page.locator('.preview .gloss').first()).toContainText(/λ[όό]γ/);
  await page.getByRole('button',{name:'Guardar versión',exact:true}).click();
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Registrar uso',exact:true}).click();
@@ -33,7 +34,7 @@ test('offline after initial cache: real origin disconnect',async({page,context,r
   const r=await request.post(control,{data:'offline'});expect(await r.text()).toBe('offline');
   await expect.poll(()=>page.evaluate(async()=>{try{await fetch('uncached-network-probe?'+Date.now(),{cache:'no-store'});return false;}catch{return true;}})).toBe(true);
   await page.reload();await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
-  await page.getByRole('button',{name:'Léxico',exact:true}).click();await expect(page.getByRole('heading',{name:'Léxico de GeneradorExamenes'})).toBeVisible();
+  await page.getByRole('button',{name:'Léxico',exact:true}).click();await expect(page.getByRole('heading',{name:'Léxico de Griego II'})).toBeVisible();
   const fresh=await context.newPage();await fresh.goto('/');await expect(fresh.getByRole('heading',{name:'Banco de textos'})).toBeVisible();await fresh.close();
  }finally{await request.post(control,{data:'online'});}
 });

@@ -53,11 +53,17 @@ export function validateText(t){
  return t;
 }
 export function makeText(values){return validateText({id:id(),title:'',text:'',author:'',work:'',reference:'',origin:'own',difficulty:'?',tags:[],createdAt:new Date().toISOString(),...clone(values)});}
+// The original schemas remain readable; only Greek II can be created or edited.
+export function assertActiveGreek2(document){
+ ensure(document?.course==='greek2','Documento histórico de Griego I: sólo consulta y exportación.');
+ return document;
+}
 export function blankExam(course='greek2',lang='es'){
- const questions=course==='greek1'?[['translation','Traducción del texto',6],['morph','Comprensión morfosintáctica (elige tres de las preguntas propuestas)',3],['lex','Plurilingüismo (elige una de las preguntas propuestas)',1]]:[['translation','Traducción del texto',5],['morph','Análisis morfológico de las palabras subrayadas',1],['syntax','Análisis sintáctico',1],['lex','Etimología',1],['literature','Cultura',2]];
- const va={translation:'Traducció del text',morph:course==='greek1'?'Comprensió morfosintàctica (tria tres de les preguntes proposades)':'Anàlisi morfològica de les paraules subratllades',lex:course==='greek1'?'Plurilingüisme (tria una de les preguntes proposades)':'Etimologia',syntax:'Anàlisi sintàctica',literature:'Cultura'};
+ assertActiveGreek2({course});
+ const questions=[['translation','Traducción del texto',5],['morph','Análisis morfológico de las palabras subrayadas',1],['syntax','Análisis sintáctico',1],['lex','Etimología',1],['literature','Cultura',2]];
+ const va={translation:'Traducció del text',morph:'Anàlisi morfològica de les paraules subratllades',lex:'Etimologia',syntax:'Anàlisi sintàctica',literature:'Cultura'};
  if(lang==='va')for(const q of questions)q[1]=va[q[0]];
- return {id:id(),course,title:(lang==='va'?'Examen de '+(course==='greek1'?'Grec I':'Grec II'):'Examen de '+(course==='greek1'?'Griego I':'Griego II')),lang,type:'partial',date:'',unit:'',a:null,b:null,questions:questions.map(([kind,prompt,points])=>({kind,prompt,points,body:''})),common:'',createdAt:new Date().toISOString()};
+ return {id:id(),course,title:lang==='va'?'Examen de Grec II':'Examen de Griego II',lang,type:'partial',date:'',unit:'',a:null,b:null,questions:questions.map(([kind,prompt,points])=>({kind,prompt,points,body:''})),common:'',createdAt:new Date().toISOString()};
 }
 export const passageTitle=p=>p.editorialTitle||p.source.title;
 export function validatePassage(p){
@@ -137,13 +143,18 @@ export function examDocumentKey(e){
  return JSON.stringify([e.course,e.title,e.lang,e.type,e.date,e.unit,e.common,visiblePass(e.a),visiblePass(e.b),!!e.cvProfile,examQuestions(e).map(q=>[q.prompt,q.points,q.body])]);
 }
 const draftKey=e=>{const {id,createdAt,...content}=e;return JSON.stringify(content);};
-export function saveVersion(s){
- validateExam(s.exam);
- const previous=s.versions.find(v=>draftKey(v.exam)===draftKey(s.exam));
+export function archiveExam(s,exam){
+ validateExam(exam);
+ const previous=s.versions.find(v=>draftKey(v.exam)===draftKey(exam));
  if(previous)return previous;
- const a={id:id(),date:new Date().toISOString(),exam:clone(s.exam)};s.versions.unshift(a);return a;
+ const a={id:id(),date:new Date().toISOString(),exam:clone(exam)};s.versions.unshift(a);return a;
 }
-export function restoreVersion(s,versionId){const a=s.versions.find(x=>x.id===versionId);ensure(a,'Versión no encontrada.');saveVersion(s);s.exam={...clone(a.exam),id:id()};return s.exam;}
+export function saveVersion(s){return archiveExam(s,s.exam);}
+export function archiveLegacyDraft(s){
+ ensure(s.exam.course==='greek1','No hay borrador histórico de Griego I.');
+ const original=s.exam;archiveExam(s,original);s.exam=blankExam('greek2',original.lang);return s.exam;
+}
+export function restoreVersion(s,versionId){const a=s.versions.find(x=>x.id===versionId);ensure(a,'Versión no encontrada.');assertActiveGreek2(a.exam);saveVersion(s);s.exam={...clone(a.exam),id:id()};return s.exam;}
 function validAcademicDate(v){
  if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;
  const d=new Date(v+'T00:00:00Z');return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===v;
@@ -158,7 +169,7 @@ export function updateUseMetadata(s,useId,metadata){
  a.academic=clone(validateUseMetadata(metadata));return a;
 }
 export function markUsed(s,now=new Date().toISOString()){
- assertExportReady(s.exam);ensure(typeof now==='string'&&!Number.isNaN(Date.parse(now)),'Fecha de registro inválida.');
+ assertActiveGreek2(s.exam);assertExportReady(s.exam);ensure(typeof now==='string'&&!Number.isNaN(Date.parse(now)),'Fecha de registro inválida.');
  const a={id:id(),date:now,exam:clone(s.exam)},key=examDocumentKey(a.exam),meta=useMetadata(a);
  const existing=s.uses.find(u=>examDocumentKey(u.exam)===key&&useMetadata(u).date===meta.date&&useMetadata(u).type===meta.type);
  if(existing)return existing;
@@ -180,7 +191,7 @@ export function requiredAt(rows,unit){const n=requiredStart(unit);return Number.
 export function lookupLexicon(rows,query){const q=searchKey(query);if(!q)return [];const found=rows.filter(r=>searchKey(r.entry).includes(q)||searchKey(r.meaning).includes(q));const seen=new Set();return found.filter(r=>{const k=exactKey(r.entry)+'\u0000'+exactKey(r.meaning);if(seen.has(k))return false;seen.add(k);return true;}).sort((a,b)=>Number(head(b.entry)===q)-Number(head(a.entry)===q));}
 
 export function setLanguage(e,lang){
- if(e.lang===lang)return e;
+ assertActiveGreek2(e);if(e.lang===lang)return e;
  const old=blankExam(e.course,e.lang),next=blankExam(e.course,lang);
  if(e.title===old.title)e.title=next.title;
  for(const q of e.questions){const a=old.questions.find(x=>x.kind===q.kind),b=next.questions.find(x=>x.kind===q.kind);if(a&&b&&q.prompt===a.prompt)q.prompt=b.prompt;}

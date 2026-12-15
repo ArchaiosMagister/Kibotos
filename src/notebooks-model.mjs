@@ -1,6 +1,6 @@
 // An editorial copy never changes its bank witness.
 import {approvePassageBankUpdate} from './editorial-update.mjs';
-import {clone,id,passage,validatePassage,isTranslationEligible,grammarTagState,grammarTagRanges,TAGS,words,exactKey} from './model.mjs';
+import {clone,id,passage,validatePassage,isTranslationEligible,grammarTagState,grammarTagRanges,TAGS,words,exactKey,assertActiveGreek2} from './model.mjs';
 export const NOTEBOOK_SCHEMA='kibotos/notebook/v1',NOTEBOOK_BACKUP='kibotos/notebook-backup/v1';
 const ensure=(ok,m)=>{if(!ok)throw Error(m);};
 const string=(v,n)=>typeof v==='string'&&v.length<=n;
@@ -73,6 +73,7 @@ export function notebookProgramCandidates(n,texts,stage){
  return texts.filter(t=>isTranslationEligible(t)&&!notebookAlreadyContains(n,t)).map(t=>({t,findings:inspectProgramStage(n,t,stage)})).filter(x=>x.findings.focus&&!x.findings.blocked.length);
 }
 export function addReviewedNotebookEntry(n,t,stage,confirmed){
+ assertActiveGreek2(n);
  const progress=notebookProgramProgress(n);
  ensure(!progress.unreviewed&&!progress.stale&&!progress.outOfOrder,'Revisa y ordena primero las tarjetas existentes.');
  ensure(notebookProgramCandidates(n,[t],stage).length===1,'La ficha ya existe, está descartada, carece de evidencia del objetivo o contiene conceptos fuera de etapa.');
@@ -81,6 +82,7 @@ export function addReviewedNotebookEntry(n,t,stage,confirmed){
  const entries=[...n.entries];entries.splice(later<0?entries.length:later,0,e);validateNotebook({...n,entries});n.entries=entries;return e;
 }
 export function newNotebook(title,course='greek2',lang='es'){
+ assertActiveGreek2({course});
  return validateNotebook({schema:NOTEBOOK_SCHEMA,id:id(),title:String(title).trim(),course,lang,subtitle:'',introduction:'',entries:[],discarded:[],program:[]});
 }
 export function validateNotebook(n){
@@ -104,6 +106,7 @@ export function notebookEntry(t){
  return {id:id(),title:t.title,passage:passage(t),questions:[],notes:''};
 }
 export function addNotebookEntry(n,t){
+ assertActiveGreek2(n);
  const e=notebookEntry(t);validateNotebook({...n,entries:[...n.entries,e]});n.entries.push(e);return e;
 }
 export function reorderEntry(n,entryId,delta){

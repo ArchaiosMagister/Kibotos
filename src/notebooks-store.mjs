@@ -43,9 +43,10 @@ export async function openNotebooks(){
   revision:key=>read('revisions',key),
   async get(notebookId){return tx(['heads','revisions'],'readonly',async(s)=>{const head=await req(s.heads.get(notebookId));return head?validateRevision(await req(s.revisions.get(head.revisionId))):null;});},
   async save(n,expected=null){
-   validateNotebook(n);const r=newRevision(n,expected);
+   validateNotebook(n);ensure(n.course==='greek2','El cuaderno histórico sólo se puede consultar o exportar.');const r=newRevision(n,expected);
    return tx(['heads','revisions'],'readwrite',async(s)=>{
     const old=await req(s.heads.get(n.id));
+    ensure(!old||old.course==='greek2','El cuaderno histórico no puede convertirse en otro curso.');
     ensure((old?.revisionId||null)===expected,'El cuaderno ha cambiado en otra pestaña. Conserva tu borrador y vuelve a abrir la versión guardada.');
     if(old){const previous=await req(s.revisions.get(expected));if(same(previous.content,n))return previous;}
     await req(s.revisions.add(r));await req(s.heads.put(notebookHead(r)));return r;
@@ -56,13 +57,14 @@ export async function openNotebooks(){
    return tx(['heads','revisions'],'readwrite',async(s)=>{
     const head=await req(s.heads.get(notebookId));ensure(head&&head.revisionId===expected,'El cuaderno ha cambiado.');
     const past=(await chain(s,head)).find(r=>r.id===revisionId);ensure(past,'Versión no encontrada en este diario.');
+    ensure(head.course==='greek2'&&past.content.course==='greek2','La revisión histórica sólo se puede consultar.');
     const r=newRevision(past.content,expected,revisionId);await req(s.revisions.add(r));await req(s.heads.put(notebookHead(r)));return r;
    });
   },
   async registerUse(notebookId,revisionId){
    return tx(['heads','revisions','uses'],'readwrite',async(s)=>{
     const head=await req(s.heads.get(notebookId));ensure(head?.revisionId===revisionId,'Guarda o recupera la versión actual antes de registrar.');
-    const r=await req(s.revisions.get(revisionId));ensure(r.content.entries.length,'El cuaderno está vacío.');
+    const r=await req(s.revisions.get(revisionId));ensure(r.content.course==='greek2','El cuaderno histórico no admite nuevos usos.');ensure(r.content.entries.length,'El cuaderno está vacío.');
     const u={id:id(),notebookId,revisionId,createdAt:new Date().toISOString()};await req(s.uses.add(u));return u;
    });
   },

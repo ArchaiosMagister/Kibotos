@@ -39,3 +39,25 @@ test('existing example removal is opt-in and protects actual teacher work',async
  const after=await page.evaluate(()=>JSON.parse(localStorage.getItem('kibotos:v1:workspace')));
  expect(after.texts.map(t=>t.id)).toEqual([fixture.b,fixture.own]);expect(after.exam).toEqual(fixture.exam);expect(after.versions).toEqual(fixture.versions);
 });
+
+test('K05: sólo Griego II, sin listas heredadas; borrador histórico intacto',async({page})=>{
+ await page.goto('/');await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
+ await page.locator('nav').getByRole('button',{name:'Léxico',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Léxico de Griego II'})).toBeVisible();
+ await expect(page.getByLabel('Repertorio',{exact:true})).toHaveCount(0);
+ await page.locator('nav').getByRole('button',{name:'Δοκιμαστής',exact:true}).click();
+ await expect(page.getByLabel('Asignatura',{exact:true})).toHaveCount(0);
+ const historic=await page.evaluate(async()=>{
+  const M=await import('/src/model.mjs'),s=JSON.parse(localStorage.getItem(M.KEY));
+  s.exam={...s.exam,course:'greek1',title:'Documento histórico intacto',a:M.passage(M.makeText({title:'Ficha',text:'ὁ λόγος.'}))};
+  localStorage.setItem(M.KEY,JSON.stringify(s));return s.exam;
+ });
+ await page.reload();await expect(page.getByRole('heading',{name:'Borrador histórico de Griego I'})).toBeVisible();
+ page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Archivar y crear examen de Griego II'}).click();
+ const saved=await page.evaluate(()=>JSON.parse(localStorage.getItem('kibotos:v1:workspace')));
+ expect(saved.exam.course).toBe('greek2');expect(saved.versions[0].exam).toEqual(historic);
+ await page.locator('nav').getByRole('button',{name:'Historial',exact:true}).click();
+ await page.getByLabel('Consultar archivo histórico de Griego I').check();
+ await expect(page.getByText('Documento histórico intacto',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Recuperar',exact:true})).toHaveCount(0);
+});
