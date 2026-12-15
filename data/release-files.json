@@ -54,6 +54,7 @@
     "src/pau-archive.mjs",
     "src/pau-cv.mjs",
     "src/tag-exchange.mjs",
+    "src/teacher-collation.mjs",
     "src/teacher-corpus.mjs",
     "src/teacher-docx.mjs",
     "src/teacher-readings.mjs",

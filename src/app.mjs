@@ -4,6 +4,7 @@ import {makeAnalysisArchive,restoreAnalysisArchive} from './analysis-archive.mjs
 import {annotationUrl,prepareExternalComparison,EXTERNAL_LIMIT} from './external-annotations.mjs';
 import {createCorpusUnit} from './corpus-units.mjs';
 import {buildTeacherInventory,searchTeacherForms,teacherConcordance} from './teacher-corpus.mjs';
+import {collateTeacherInventory} from './teacher-collation.mjs';
 import {unitVersionKey} from './analysis-records.mjs';
 import {sha256Text} from './corpus-units.mjs';
 import {validateTaxonomy,filterConcepts,stateLabel,searchBankGrammar,searchExternalGrammar,ratifiedTag} from './grammar-search.mjs';
@@ -845,12 +846,55 @@ function renderLexicon(){
    disclosure('Por obra',...inventory.groups.map(g=>p(g.author+' · '+g.work+': '+g.originals+' originales, '+g.translationOccurrences+'/'+g.occurrences+' ocurrencias'))),
    p('Las ocurrencias de los extractos remiten al original. No se duplican ni se cuentan como otro testimonio. Las formas se agrupan en NFC, sin lematizar ni eliminar acentos.','muted'),
    inventory.issues.length?p(inventory.issues.length+' fichas sin original anclado, excluidas del inventario de análisis.','notice'):null,
-   row(register,registration)),div('split',panel(h(2,'Formas atestiguadas'),
+   row(register,registration,btn('Cotejar ediciones',()=>showTeacherCollation(inventory),'',{disabled:!n.originals}))),div('split',panel(h(2,'Formas atestiguadas'),
     field('Buscar forma griega',el('input',{type:'search',lang:'grc',oninput:e=>{query=e.target.value;reset();}})),
     el('label',{class:'row'},el('input',{type:'checkbox',checked:true,style:'width:auto',onchange:e=>{translationOnly=e.target.checked;reset();}}),'Sólo traducción'),
     summary,list),detail));
   draw();await refreshRegistration();
  });
+}
+async function showTeacherCollation(inventory){
+ const d=el('dialog',{class:'panel',style:'width:min(980px,95vw);max-height:90vh;overflow:auto'}),content=div('stack',p('Cargando las ediciones verificadas de Biblioteca…','muted'));
+ const close=btn('Cerrar',()=>d.close());d.append(row(h(2,'Cotejo con las ediciones de Biblioteca'),close),content);
+ d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();
+ try{
+  const urns=[...new Set(inventory.groups.map(g=>g.urn))],editions=[],missing=[];
+  for(const urn of urns){
+   const work=catalog.find(w=>w.urn===urn);
+   if(!work){missing.push(urn);continue;}
+   try{editions.push(await loadWork(work,{remember:true}));}catch{missing.push(work.author+' · '+work.work);}
+   if(!d.isConnected)return;
+  }
+  const report=await collateTeacherInventory(inventory,editions);
+  if(!d.isConnected)return;
+  const s=report.summary,details=div('stack'),list=div('stack');let onlyDifferences=true;
+  const markRanges=(text,ranges)=>{
+   const node=el('p',{lang:'grc',class:'greek'});let end=0;
+   for(const r of [...ranges].sort((a,b)=>a.start-b.start)){if(r.start<end||r.end>text.length||text.slice(r.start,r.end)!==r.word)continue;node.append(text.slice(end,r.start),el('mark',{},r.word));end=r.end;}
+   node.append(text.slice(end));return node;
+  };
+  const show=row0=>{
+   details.replaceChildren(panel(h(3,row0.author+' · '+row0.refs.join('–')),
+    p('Sin ancla segura: '+row0.counts.unmatchedLocal+' en el cuaderno y '+row0.counts.unmatchedRemote+' en la edición. No significa automáticamente error.','notice'),
+    div('split',div('stack',h(3,'Cuaderno docente'),...row0.records.map(r=>div('item',p(r.title,'muted'),markRanges(r.text,row0.unmatchedLocal.filter(x=>x.unitId===r.unitId))))),
+     div('stack',h(3,row0.edition.name),...row0.sourceRefs.map(p0=>div('item',p(p0.ref,'muted'),markRanges(p0.text,row0.unmatchedRemote.filter(x=>x.ref===p0.ref)))))),
+    p(row0.edition.license+' · '+row0.edition.name,'muted'),
+    el('a',{href:row0.edition.url,target:'_blank',rel:'noopener noreferrer'},'Consultar fuente TEI')));
+  };
+  const draw=()=>{
+   details.replaceChildren();const rows=report.rows.filter(r=>!onlyDifferences||r.counts.unmatchedLocal||r.counts.unmatchedRemote||r.counts.normalized||r.counts.caseVariant);
+   list.replaceChildren(...rows.map(r=>div('item',row(btn(r.author+' · '+r.refs.join('–'),()=>show(r)),chip(r.counts.matched+'/'+r.counts.local+' ancladas')),p(r.counts.literal+' literales · '+r.counts.normalized+' normalizadas · '+r.counts.caseVariant+' mayúsculas/minúsculas · '+r.counts.unmatchedLocal+' sin ancla docente','muted'))));
+   if(!rows.length)list.append(p('No hay diferencias de tokenización o anclaje en las referencias cotejadas.','muted'));
+  };
+  content.replaceChildren(p('Cotejo de ocurrencias por referencia. Se alinean sólo parejas forzadas por la secuencia; no se corrigen textos, no se transfieren análisis ni se certifica el ámbito oficial.','notice'),
+   row(chip((s.matched||0)+' ancladas'),chip((s.unmatchedLocal||0)+' sin ancla docente'),chip((s.matchedTranslation||0)+'/'+(s.translation||0)+' de traducción')),
+   ...report.groups.map(g=>p(g.author+': '+(g.matched||0)+'/'+(g.local||0)+' ancladas · '+(g.unmatchedLocal||0)+' sin ancla')),
+   ...(missing.length?[p('Ediciones no disponibles: '+missing.join(' · '),'notice')]:[]),
+   ...(report.issues.length?[p(report.issues.length+' incidencias de referencia o disponibilidad, excluidas del recuento.','notice')]:[]),
+   row(el('label',{class:'row'},el('input',{type:'checkbox',checked:true,style:'width:auto',onchange:e=>{onlyDifferences=e.target.checked;draw();}}),'Sólo diferencias'),
+    btn('Exportar cotejo privado',()=>download('Kibotos-cotejo-docente.json',JSON.stringify(report,null,2)))),
+   div('split',list,details));draw();
+ }catch(e){if(d.isConnected)content.replaceChildren(p(e.message||String(e),'notice'));}
 }
 // Cuadernos uses immutable bank copies and one independent revision journal.
 let notebookDraft=null,notebookRevision=null,notebookEntryId='',notebookDirty=false,notebookSaving=false,notebookEpoch=0,notebookPreview=null,notebookList=null;
