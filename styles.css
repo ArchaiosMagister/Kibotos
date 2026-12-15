@@ -66,3 +66,21 @@ select{max-width:100%;text-overflow:ellipsis}
  background-position:calc(100% - 13px) 50%,calc(100% - 8px) 50%;
  background-size:5px 5px,5px 5px;background-repeat:no-repeat;
 }
+
+/* Ordinary actions first; advanced controls use native disclosures. */
+.disclosure{min-width:0;border:1px solid var(--border);border-radius:.6rem;padding:.45rem .65rem;background:var(--panel)}
+.disclosure>summary{cursor:pointer;color:var(--accent);font-size:.87rem;font-weight:600;overflow-wrap:anywhere;line-height:1.55}
+.disclosure[open]>summary{margin-bottom:.65rem}
+.disclosure>.stack{gap:.65rem}
+.empty-state{display:grid;gap:.45rem;justify-items:start;padding:1rem .25rem}
+.empty-state h2,.empty-state p{margin:0}
+.bank-layout.bank-empty{grid-template-columns:1fr}
+.bank-layout.bank-empty>div:last-child:empty{display:none}
+.bank-layout .item>button{justify-content:flex-start;text-align:left;border:0;background:transparent;padding:.1rem 0;font-weight:600}
+.section-heading>h1{margin-bottom:0}
+.topbar .brand small{display:none}
+@media(max-width:850px){.topbar .brand{width:auto}.topbar nav{order:3;flex:1 0 100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.3rem}.topbar nav button{min-width:0;padding:.4rem .3rem}.topbar .tools{flex:1;justify-content:flex-end;gap:.25rem}.topbar .tools button,.topbar .tools .button{padding:.35rem .45rem;font-size:.75rem}.bank-layout .list{max-height:36vh}}
+@media(max-width:480px){.topbar .brand{font-size:.88rem}.topbar .brand span{font-size:1.55rem}.topbar .tools{flex-basis:100%;justify-content:flex-start}.disclosure{padding:.4rem .55rem}}
+
+.bank-layout.bank-empty-new,.library-layout:not(.has-work){grid-template-columns:1fr}
+.bank-layout.bank-empty-new>div:first-child,.library-layout:not(.has-work)>div:last-child:empty,.field[hidden]{display:none}

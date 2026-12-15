@@ -8,7 +8,7 @@ test('Word and print use identical visible content and preserve Greek marks; lon
   const M=await import('/src/model.mjs'),N=await import('/src/notebooks-model.mjs'),{makeCvProfile}=await import('/src/pau-cv.mjs'),{openNotebooks}=await import('/src/notebooks-store.mjs');
   const s=JSON.parse(localStorage.getItem(M.KEY));
   const a=M.makeText({title:'Ficha A · Ἀθήνη',text:'ὁ λόγος ἐστὶ καλός.\nὁ θεὸς λέγει.',author:'Autor de prueba',reference:'1.2.3'});
-  M.addText(s,a);const b=s.texts.find(t=>t.source&&M.words(t.text).length>=4);
+  M.addText(s,a);const {loadWork,libraryPassage}=await import('/src/library.mjs'),catalog=await(await fetch('/data/catalog.json')).json(),work=catalog.find(w=>w.local&&w.author==='Lisias'),data=await loadWork(work),b=libraryPassage(work,[data.parts[0]],data.license);M.addText(s,b);
   if(!b)throw Error('Missing local source');
   const e=M.blankExam('greek2','va');e.title='Examen de prova · Grec II';e.a=M.passage(a);e.b=M.passage(b);e.a.marks=[1,3];e.a.syntax='ὁ λόγος ἐστὶ καλός';e.a.glossary=[{entry:'λόγος',meaning:'paraula & discurs'}];e.common='Instruccions de prova.';
   e.cvProfile=makeCvProfile('cv-2027');

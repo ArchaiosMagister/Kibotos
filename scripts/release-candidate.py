@@ -4,6 +4,8 @@ import argparse
 import hashlib
 import json
 import re
+import struct
+import zlib
 import subprocess
 from pathlib import Path, PurePosixPath
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
@@ -15,6 +17,7 @@ ALLOWED_FOLDERS = {
     "src": {".mjs"},
     "library": {".xml"},
     "fonts": {".woff2", ".txt"},
+    "icons": {".png"},
     "vendor": {".js", ".txt"},
     "docs": {".md"},
     "data": {".json"},
@@ -64,7 +67,8 @@ def build(output):
     require(match is not None, "Missing precache declaration")
     cache = json.loads(match.group(1).replace("'", '"'))
     require(len(cache) == len(set(cache)) and "./" in cache, "Invalid precache paths")
-    require(set(files) == (set(cache) - {"./"}) | {"sw.js"}, "Allowlist/precache mismatch")
+    require(set(cache) - {"./"} <= set(files), "Precache resource missing from release")
+    require(set(files) == (set(cache) - {"./"}) | {"sw.js"} | {p for p in files if p.startswith("library/") and p.endswith(".xml")}, "Unexpected non-precache release file")
     tracked = set(git("ls-files", "-z").decode("utf-8").split("\0"))
     for prefix in ("src/", "library/"):
         require({p for p in tracked if p.startswith(prefix) and p.endswith((".mjs", ".xml"))} <= set(files),
@@ -77,6 +81,33 @@ def build(output):
     # Require explicit source references and locally included legal notices.
     for p in ("vendor/THIRD-PARTY-NOTICES.txt", "fonts/OFL.txt", "docs/FUENTES-Y-PRIVACIDAD.md"):
         require("site/" + p in entries, "Missing third-party/privacy notice")
+    # Actual decoded PNGs, not just filenames in a manifest.
+    for p, n in {"icons/apple-touch-icon.png": 180, "icons/icon-192.png": 192,
+                 "icons/icon-512.png": 512, "icons/favicon-48.png": 48}.items():
+        raw = entries["site/" + p]
+        require(raw[:8] == b"\x89PNG\r\n\x1a\n", "Invalid PNG signature: " + p)
+        offset, dimensions, image_data, complete = 8, None, bytearray(), False
+        while offset + 12 <= len(raw):
+            size = struct.unpack_from(">I", raw, offset)[0]
+            kind = raw[offset + 4:offset + 8]
+            data = raw[offset + 8:offset + 8 + size]
+            end = offset + 12 + size
+            require(end <= len(raw), "Truncated PNG: " + p)
+            require(zlib.crc32(kind + data) == struct.unpack_from(">I", raw, end - 4)[0],
+                    "PNG CRC mismatch: " + p)
+            if kind == b"IHDR":
+                dimensions = struct.unpack(">IIBBBBB", data)
+            elif kind == b"IDAT":
+                image_data.extend(data)
+            elif kind == b"IEND":
+                complete = True
+                require(end == len(raw), "Trailing PNG data: " + p)
+                break
+            offset = end
+        require(complete and dimensions == (n, n, 8, 3, 0, 0, 0),
+                "Incorrect icon dimensions or format: " + p)
+        pixels = zlib.decompress(image_data)
+        require(len(pixels) == n * (n + 1), "Incorrect decoded PNG size: " + p)
     entries["PRUEBA-CANDIDATO.md"] = from_commit("docs/PRUEBA-CANDIDATO.md")
     manifest = {
         "schema": "kibotos-candidate/v1",

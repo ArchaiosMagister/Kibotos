@@ -1,0 +1,41 @@
+import {test,expect} from '@playwright/test';
+test('new installation has no texts, no PAU entry points and actual installable icons',async({page})=>{
+ await page.goto('/');await expect(page.getByText('Tu banco está vacío',{exact:true})).toBeVisible();
+ await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
+ await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
+ const result=await page.evaluate(async()=>{
+  const keys=await caches.keys(),shell=await caches.open(keys.find(k=>k.startsWith('kibotos-shell-')));
+  const library=await caches.open('kibotos-library-v1');
+  const icons=await Promise.all(['icons/apple-touch-icon.png','icons/icon-192.png','icons/icon-512.png','icons/favicon-48.png'].map(async src=>{const img=new Image();img.src=src;await img.decode();return [img.naturalWidth,img.naturalHeight];}));
+  return {texts:JSON.parse(localStorage.getItem('kibotos:v1:workspace')).texts.length,library:(await library.keys()).length,precache:(await shell.keys()).filter(r=>r.url.includes('/library/')).length,icons,apple:document.querySelector('link[rel=apple-touch-icon]').getAttribute('href')};
+ });
+ expect(result).toEqual({texts:0,library:0,precache:0,icons:[[180,180],[192,192],[512,512],[48,48]],apple:'icons/apple-touch-icon.png'});
+ await expect(page.getByRole('button',{name:/PAU/})).toHaveCount(0);
+ await page.getByRole('button',{name:'Abrir Biblioteca',exact:true}).click();
+ await expect(page.getByRole('button',{name:/PAU/})).toHaveCount(0);
+ await page.locator('nav').getByRole('button',{name:'Δοκιμαστής',exact:true}).click();
+ await expect(page.getByLabel('Modelo de examen',{exact:true})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:/PAU/})).toHaveCount(0);
+});
+test('existing example removal is opt-in and protects actual teacher work',async({page})=>{
+ await page.goto('/');await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
+ const fixture=await page.evaluate(async()=>{
+  const M=await import('/src/model.mjs'),{loadWork,libraryPassage}=await import('/src/library.mjs'),catalog=await(await fetch('/data/catalog.json')).json(),s=JSON.parse(localStorage.getItem(M.KEY));
+  const w=catalog.find(w=>w.local&&w.seed!==false),data=await loadWork(w,{remember:false}),[a,b]=data.parts.slice(0,2).map(p=>libraryPassage(w,[p],data.license));
+  M.addText(s,a);M.addText(s,b);s.exam.a=M.passage(b);M.saveVersion(s);
+  const own=M.makeText({title:'Texto propio conservado',text:'ὁ διδάσκαλος λέγει.'});M.addText(s,own);localStorage.setItem(M.KEY,JSON.stringify(s));
+  return {a:a.id,b:b.id,own:own.id,title:a.title,protectedTitle:b.title,exam:s.exam,versions:s.versions};
+ });
+ await page.reload();await expect(page.getByText('3 de 3 fichas',{exact:true})).toBeVisible();
+ await page.getByText('Más opciones del banco',{exact:true}).click();
+ await page.getByRole('button',{name:'Retirar fichas iniciales',exact:true}).click();
+ const d=page.getByRole('dialog');await expect(d.getByRole('checkbox',{name:fixture.title,exact:true})).toBeVisible();
+ await expect(d.getByRole('checkbox',{name:fixture.protectedTitle,exact:true})).toHaveCount(0);
+ await d.getByRole('checkbox',{name:fixture.title,exact:true}).check();
+ await expect(d.getByRole('button',{name:'Retirar seleccionadas',exact:true})).toBeDisabled();
+ const dl=page.waitForEvent('download');await d.getByRole('button',{name:'Descargar copia académica previa',exact:true}).click();await dl;
+ page.once('dialog',x=>x.accept());await d.getByRole('button',{name:'Retirar seleccionadas',exact:true}).click();await expect(d).toHaveCount(0);
+ await expect(page.getByText('2 de 2 fichas',{exact:true})).toBeVisible();
+ const after=await page.evaluate(()=>JSON.parse(localStorage.getItem('kibotos:v1:workspace')));
+ expect(after.texts.map(t=>t.id)).toEqual([fixture.b,fixture.own]);expect(after.exam).toEqual(fixture.exam);expect(after.versions).toEqual(fixture.versions);
+});

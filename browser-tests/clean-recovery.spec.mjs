@@ -18,7 +18,7 @@ test('export to ZIP, restore in a fresh browser context, verify exact documents 
  const fresh=await browser.newContext({viewport:{width:834,height:1194}});
  const target=await fresh.newPage(),network='/__kibotos_test_network__';
  try{
-  await target.goto(new URL('/',page.url()).href);await expect(target.getByText('8 de 8 fichas',{exact:true})).toBeVisible();
+  await target.goto(new URL('/',page.url()).href);await expect(target.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
   await target.getByRole('button',{name:'Historial',exact:true}).click();
   const chooser=target.waitForEvent('filechooser');await target.getByRole('button',{name:'Restaurar copia académica ZIP',exact:true}).click();await (await chooser).setFiles(file);
   const d=target.getByRole('dialog');await expect(d.getByRole('heading',{name:'Restaurar copia académica',exact:true})).toBeVisible();

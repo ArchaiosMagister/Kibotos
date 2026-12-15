@@ -1,4 +1,4 @@
-# Kibotos · prueba de aceptación local (1.0.0-rc.1)
+# Kibotos · prueba de aceptación local (1.0.0-rc.2)
 
 Este es un candidato, no la versión publicada. La copia ZIP se construye sólo con archivos versionados de la aplicación y se comprueba por SHA-256. No contiene bancos personales ni copias de seguridad del profesor.
 
@@ -7,7 +7,7 @@ Este es un candidato, no la versión publicada. La copia ZIP se construye sólo 
 1. Extraer el ZIP en una carpeta nueva y entrar en `site`.
 2. En Terminal, desde esa carpeta, ejecutar `python3 -m http.server 8123 --bind 127.0.0.1` (Python 3 instalado).
 3. Abrir `http://localhost:8123/` en un perfil de navegador de prueba. No abrir index.html con file://. No usar simultáneamente otra instancia de Kibotos en el mismo origen.
-4. Comprobar la versión visible y que aparecen las ocho fichas iniciales. Esperar a que se complete la instalación offline antes de desconectar.
+4. Comprobar la versión visible y que el banco de una instalación nueva está vacío. Abrir una edición de Biblioteca y guardar un pasaje voluntariamente. Esperar a que se complete la instalación offline antes de desconectar.
 5. Cerrar el servidor al finalizar. Los cambios permanecen en el perfil y origen del navegador, no en la carpeta ZIP.
 
 ## iPad
@@ -22,7 +22,7 @@ Para probar instalación PWA real se necesita servir exactamente la carpeta site
 - Cuadernos: añadir dos tarjetas, descartar y recuperar una, modificar preguntas y guardar dos revisiones; comprobar vista previa, Word y PDF.
 - Historial: comprobar filtros, versiones y usos; exportar copia académica ZIP y, si hay análisis, ZIP de análisis. Restaurar en un perfil de prueba distinto y comparar documentos.
 - Interfaz: escritorio e iPad vertical/horizontal, teclado virtual, modo claro/oscuro/OLED y zoom; comprobar que no se ocultan controles.
-- PWA: reabrir sin red tras instalación, comprobar acceso a las seis ediciones incluidas y exportación. Cerrar otras pestañas antes de actualizar. No borrar los datos del sitio como método de actualización.
+- PWA: reabrir sin red tras instalación, comprobar acceso a las ediciones descargadas expresamente y exportación. Cerrar otras pestañas antes de actualizar. No borrar los datos del sitio como método de actualización.
 
 Anotar para cada incidencia: commit/versión, dispositivo, navegador, sección y pasos de reproducción; evitar datos docentes privados en las capturas.
 

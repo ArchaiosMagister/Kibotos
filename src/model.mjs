@@ -227,3 +227,17 @@ export function importTeacherReadings(s,bundle){
  }
  validateState(draft);s.texts=draft.texts;return result;
 }
+
+ // RC1 fixtures had no durable seed flag. Never silently remove them.
+ // Exact payload (except identity and creation time), no edits, no reference
+ // in any exam, collection, notebook revision or recoverable discard.
+export function legacyExampleCandidates(state,examples,notebooks=[]){
+ const canonical=x=>Array.isArray(x)?x.map(canonical):x&&typeof x==='object'?Object.fromEntries(Object.keys(x).sort().map(k=>[k,canonical(x[k])])):x;
+ const key=t=>{const {id,createdAt,...rest}=t;return JSON.stringify(canonical(rest));};
+ const keys=new Set(examples.map(key)),protectedIds=new Set(),protectedTexts=new Set();
+ const protect=p=>{if(!p)return;protectedIds.add(p.source.id);protectedTexts.add(exactKey(p.source.text));protectedTexts.add(exactKey(p.text));};
+ for(const e of [state.exam,...state.versions.map(v=>v.exam),...state.uses.map(u=>u.exam)]){protect(e.a);protect(e.b);}
+ for(const c of state.collections)for(const id of c.members)protectedIds.add(id);
+ for(const b of notebooks)for(const r of b.revisions)for(const e of [...r.content.entries,...r.content.discarded.map(d=>d.entry)])protect(e.passage);
+ return state.texts.filter(t=>t.origin==='library'&&!protectedIds.has(t.id)&&!protectedTexts.has(exactKey(t.text))&&keys.has(key(t)));
+}
