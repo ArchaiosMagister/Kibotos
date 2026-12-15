@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {deflateRawSync} from 'node:zlib';
 import * as M from '../src/model.mjs';
+import * as N from '../src/notebooks-model.mjs';
 import {docxDirectory,readDocxParts,crc32,DOCX_MAX_XML} from '../src/docx-zip.mjs';
 import {parseParagraphSelection,parseDocxGlossary,selectDocxPassage,makeDocxReading} from '../src/teacher-docx.mjs';
 // Minimal real ZIP headers; test stored and deflated parts without external deps.
@@ -51,6 +52,8 @@ test('explicit paragraph selection, marks and glossary; no invented words or que
  assert.throws(()=>selectDocxPassage(parsed,{textSelection:'2–3',glossSelection:'3'}),/compartir/);
  const t=await makeDocxReading(parsed,{textSelection:'2–3',glossSelection:'4–5',questionSelection:'6'},{title:'Texto docente',author:'Lisias',syntax:'ὁ θεός'});
  assert.deepEqual(M.passage(t).marks,p.marks);assert.deepEqual(M.passage(t).glossary,p.glossary);assert.equal(M.passage(t).syntax,'ὁ θεός');
+ const notebook=N.newNotebook('Cuaderno de prueba'),card=N.addNotebookEntry(notebook,t);
+ assert.deepEqual(card.passage.marks,p.marks);assert.deepEqual(card.passage.glossary,p.glossary);assert.deepEqual(card.passage.source.docxImport,t.docxImport);assert.deepEqual(card.questions,[]);
  const state=M.emptyState();M.addText(state,t);
  assert.throws(()=>M.addText(state,{...M.clone(t),id:M.id()}),/ya presente/);
  const edit=M.clone(t);edit.author='Otro';assert.throws(()=>M.updateText(state,edit),/inmutable/);
