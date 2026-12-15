@@ -41,6 +41,35 @@ export function grammarTagRanges(text,tag){
 }
 export const isLiterary=t=>t.genre==='poetry'||t.pau?.purpose==='commentary';
 export const isTranslationEligible=t=>!isLiterary(t)&&(t.origin!=='teacher'||t.teacherReading?.scope==='translation-candidate');
+// Imported Word witnesses retain literal underlines even when only part of
+// a Greek token was underlined. Only whole tokens become exam marks.
+export function docxMarks(text,ranges){
+ const ordered=[...ranges].sort((a,b)=>a.start-b.start||a.end-b.end),merged=[];
+ for(const r of ordered){const last=merged.at(-1);if(last&&r.start<=last.end)last.end=Math.max(last.end,r.end);else merged.push({start:r.start,end:r.end});}
+ const result=[];let j=0;
+ for(const [i,w] of words(text).entries()){
+  while(j<merged.length&&merged[j].end<=w.start)j++;
+  if(merged[j]&&merged[j].start<=w.start&&merged[j].end>=w.end)result.push(i);
+ }
+ return result;
+}
+export function validateDocxImport(t){
+ const m=t.docxImport,d=m?.document;
+ ensure(t.origin==='own'&&m?.schema==='kibotos/docx-reading/v1'&&d&&str(d.filename,500)&&/\.docx$/iu.test(d.filename)&&Number.isSafeInteger(d.bytes)&&d.bytes>0&&d.bytes<=16*1024*1024&&/^[a-f0-9]{64}$/.test(d.sha256)&&d.redistribution==='local-only'&&/^[a-f0-9]{64}$/.test(m.textSha256),'Procedencia Word inválida.');
+ const number=n=>Number.isSafeInteger(n)&&n>=1&&n<=5000;
+ ensure(Array.isArray(m.paragraphs)&&m.paragraphs.length>=1&&m.paragraphs.length<=5000&&m.paragraphs.every((n,i)=>number(n)&&(i===0||n===m.paragraphs[i-1]+1)),'Párrafos de origen Word inválidos.');
+ let last=0;
+ ensure(Array.isArray(m.underlines)&&m.underlines.length<=20000&&m.underlines.every(r=>{const ok=r&&Number.isSafeInteger(r.start)&&Number.isSafeInteger(r.end)&&r.start>=last&&r.end>r.start&&r.end<=t.text.length&&r.text===t.text.slice(r.start,r.end);if(ok)last=r.end;return ok;}),'Subrayados Word sin ancla literal.');
+ ensure(Array.isArray(m.marks)&&JSON.stringify(m.marks)===JSON.stringify(docxMarks(t.text,m.underlines)),'Marcas Word incongruentes.');
+ ensure(Array.isArray(m.glossary)&&m.glossary.length<=5000&&m.glossary.every(x=>x&&str(x.entry,500)&&x.entry.trim()&&words(x.entry).length&&str(x.meaning,4000)&&x.meaning.trim()),'Glosas Word inválidas.');
+ const selected=new Set(m.paragraphs);
+ for(const rows of [m.glossaryParagraphs,m.questionParagraphs]){
+  ensure(Array.isArray(rows)&&rows.length<=5000&&rows.every(r=>{const ok=r&&number(r.number)&&!selected.has(r.number)&&str(r.text)&&r.text.trim();if(ok)selected.add(r.number);return ok;}),'Párrafos docentes Word incongruentes.');
+ }
+ ensure(Array.isArray(m.ignoredGlosses)&&m.ignoredGlosses.length<=20000&&m.ignoredGlosses.every(r=>r&&number(r.number)&&str(r.text)&&r.text.trim()&&m.glossaryParagraphs.some(p=>p.number===r.number&&p.text.includes(r.text))),'Líneas de glosa pendientes inválidas.');
+ ensure(str(m.syntax,10000)&&(!m.syntax||t.text.includes(m.syntax)),'Fragmento sintáctico Word no literal.');
+ return m;
+}
 export function validateText(t){
  ensure(t&&str(t.id,400)&&t.id&&str(t.title,400)&&t.title.trim()&&str(t.text)&&words(t.text).length>0,'Ficha griega inválida.');
  ensure(['own','library','pau','teacher'].includes(t.origin)&&str(t.author,400)&&str(t.work,400)&&str(t.reference,600),'Procedencia inválida.');
@@ -50,6 +79,7 @@ export function validateText(t){
  if(t.origin==='library')ensure(t.source&&str(t.source.urn,600)&&t.source.urn.startsWith('urn:cts:greekLit:')&&str(t.source.url,2000)&&sourceProvider(t.source)!==null&&str(t.source.license,300)&&t.source.license&&str(t.source.edition,600),'Fuente bibliográfica incompleta.');
  if(t.origin==='pau')ensure(t.pau&&str(t.pau.region,100)&&t.pau.region.trim()&&Number.isInteger(t.pau.year)&&t.pau.year>=1990&&t.pau.year<=2100&&str(t.pau.session,100)&&t.pau.session.trim()&&str(t.pau.source,2000)&&t.pau.source.trim(),'Convocatoria PAU incompleta.');
  if(t.origin==='teacher')validateTeacherReading(t.teacherReading,t);
+ if(t.docxImport!==undefined)validateDocxImport(t);
  return t;
 }
 export function makeText(values){return validateText({id:id(),title:'',text:'',author:'',work:'',reference:'',origin:'own',difficulty:'?',tags:[],createdAt:new Date().toISOString(),...clone(values)});}
@@ -85,7 +115,7 @@ export function validateExam(e){
  ensure(e.questions.every(q=>q&&str(q.kind,60)&&str(q.prompt,2000)&&str(q.body,20000)&&typeof q.points==='number'&&Number.isFinite(q.points)&&q.points>=0&&q.points<=10),'Preguntas inválidas.');
  validatePassage(e.a);validatePassage(e.b);if(e.cvProfile){ensure(e.course==='greek2','Perfil exclusivo de Griego II.');validateCvProfile(e.cvProfile);}return e;
 }
-export function passage(t){validateText(t);return {source:clone(t),text:t.text,marks:[],glossary:[],syntax:''};}
+export function passage(t){validateText(t);const d=t.docxImport;return {source:clone(t),text:t.text,marks:d?[...d.marks]:[],glossary:d?clone(d.glossary):[],syntax:d?.syntax||''};}
 export function replacePassageText(p,text){
  ensure(words(text).length>0,'El texto debe contener griego.');
  if(p.text!==text){p.text=text;p.marks=[];p.syntax='';p.glossary=[];}
@@ -110,6 +140,7 @@ export function findDuplicate(texts,t){return texts.find(x=>x.id!==t.id&&exactKe
 // Documentary identity is not textual identity. Keep independent editions,
 // references, exam sessions and options, even when their Greek is identical.
 export function documentaryIdentity(t){
+ if(t.docxImport)return JSON.stringify(['docx',t.docxImport.document.sha256,t.docxImport.paragraphs]);
  if(t.origin==='teacher')return JSON.stringify(['teacher',t.teacherReading.document.id,t.teacherReading.key]);
  if(t.origin==='library')return JSON.stringify(['library',t.source.urn,t.source.url,t.reference,exactKey(t.text)]);
  if(t.origin==='pau')return JSON.stringify(['pau',t.pau.region,t.pau.year,t.pau.session,t.pau.documentId||t.pau.source,t.pau.option||t.reference,t.pau.purpose||'translation',t.pau.option?'':exactKey(t.text)]);
@@ -137,7 +168,7 @@ export function importLibraryReferences(s,items){
 // JS UTF-16 offsets preserve the exact polytonic source; no accent folding.
 export function evidenceLocations(text,evidence){const found=[];if(typeof evidence!=='string'||!evidence.trim())return found;for(let from=0;;){const start=text.indexOf(evidence,from);if(start<0)break;found.push({start,end:start+evidence.length});from=start+1;}return found;}
 export function anchorEvidence(text,concept,evidence,occurrence){const locations=evidenceLocations(text,evidence);ensure(TAGS.includes(concept)&&locations.length,'Evidencia literal no encontrada.');ensure(Number.isInteger(occurrence)&&occurrence>=0&&occurrence<locations.length,'Selecciona una ocurrencia concreta.');return {concept,evidence,...locations[occurrence]};}
-export function updateText(s,t){validateText(t);const i=s.texts.findIndex(x=>x.id===t.id);ensure(i>=0,'Ficha no encontrada.');const old=s.texts[i];ensure(old.origin===t.origin,'No puede cambiarse la procedencia.');if(old.origin!=='own')for(const k of ['text','author','work','reference','source','pau','genre','teacherReading'])ensure(JSON.stringify(old[k])===JSON.stringify(t[k]),'El testimonio original es inmutable; crea una adaptación propia.');if(t.origin==='own'&&old.text!==t.text)ensure(!findDuplicate(s.texts,t),'Texto idéntico ya presente.');s.texts[i]=clone(t);}
+export function updateText(s,t){validateText(t);const i=s.texts.findIndex(x=>x.id===t.id);ensure(i>=0,'Ficha no encontrada.');const old=s.texts[i];ensure(old.origin===t.origin&&JSON.stringify(old.docxImport)===JSON.stringify(t.docxImport),'No puede cambiarse la procedencia.');if(old.origin!=='own'||old.docxImport)for(const k of ['text','author','work','reference','source','pau','genre','teacherReading'])ensure(JSON.stringify(old[k])===JSON.stringify(t[k]),'El testimonio original es inmutable; crea una adaptación propia.');if(t.origin==='own'&&old.text!==t.text)ensure(!findDuplicate(s.texts,t),'Texto idéntico ya presente.');s.texts[i]=clone(t);}
 export function queryTexts(texts,{query='',author='',origin='',tag='',difficulty='',includePending=false}={}){
  const q=searchKey(query);return texts.filter(t=>(!author||t.author===author)&&(!origin||t.origin===origin)&&(!tag||t.tags.some(x=>x.concept===tag&&(includePending||grammarTagState(x)!=='pending')))&&(!difficulty||t.difficulty===difficulty)&&(!q||searchKey([t.title,t.author,t.work,t.reference,t.text,...t.tags.map(a=>a.concept)].join(' ')).includes(q)));
 }
