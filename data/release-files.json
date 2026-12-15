@@ -31,6 +31,7 @@
     "src/analysis-store.mjs",
     "src/annotation-alignment.mjs",
     "src/app.mjs",
+    "src/bank-partial.mjs",
     "src/collections-model.mjs",
     "src/corpus-units.mjs",
     "src/editorial-update.mjs",

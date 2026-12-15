@@ -13,6 +13,7 @@ import {planPassageBankUpdate,planExamBankUpdate,approveExamBankUpdate} from './
 import {createEditorWorkspace} from './workspace-editor.mjs';
 import {AUTHORITY_KEY} from './workspace-transition.mjs';
 import {makeAcademicArchive,inspectAcademicArchive,ACADEMIC_MAX} from './academic-backup.mjs';
+import {makeBankPartial,inspectBankPartial,planBankPartial,applyBankPartial} from './bank-partial.mjs';
 import * as M from './model.mjs';
 import {makeDocx,makeNotebookDocx} from './export-docx.mjs';
 import * as N from './notebooks-model.mjs';
@@ -103,7 +104,7 @@ function renderBank(){
  const search=field('Buscar',el('input',{type:'search',placeholder:'Autor, griego, título…',value:filters.query,oninput:e=>{filters.query=e.target.value;bankOffset=0;bankReveal=false;renderBankList();}}));
  const fields=[field('Autor',select([['','Todos'],...unique(state.texts.map(t=>t.author)).map(x=>[x,x])],filters.author,v=>setFilter('author',v))),field('Procedencia',select([['','Todas'],...Object.entries(tagLabel).filter(([k])=>state.texts.some(t=>t.origin===k))],filters.origin,v=>setFilter('origin',v))),field('Gramática',select([['','Todas'],...M.TAGS.map(t=>[t,t])],filters.tag,v=>setFilter('tag',v)),'wide-select'),field('Dificultad',select([['','Todas'],['?','Sin revisar'],['B','Básica'],['M','Media'],['A','Alta']],filters.difficulty,v=>setFilter('difficulty',v))),field('Colección',select([['','Todas'],...state.collections.map(c=>[c.id,c.title])],filters.collection,v=>setFilter('collection',v)))];
  bankList=div('list');bankDetail=div('stack');
- const more=disclosure('Más opciones del banco',row(btn('Crear colección',newCollection),btn('Importar lecturas docentes',()=>pickFile(bundle=>{let r;mutate(s=>{r=M.importTeacherReadings(s,bundle);});say(r.added+' lecturas añadidas; '+r.existing+' ya presentes.');})),state.texts.some(t=>t.origin==='library'&&!t.tags.length&&t.difficulty==='?')?btn('Retirar fichas iniciales',showLegacyExamples):null));
+ const more=disclosure('Más opciones del banco',row(btn('Crear colección',newCollection),btn('Copias parciales',showBankPartial),btn('Importar lecturas docentes',()=>pickFile(bundle=>{let r;mutate(s=>{r=M.importTeacherReadings(s,bundle);});say(r.added+' lecturas añadidas; '+r.existing+' ya presentes.');})),state.texts.some(t=>t.origin==='library'&&!t.tags.length&&t.difficulty==='?')?btn('Retirar fichas iniciales',showLegacyExamples):null));
  app.append(div('section-heading',h(1,'Banco de textos'),row(btn('Nuevo texto',()=>{if(selectBank('new'))render();},'primary'),btn('Buscador gramatical',()=>showGrammarSearch()))),
   div('split bank-layout'+(!state.texts.length?(selected==='new'?' bank-empty-new':' bank-empty'):''),panel(state.texts.length?search:null,state.texts.length?disclosure('Filtros',div('filters',fields),btn('Limpiar filtros',()=>{for(const k of Object.keys(filters))filters[k]='';bankOffset=0;bankReveal=false;render();})):null,bankList,more),bankDetail));
  renderBankList();renderBankDetail();
@@ -137,8 +138,12 @@ async function showLegacyExamples(){
  else d.append(p('No hay fichas iniciales que puedan retirarse con seguridad.'));
  d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();
 }
+function filteredBank(s=state){
+ const members=filters.collection?new Set(s.collections.find(c=>c.id===filters.collection)?.members||[]):null;
+ return M.queryTexts(s.texts,filters).filter(t=>(!filters.region||t.pau?.region===filters.region)&&(!filters.year||String(t.pau?.year)===filters.year)&&(!filters.session||t.pau?.session===filters.session)&&(!members||members.has(t.id)));
+}
 function renderBankList(){
- let found=M.queryTexts(state.texts,filters).filter(t=>(!filters.region||t.pau?.region===filters.region)&&(!filters.year||String(t.pau?.year)===filters.year)&&(!filters.session||t.pau?.session===filters.session)&&(!filters.collection||state.collections.find(c=>c.id===filters.collection)?.members.includes(t.id)));
+ const found=filteredBank();
  bankWitnesses=M.witnessGroups(state.texts);
  if(bankReveal){const index=found.findIndex(t=>t.id===selected);if(index>=0)bankOffset=Math.floor(index/BANK_PAGE_SIZE)*BANK_PAGE_SIZE;bankReveal=false;}
  bankOffset=Math.min(bankOffset,Math.max(0,Math.floor((found.length-1)/BANK_PAGE_SIZE)*BANK_PAGE_SIZE));
@@ -146,6 +151,69 @@ function renderBankList(){
  if(found.length>BANK_PAGE_SIZE)bankList.append(row(btn('Página anterior',()=>{bankOffset=Math.max(0,bankOffset-BANK_PAGE_SIZE);renderBankList();},'',{disabled:bankOffset===0}),chip((bankOffset+1)+'–'+Math.min(bankOffset+BANK_PAGE_SIZE,found.length)+' de '+found.length),btn('Página siguiente',()=>{bankOffset+=BANK_PAGE_SIZE;renderBankList();},'',{disabled:bankOffset+BANK_PAGE_SIZE>=found.length})));
  for(const t of found.slice(bankOffset,bankOffset+BANK_PAGE_SIZE)){const related=bankWitnesses.related(t);const n=div('item'+(selected===t.id?' selected':''),btn(t.title,()=>{if(selectBank(t.id)){renderBankList();renderBankDetail();}}),div('meta',chip(tagLabel[t.origin]),t.author,t.reference,chip(t.difficulty==='?'?'Sin revisar':t.difficulty),t.teacherReading?chip(teacherScopeLabel(t.teacherReading.scope)):null,related.literal.length?chip('Coincidencia literal'):null,related.variants.length?chip('Variante posible'):null,academicUseCount(t)?chip('Utilizado'):null),p(t.text,'greek'));bankList.append(n);}
  if(!found.length)bankList.append(state.texts.length?p('No hay coincidencias.','muted'):div('empty-state',h(2,'Tu banco está vacío'),p('Añade un texto propio o elige un pasaje en Biblioteca. Nada se incorpora automáticamente.','muted'),btn('Abrir Biblioteca',()=>nav('library'),'primary')));
+}
+async function exportBankPartial(scope,ids){
+ requireSavedAcademic();const snapshot=await workspace.flush();await workspace.assertSnapshot(snapshot.revision);
+ const wanted=new Set(ids),rows=snapshot.state.texts.filter(t=>wanted.has(t.id));
+ if(!rows.length||rows.length!==wanted.size)throw Error('La selección ha cambiado o está vacía.');
+ const bundle=await makeBankPartial(rows,scope);
+ requireSavedAcademic();await workspace.assertSnapshot(snapshot.revision);
+ download('Kibotos-banco-'+scope+'-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(bundle,null,2));
+ say(rows.length+' fichas exportadas.');
+}
+function showBankPartial(){
+ requireSavedAcademic();
+ const initial=state,all=initial.texts,found=filteredBank(initial),picked=new Set(found.some(t=>t.id===selected)?[selected]:[]);
+ let offset=0;
+ const d=el('dialog',{class:'panel',style:'width:min(720px,95vw);max-height:90vh;overflow:auto'}),list=div('list'),counter=p('','muted');
+ const exportRows=async(scope,rows)=>{
+  if(state!==initial)throw Error('El banco ha cambiado; abre de nuevo las copias parciales.');
+  await exportBankPartial(scope,rows.map(t=>t.id));
+ };
+ const selectedButton=btn('Exportar selección',()=>exportRows('selected',all.filter(t=>picked.has(t.id))),'primary');
+ function update(){counter.textContent=picked.size+' seleccionadas · '+found.length+' filtradas';selectedButton.disabled=!picked.size;}
+ function draw(){
+  list.replaceChildren(...found.slice(offset,offset+BANK_PAGE_SIZE).map(t=>el('label',{class:'item'},row(el('input',{type:'checkbox',style:'width:auto',checked:picked.has(t.id),onchange:e=>{if(e.target.checked)picked.add(t.id);else picked.delete(t.id);update();}}),t.title),div('meta',t.author,t.reference,tagLabel[t.origin]))));
+  if(found.length>BANK_PAGE_SIZE)list.append(row(btn('Anterior',()=>{offset=Math.max(0,offset-BANK_PAGE_SIZE);draw();},'',{disabled:offset===0}),chip((offset+1)+'–'+Math.min(offset+BANK_PAGE_SIZE,found.length)+' de '+found.length),btn('Siguiente',()=>{offset+=BANK_PAGE_SIZE;draw();},'',{disabled:offset+BANK_PAGE_SIZE>=found.length})));
+  update();
+ }
+ d.append(row(h(2,'Copias parciales del banco'),btn('Cerrar',()=>d.close())),p('Sólo fichas y etiquetas, sin exámenes ni cuadernos. Se conservan los identificadores y las huellas del texto.','muted'),
+  row(btn('Exportar todo el banco',()=>exportRows('all',all),'',{disabled:!all.length}),btn('Exportar filtrados',()=>exportRows('filtered',found),'',{disabled:!found.length}),
+   btn('Importar copia parcial',()=>{d.close();pickFile(showBankPartialImport);},'primary')),
+  h(3,'Selección de fichas'),row(btn('Seleccionar filtradas',()=>{for(const t of found)picked.add(t.id);draw();},'',{disabled:!found.length}),btn('Quitar selección',()=>{picked.clear();draw();})),counter,list,selectedButton);
+ d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);draw();d.showModal();
+}
+async function showBankPartialImport(raw){
+ requireSavedAcademic();workspace.assertWritable();
+ const bundle=await inspectBankPartial(raw),snapshot=await workspace.flush();
+ requireSavedAcademic();await workspace.assertSnapshot(snapshot.revision);
+ const initial=state,plan=planBankPartial(snapshot.state.texts,bundle.texts),safeRows=plan.rows.filter(r=>r.status==='add'),picked=new Set(safeRows.map(r=>r.text.id));
+ const d=el('dialog',{class:'panel',style:'width:min(780px,95vw);max-height:90vh;overflow:auto'}),list=div('list'),info=p('','muted');let offset=0,busy=false;
+ const cancel=btn('Cancelar',()=>{if(!busy)d.close();});
+ const apply=btn('Incorporar seleccionadas',async()=>{
+  if(busy)return;requireSavedAcademic();workspace.assertWritable();
+  busy=true;cancel.disabled=true;apply.disabled=true;
+  try{
+   await workspace.assertSnapshot(snapshot.revision);
+   if(state!==initial)throw Error('El banco ha cambiado; repite la revisión.');
+   const result=applyBankPartial(state,bundle,[...picked]);
+   store(result.state);await workspace.flush();
+   if(result.ids.length){selected=result.ids[0];bankReveal=true;bankDraft=null;}
+   d.close();render();say(result.added+' fichas incorporadas. Las existentes y los documentos académicos no se han modificado.');
+  }finally{busy=false;cancel.disabled=false;update();}
+ },'primary');
+ function update(){info.textContent=picked.size+' fichas nuevas seleccionadas';apply.disabled=busy||!picked.size;}
+ function draw(){
+  list.replaceChildren(...plan.rows.slice(offset,offset+BANK_PAGE_SIZE).map(r=>div('item',row(
+   r.status==='add'?el('input',{type:'checkbox',style:'width:auto',checked:picked.has(r.text.id),'aria-label':r.text.title,onchange:e=>{if(e.target.checked)picked.add(r.text.id);else picked.delete(r.text.id);update();}}):null,el('strong',{},r.text.title),chip(({add:'Nueva',existing:'Idéntica',conflict:'Conflicto'})[r.status])),
+   p(r.reason+(r.local?' · '+r.local.title:''),'muted'),p(r.text.text,'greek'))));
+  if(plan.rows.length>BANK_PAGE_SIZE)list.append(row(btn('Anterior',()=>{offset=Math.max(0,offset-BANK_PAGE_SIZE);draw();},'',{disabled:offset===0}),chip((offset+1)+'–'+Math.min(offset+BANK_PAGE_SIZE,plan.rows.length)+' de '+plan.rows.length),btn('Siguiente',()=>{offset+=BANK_PAGE_SIZE;draw();},'',{disabled:offset+BANK_PAGE_SIZE>=plan.rows.length})));
+  update();
+ }
+ d.append(row(h(2,'Revisar copia parcial'),cancel),p(plan.added+' nuevas · '+plan.existing+' idénticas · '+plan.conflicts+' conflictos'),p('Los conflictos se excluyen. No se modifica ni se sustituye ninguna ficha local.','notice'),
+ row(btn('Seleccionar nuevas',()=>{for(const r of safeRows)picked.add(r.text.id);draw();}),btn('Quitar selección',()=>{picked.clear();draw();})),info,list,apply);
+ d.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+ d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);draw();d.showModal();
 }
 function newCollection(){const title=prompt('Nombre de la colección');if(title===null)return;const normalized=normalizeCollectionTitle(title);if(state.collections.some(c=>M.searchKey(c.title)===M.searchKey(normalized)))throw Error('Ya existe una colección con ese nombre.');mutate(s=>s.collections.push({id:M.id(),title:normalized,members:[],recordedAt:new Date().toISOString()}));}
 function renderBankDetail(){
