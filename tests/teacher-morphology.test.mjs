@@ -321,13 +321,13 @@ test('aorist subtype is an exact lemma and form combination with compatible tens
   ['δίδωμι','δοθεῖσαν','v-sappfa-','Aoristo pasivo en -θη-'],
   ['φαίνω','φανείσης','v-sappfg-','Aoristo pasivo en -η-'],
   ['κτείνω','κτενῶν','v-sfpamn-','Futuro contracto'],
-  ['μένω','ἔμεινε','v3saia---','Aoristo de líquidas o nasales']
+  ['μένω','ἔμεινε','v3saia---','Aoristo de líquidas o nasales'],['αἱρέω','ἑλέσθαι','v--anm---','Aoristo temático'],['τίθημι','ἔθετο','v3saim---','Aoristo radical atemático']
  ];
  for(const [lemma,form,tag,concept] of examples)assert.deepEqual(types(lemma,form,tag),[concept],lemma+' '+form);
  for(const args of [
   ['ἵστημι','ἔστη','v3siia---'],['ἵστημι','ἱστάναι','v--pna---'],['δίδωμι','ἔδωκε','v3saip---'],
   ['φαίνω','φανείσης','v-sapafg-'],['λαμβάνω','λαβών','v-sppamn-'],['λαμβάνω','ἔστη','v3saia---'],
-  ['λύω','ψευδής','v3saia---'],['ἄγνωστος','ἔλυσα','v1saia---'],['κτείνω','κτενῶν','v-sapamn-']
+  ['λύω','ψευδής','v3saia---'],['ἄγνωστος','ἔλυσα','v1saia---'],['κτείνω','κτενῶν','v-sapamn-'],['λύω','ἔλυσα','v1saim---'],['αἱρέω','ἑλέσθαι','v--ana---'],['τίθημι','ἔθετο','v3saia---']
  ])assert.deepEqual(types(...args),[],args[0]+' '+args[1]);
 });
 test('lemma and form classes participate in the real search and audit without changing analysis or resolving divergent readings',async()=>{
