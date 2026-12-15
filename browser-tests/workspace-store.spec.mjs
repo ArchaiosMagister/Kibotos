@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 test('K06 legacy JSON migration exact, idempotent, independent concurrent handles and recovery',async({page})=>{
- await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
+ await page.goto('/browser-tests/blank.html');await expect(page.getByRole('heading',{name:'Fixture de pruebas'})).toBeVisible();
  const result=await page.evaluate(async()=>{
   const M=await import('/src/model.mjs'),{openWorkspaceStore}=await import('/src/workspace-store.mjs');
   const a=await openWorkspaceStore(),b=await openWorkspaceStore();
@@ -31,7 +31,7 @@ test('K06 legacy JSON migration exact, idempotent, independent concurrent handle
 });
 test('K06 large bank outside localStorage: indexed pages, reopen and one-record edit',async({page})=>{
  test.setTimeout(90000);
- await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
+ await page.goto('/browser-tests/blank.html');await expect(page.getByRole('heading',{name:'Fixture de pruebas'})).toBeVisible();
  const result=await page.evaluate(async()=>{
   const M=await import('/src/model.mjs'),{openWorkspaceStore}=await import('/src/workspace-store.mjs');
   const original=M.emptyState(),base='ὁ λόγος καὶ ἡ γυνή. '.repeat(65);

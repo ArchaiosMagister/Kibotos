@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {readSaved} from './workspace-fixtures.mjs';
 test('bank, TEI, A/B, vocabulary, DOCX and history',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
@@ -7,7 +8,7 @@ test('bank, TEI, A/B, vocabulary, DOCX and history',async({page})=>{
  await page.getByLabel('Edición').selectOption({label:'Lisias · Sobre el asesinato de Eratóstenes'});
  await page.getByRole('button',{name:'Abrir / descargar obra',exact:true}).click();
  await page.getByRole('button',{name:'Seleccionar 1',exact:true}).click();
- expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('kibotos:v1:workspace')).texts)).toHaveLength(0);
+ expect(await (await readSaved(page)).texts).toHaveLength(0);
  await page.getByRole('button',{name:'Guardar en el banco',exact:true}).click();
  await expect(page.getByText('1 de 1 fichas',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Usar como A',exact:true}).click();
@@ -40,11 +41,11 @@ test('offline after initial cache: real origin disconnect',async({page,context,r
 });
 test('48 references: exact scopes, second import and preservation of IDs',async({page})=>{
  await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
- const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('kibotos:v1:workspace')).texts);
+ const read=async()=>(await readSaved(page)).texts;
  // The PAU bulk importer remains tested as a documentary model, not an ordinary UI action.
- await page.evaluate(async()=>{const M=await import('/src/model.mjs'),s=JSON.parse(localStorage.getItem(M.KEY));M.addText(s,M.makeText({title:'Ficha propia de prueba',text:'ἡ παιδεία ἀγαθή.'}));localStorage.setItem(M.KEY,JSON.stringify(s));});
+ await page.evaluate(async()=>{const M=await import('/src/model.mjs'),s=(await (await import('/browser-tests/workspace-fixtures.mjs')).readFixture());M.addText(s,M.makeText({title:'Ficha propia de prueba',text:'ἡ παιδεία ἀγαθή.'}));await (await import('/browser-tests/workspace-fixtures.mjs')).saveFixture(s);});
  const initial=await read();expect(initial).toHaveLength(1);
- const importReadings=async()=>page.evaluate(async()=>{const M=await import('/src/model.mjs'),{cvReferencePassages}=await import('/src/library.mjs'),s=JSON.parse(localStorage.getItem(M.KEY)),catalog=await(await fetch('/data/catalog.json')).json();M.importLibraryReferences(s,await cvReferencePassages(catalog));localStorage.setItem(M.KEY,JSON.stringify(s));});
+ const importReadings=async()=>page.evaluate(async()=>{const M=await import('/src/model.mjs'),{cvReferencePassages}=await import('/src/library.mjs'),s=(await (await import('/browser-tests/workspace-fixtures.mjs')).readFixture()),catalog=await(await fetch('/data/catalog.json')).json();M.importLibraryReferences(s,await cvReferencePassages(catalog));await (await import('/browser-tests/workspace-fixtures.mjs')).saveFixture(s);});
  await importReadings();const all=await read();const refs=all.filter(t=>t.source?.curriculumScope?.profile==='cv-2027');expect(refs).toHaveLength(48);
  expect(refs.filter(t=>t.source.curriculumScope.scope==='epitome')).toHaveLength(15);
  expect(refs.filter(t=>t.source.curriculumScope.scope==='protagoras')).toHaveLength(12);

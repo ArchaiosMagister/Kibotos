@@ -9,10 +9,10 @@ const idle=page=>expect(page.locator('#workspace-status')).toBeHidden();
 const legacy=page=>page.evaluate(()=>localStorage.getItem('kibotos:v1:workspace'));
 test('K06b UI migrates exact documents, edits, registers, backs up and restores IndexedDB offline',async({page,browser,request})=>{
  test.setTimeout(120000);
- await page.goto('/');await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
+ await page.goto('/browser-tests/blank.html');await expect(page.getByRole('heading',{name:'Fixture de pruebas'})).toBeVisible();
  const fixture=await page.evaluate(async()=>{
   const M=await import('/src/model.mjs'),N=await import('/src/notebooks-model.mjs'),{openNotebooks}=await import('/src/notebooks-store.mjs');
-  const s=JSON.parse(localStorage.getItem(M.KEY));
+  const s=M.emptyState();
   const a=M.makeText({title:'Ficha de migración',text:'ἡ παιδεία ἀγαθή ἐστιν.'});
   M.addText(s,a);s.exam.a=M.passage(a);s.exam.a.marks=[1];s.exam.a.glossary=[{entry:'παιδεία',meaning:'educación'}];s.exam.title='Examen anterior';M.saveVersion(s);M.markUsed(s,'2026-12-14T12:00:00Z');
   s.collections.push({id:M.id(),title:'Colección',members:[a.id]});
@@ -20,10 +20,10 @@ test('K06b UI migrates exact documents, edits, registers, backs up and restores 
   const n=N.newNotebook('Cuaderno anterior');N.addNotebookEntry(n,a);const db=await openNotebooks();
   try{await db.save(n);return {raw,s,notebooks:await db.exportAll(),notebookId:n.id};}finally{db.close();}
  });
- await page.goto('/?storage=idb#exam');
+ await page.goto('/#exam');
  await expect(page.getByRole('heading',{name:'Δοκιμαστής · Creador de exámenes'})).toBeVisible();await idle(page);
  expect(await read(page)).toEqual(fixture.s);expect(await legacy(page)).toBe(fixture.raw);
- await page.goto('/#exam'); // no parameter: the authority marker must win
+ await page.goto('/#exam'); // ordinary reopening: the authority marker must win
  await expect(page.getByLabel('Título',{exact:true})).toHaveValue('Examen anterior');await idle(page);
  await page.getByLabel('Título',{exact:true}).fill('Examen actualizado');await page.getByLabel('Título',{exact:true}).press('Tab');
  await expect.poll(async()=>(await read(page)).exam.title).toBe('Examen actualizado');await idle(page);
@@ -45,7 +45,7 @@ test('K06b UI migrates exact documents, edits, registers, backs up and restores 
  const zip=page.waitForEvent('download');await page.getByRole('button',{name:'Exportar copia académica ZIP',exact:true}).click();const file=await (await zip).path();
  const fresh=await browser.newContext({viewport:{width:834,height:1194}}),target=await fresh.newPage(),network='/__kibotos_test_network__';
  try{
-  await target.goto(new URL('/?storage=idb#history',page.url()).href);
+  await target.goto(new URL('/#history',page.url()).href);
   await expect(target.getByRole('heading',{name:'Historial académico',exact:true})).toBeVisible();await idle(target);
   const chooser=target.waitForEvent('filechooser');await target.getByRole('button',{name:'Restaurar copia académica ZIP',exact:true}).click();await (await chooser).setFiles(file);
   const d=target.getByRole('dialog');await expect(d.getByRole('heading',{name:'Restaurar copia académica',exact:true})).toBeVisible();
@@ -63,7 +63,7 @@ test('K06b UI migrates exact documents, edits, registers, backs up and restores 
 });
 test('K06b UI single writer, retained attempts and old-version divergence stop writes',async({page,context})=>{
  test.setTimeout(90000);
- await page.goto('/?storage=idb#exam');await expect(page.getByLabel('Título',{exact:true})).toBeVisible();await idle(page);
+ await page.goto('/#exam');await expect(page.getByLabel('Título',{exact:true})).toBeVisible();await idle(page);
  const other=await context.newPage();
  try{
   await other.goto('/#exam');await expect(other.getByLabel('Título',{exact:true})).toBeVisible();
@@ -90,13 +90,13 @@ test('K06b UI single writer, retained attempts and old-version divergence stop w
  }finally{await other.close();}
 });
 test('K06b bank renders a bounded page and reveals selected new records',async({page})=>{
- await page.goto('/');await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
+ await page.goto('/browser-tests/blank.html');await expect(page.getByRole('heading',{name:'Fixture de pruebas'})).toBeVisible();
  await page.evaluate(async()=>{
-  const M=await import('/src/model.mjs'),s=JSON.parse(localStorage.getItem(M.KEY));
+  const M=await import('/src/model.mjs'),s=M.emptyState();
   s.texts=Array.from({length:171},(_,i)=>M.makeText({title:'Ficha '+String(i+1).padStart(3,'0'),text:'ὁ λόγος '+i}));
   localStorage.setItem(M.KEY,JSON.stringify(s));
  });
- await page.goto('/?storage=idb');await expect(page.getByText('171 de 171 fichas',{exact:true})).toBeVisible();await idle(page);
+ await page.goto('/');await expect(page.getByText('171 de 171 fichas',{exact:true})).toBeVisible();await idle(page);
  const list=page.locator('.bank-layout .list');
  await expect(list.locator('.item')).toHaveCount(80);await expect(list.getByRole('button',{name:'Ficha 001',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Página siguiente',exact:true}).click();
@@ -107,4 +107,19 @@ test('K06b bank renders a bounded page and reveals selected new records',async({
  await page.getByLabel('Buscar',{exact:true}).fill('');
  await page.getByRole('button',{name:'Nuevo texto',exact:true}).click();await page.getByLabel('Título',{exact:true}).fill('Nueva ficha final');await page.getByLabel('Texto griego',{exact:true}).fill('ἡ γυνή.');await page.getByRole('button',{name:'Guardar ficha',exact:true}).click();await idle(page);
  await expect(list.getByRole('button',{name:'Nueva ficha final',exact:true})).toBeVisible();expect((await read(page)).texts).toHaveLength(172);
+});
+
+test('K06c default refuses to silently recreate a missing authoritative database',async({page})=>{
+ await page.goto('/');await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();await idle(page);
+ const marker=await page.evaluate(()=>localStorage.getItem('kibotos:v2:workspace-authority'));
+ expect(marker).toBe('indexeddb:kibotos-workspace-v2:v1');
+ // This deletes ONLY an empty isolated test database, after the editor closes.
+ await page.goto('/browser-tests/blank.html');
+ await page.evaluate(async()=>{await new Promise((resolve,reject)=>{
+  const q=indexedDB.deleteDatabase('kibotos-workspace-v2');q.onsuccess=()=>resolve();q.onerror=()=>reject(q.error);q.onblocked=()=>reject(Error('test database remains open'));
+ });});
+ await page.goto('/');await expect(page.getByRole('heading',{name:'No se ha podido abrir Kibotos'})).toBeVisible();
+ await expect(page.getByText(/Falta IndexedDB después del cambio de almacenamiento/)).toBeVisible();
+ await expect(page.getByText('Tu banco está vacío',{exact:true})).toHaveCount(0);
+ expect(await page.evaluate(()=>localStorage.getItem('kibotos:v2:workspace-authority'))).toBe(marker);
 });

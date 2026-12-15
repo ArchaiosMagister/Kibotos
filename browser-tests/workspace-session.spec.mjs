@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {readSaved} from './workspace-fixtures.mjs';
 test('two real tabs: only one bank/exam editor and explicit takeover preserves saved edits',async({page,context})=>{
  await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
  await expect(page.locator('#workspace-status')).toBeHidden();
@@ -9,7 +10,7 @@ test('two real tabs: only one bank/exam editor and explicit takeover preserves s
   await other.getByRole('button',{name:'Δοκιμαστής',exact:true}).click();
   await other.getByLabel('Título',{exact:true}).fill('Intento segunda pestaña');await other.getByLabel('Título',{exact:true}).press('Tab');
   await expect(other.getByRole('button',{name:'Descargar intento no guardado',exact:true})).toBeVisible();
-  const read=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('kibotos:v1:workspace')).exam.title);
+  const read=p=>(await readSaved(p)).exam.title;
   expect(await read(page)).not.toBe('Intento segunda pestaña');
   await page.getByRole('button',{name:'Δοκιμαστής',exact:true}).click();
   await page.getByLabel('Título',{exact:true}).fill('Guardado en primera pestaña');await page.getByLabel('Título',{exact:true}).press('Tab');
