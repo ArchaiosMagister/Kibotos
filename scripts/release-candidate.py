@@ -64,7 +64,8 @@ def build(output):
     require(match is not None, "Missing precache declaration")
     cache = json.loads(match.group(1).replace("'", '"'))
     require(len(cache) == len(set(cache)) and "./" in cache, "Invalid precache paths")
-    require(set(files) == (set(cache) - {"./"}) | {"sw.js"}, "Allowlist/precache mismatch")
+    require(set(cache) - {"./"} <= set(files), "Precache resource missing from release")
+    require(set(files) == (set(cache) - {"./"}) | {"sw.js"} | {p for p in files if p.startswith("library/") and p.endswith(".xml")}, "Unexpected non-precache release file")
     tracked = set(git("ls-files", "-z").decode("utf-8").split("\0"))
     for prefix in ("src/", "library/"):
         require({p for p in tracked if p.startswith(prefix) and p.endswith((".mjs", ".xml"))} <= set(files),

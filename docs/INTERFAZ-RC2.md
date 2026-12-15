@@ -1,0 +1,5 @@
+# Simplificación del candidato
+
+Decisiones del profesor: banco vacío, incorporación deliberada de textos propios o pasajes de Biblioteca, sin controles PAU en el flujo ordinario. Las seis ediciones alojadas siguen disponibles, pero ya no se precargan: la lectura de una edición la conserva en el navegador; guardar el pasaje es una acción independiente. El catálogo no cambia. Las fichas existentes, exámenes, usos y diarios no se modifican por actualizar. Como RC1 no marcó de forma persistente las fichas iniciales, se ofrece retirada explícita de coincidencias exactas, sin vínculos a documentos ni colecciones, con copia previa y selección manual. No se borra nada automáticamente.
+
+Filtros, herramientas especializadas y programación en desplegables; lectura principal de ficha separada de edición; biblioteca con selección individual y modo tramo opcional. Se conservan modelos PAU previamente guardados e importados, con posibilidad de volver a plantilla docente previa conservación del borrador; no hay botón de creación de perfil PAU ni de importación masiva. El modelo y las pruebas documentales permanecen. Sin sincronización ni cambios en el corpus.

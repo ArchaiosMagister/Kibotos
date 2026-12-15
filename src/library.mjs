@@ -1,6 +1,7 @@
 // TEI reader. Preserve the source XML; only whitespace is collapsed in the display.
 import {words,makeText} from './model.mjs';
 import {sourceProvider,providerLabel,verifySourceBytes} from './library-source.mjs';
+import {cvReadingScope} from './pau-cv.mjs';
 const NS='http://www.tei-c.org/ns/1.0';
 const XML='http://www.w3.org/XML/1998/namespace';
 const all=(n,name)=>Array.from(n.getElementsByTagNameNS(NS,name));
@@ -99,7 +100,7 @@ export function parseTEI(xml,work){
  const canonical=work.canonical?canonicalIndex(root,elements,parts,work.canonical):null;
  return {parts,license:license.getAttribute('target'),source:work,...(canonical?{canonical}:{})};
 }
-export async function loadWork(work){
+export async function loadWork(work,{remember=true}={}){
  if(!sourceProvider(work))throw Error('Proveedor o edición no autorizado.');
  const cache='caches' in globalThis?await caches.open('kibotos-library-v1'):null;
  const read=async r=>{
@@ -109,14 +110,14 @@ export async function loadWork(work){
   await verifySourceBytes(work,bytes);
   return {bytes,result:parseTEI(new TextDecoder('utf-8',{fatal:true}).decode(bytes),work)};
  };
- if(work.local)return (await read(await fetch(work.local))).result;
- const cached=cache&&await cache.match(work.url);
+ const key=work.url;
+ const cached=cache&&await cache.match(key);
  if(cached){
   try{return (await read(cached)).result;}
-  catch{await cache.delete(work.url);}
+  catch{await cache.delete(key);}
  }
- const {bytes,result}=await read(await fetch(work.url,{signal:AbortSignal.timeout(60000)}));
- if(cache)try{await cache.put(work.url,new Response(bytes,{headers:{'Content-Type':'application/xml'}}));}catch{}
+ const {bytes,result}=await read(await fetch(work.local||work.url,{signal:AbortSignal.timeout(60000)}));
+ if(cache&&remember)try{await cache.put(key,new Response(bytes,{headers:{'Content-Type':'application/xml'}}));}catch{}
  return result;
 }
 export function libraryPassage(work,parts,license){
@@ -124,4 +125,17 @@ export function libraryPassage(work,parts,license){
  if(work.canonical&&parts.some((p,i)=>!Number.isSafeInteger(p.canonicalOrdinal)||(i>0&&p.canonicalOrdinal!==parts[i-1].canonicalOrdinal+1)))throw Error('La selección salta referencias editoriales. Acota un tramo consecutivo del texto principal.');
  const reference=parts[0].ref+(parts.length>1?'–'+parts.at(-1).ref:'');
  return makeText({title:work.author+' · '+work.work+' '+reference,text:parts.map(p=>p.text).join('\n'),author:work.author,work:work.work,reference,origin:'library',genre:work.genre||'prose',source:{urn:work.urn,url:work.url,edition:work.edition,license,provider:sourceProvider(work),...(work.sha256?{sha256:work.sha256}:{}),...(work.canonical?{canonicalRefs:parts.map(p=>p.ref),layer:'main'}:{}),attribution:providerLabel(work)+'. Extracción del texto; espacios normalizados.'}});
+}
+
+ // Retained documentary importer for future PAU work; no ordinary UI button.
+export async function cvReferencePassages(catalog){
+ const urns=['urn:cts:greekLit:tlg0548.tlg002.perseus-grc2','urn:cts:greekLit:tlg0059.tlg022.perseus-grc2','urn:cts:greekLit:tlg0540.tlg001.perseus-grc2'];
+ const expected=[15,12,21],items=[];
+ for(const [i,urn] of urns.entries()){
+  const work=catalog.find(w=>w.urn===urn);if(!work)throw Error('Edición no encontrada: '+urn);
+  const data=await loadWork(work),parts=data.parts.filter(p=>cvReadingScope(urn,p.ref));
+  if(parts.length!==expected[i]||new Set(parts.map(p=>p.ref)).size!==expected[i])throw Error('Revisar referencias CTS: '+work.work);
+  for(const part of parts){const t=libraryPassage(work,[part],data.license);t.source.curriculumScope={profile:'cv-2027',scope:cvReadingScope(urn,part.ref),status:'reference-only'};items.push(t);}
+ }
+ return items;
 }
