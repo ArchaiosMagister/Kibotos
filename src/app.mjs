@@ -3,6 +3,7 @@ import {BACKUP_LIMIT} from './analysis-backup.mjs';
 import {makeAnalysisArchive,restoreAnalysisArchive} from './analysis-archive.mjs';
 import {annotationUrl,prepareExternalComparison,EXTERNAL_LIMIT} from './external-annotations.mjs';
 import {createCorpusUnit} from './corpus-units.mjs';
+import {buildTeacherInventory,searchTeacherForms,teacherConcordance} from './teacher-corpus.mjs';
 import {unitVersionKey} from './analysis-records.mjs';
 import {sha256Text} from './corpus-units.mjs';
 import {validateTaxonomy,filterConcepts,stateLabel,searchBankGrammar,searchExternalGrammar,ratifiedTag} from './grammar-search.mjs';
@@ -786,8 +787,69 @@ function renderMarked(pass){const node=el('p',{class:'greek',lang:'grc'});let en
 function sheet(e){const n=div('preview',el('h2',{},e.title),p([e.course==='greek1'?'Griego I':'Griego II',typeLabel[e.type],e.unit,e.date].filter(Boolean).join(' · ')),p(e.lang==='va'?'Nom i cognoms: __________________________________':'Nombre y apellidos: __________________________________'));if(e.common)n.append(p(e.common));if(e.cvProfile){const q=M.examQuestions(e)[0];n.append(div('question',el('strong',{},'1. '+q.prompt+' ('+q.points+' p.)'),p(q.body)));}for(const [slot,pass] of [['A',e.a],['B',e.b]]){if(!pass)continue;n.append(h(3,(e.b?'Texto '+slot+' · ':'')+M.passageTitle(pass)),renderMarked(pass),p([pass.source.author,pass.source.work,pass.source.reference].filter(Boolean).join(', '),'reference'));if(pass.syntax)n.append(p((e.lang==='va'?'Fragment per a l’anàlisi sintàctica: ':'Fragmento para análisis sintáctico: ')+pass.syntax,'greek'));if(pass.glossary.length)n.append(p(pass.glossary.map(x=>x.entry+': '+x.meaning).join(' · '),'gloss'));}M.examQuestions(e).forEach((q,i)=>{if(e.cvProfile&&i===0)return;n.append(div('question',el('strong',{},(i+1)+'. '+q.prompt+' ('+q.points+' p.)'),q.body?p(q.body):null));});if([e.a,e.b].some(pass=>pass?.source.source))n.append(h(3,'Fuentes / Fonts'));for(const pass of [e.a,e.b])if(pass?.source.source){const s=pass.source.source;n.append(p(sourceAttribution(s)+' · '+s.edition+' · '+s.urn+' · '+pass.source.reference+' · '+s.license+' · '+s.url,'gloss'));}return n;}
 function refreshPreview(){if(!preview||page!=='exam')return;preview.replaceChildren(...sheet(state.exam).childNodes);examTotal.textContent=M.total(state.exam)+' / 10';examTotal.className='chip'+(M.total(state.exam)!==10?' status-error':'');const issues=$('profile-issues');if(issues){const errs=cvProfileErrors(state.exam);issues.textContent=errs.length?errs.join(' · '):'Modelo completo: 10 puntos.';}}
 async function printExam(){const snapshot=M.clone(state.exam);if(workspace.status().pending||workspace.status().failed)await workspace.flush();M.assertExportReady(snapshot);$('print').replaceChildren(sheet(snapshot));window.print();}
+let lexiconEpoch=0;
 function renderLexicon(){
- app.append(h(1,'Léxico de Griego II'),panel(h(2,'Repertorio del corpus'),p('Aún no se ha incorporado un repertorio léxico propio de Griego II. Las glosas de cada examen o cuaderno se conservan y se pueden editar en el documento.','muted')));
+ const epoch=++lexiconEpoch,holder=div('stack',p('Preparando el inventario del corpus…','muted'));
+ app.append(h(1,'Léxico de Griego II'),holder);
+ const teacherRows=state.texts.filter(t=>t.origin==='teacher');
+ if(!teacherRows.length){holder.replaceChildren(panel(h(2,'Repertorio del corpus'),p('Importa primero las lecturas docentes desde Banco.','muted')));return;}
+ safe(async()=>{
+  const inventory=await buildTeacherInventory(teacherRows);
+  if(epoch!==lexiconEpoch||page!=='lexicon'||!holder.isConnected)return;
+  const n=inventory.counts,list=div('list'),summary=p('','muted'),detail=div('stack'),registration=p('','muted');
+  let query='',translationOnly=true,offset=0,registering=false,concordanceEpoch=0;
+  const current=()=>epoch===lexiconEpoch&&page==='lexicon'&&holder.isConnected;
+  const refreshRegistration=async()=>{
+   const db=await openAnalysisStore();
+   try{
+    let count=0;for(const unit of inventory.units)if(await db.unit(unitVersionKey(unit)))count++;
+    if(current())registration.textContent=count+' de '+n.originals+' unidades registradas en el almacén de análisis.';
+   }finally{db.close();}
+  };
+  const register=btn('Preparar unidades de análisis',async()=>{
+   if(registering)return;
+   requireSavedAcademic();workspace.assertWritable();
+   const snapshot=await workspace.flush();await workspace.assertSnapshot(snapshot.revision);
+   const latest=await buildTeacherInventory(snapshot.state.texts);
+   if(JSON.stringify(latest.units)!==JSON.stringify(inventory.units)||JSON.stringify(latest.projections)!==JSON.stringify(inventory.projections))throw Error('El corpus ha cambiado. Vuelve a abrir Léxico.');
+   registering=true;register.disabled=true;
+   const db=await openAnalysisStore();
+   try{const r=await db.registerUnits(latest.units);await refreshRegistration();say(r.added+' unidades nuevas · '+r.existing+' ya registradas. No se han generado análisis.');}
+   finally{db.close();registering=false;register.disabled=false;}
+  },'primary',{disabled:!n.originals});
+  function showForm(form){
+   const token=++concordanceEpoch,rows=teacherConcordance(inventory,form,{translationOnly});
+   let pos=0;
+   function drawMatches(){
+    if(token!==concordanceEpoch)return;
+    const entries=rows.slice(pos,pos+40).map(o=>{
+     const mark=el('p',{lang:'grc',class:'greek'},o.text.slice(0,o.start),el('mark',{},o.word),o.text.slice(o.end));
+     return div('item',row(chip(o.reference),o.author,btn('Ver original',()=>{if(selectBank(o.textId)){for(const k of Object.keys(filters))filters[k]='';nav('bank');}})),mark);
+    });
+    detail.replaceChildren(h(2,form),p(rows.length+' ocurrencias · formas literales, no lemas','muted'),...entries);
+    if(rows.length>40)detail.append(row(btn('Anterior',()=>{pos-=40;drawMatches();},'',{disabled:pos===0}),chip((pos+1)+'–'+Math.min(pos+40,rows.length)+' de '+rows.length),btn('Siguiente',()=>{pos+=40;drawMatches();},'',{disabled:pos+40>=rows.length})));
+   }
+   drawMatches();
+  }
+  function draw(){
+   const found=searchTeacherForms(inventory,{query,translationOnly,offset});
+   summary.textContent=found.total+' formas distintas';
+   list.replaceChildren(...found.rows.map(f=>div('item',row(btn(f.form,()=>showForm(f.form)),chip(String(translationOnly?f.translationCount:f.count))),f.variants.length>1?p(f.variants.join(' · '),'muted'):null)));
+   if(!found.total)list.append(p('No hay coincidencias.','muted'));
+   if(found.total>80)list.append(row(btn('Página anterior',()=>{offset=Math.max(0,offset-80);draw();},'',{disabled:offset===0}),chip((offset+1)+'–'+Math.min(offset+80,found.total)+' de '+found.total),btn('Página siguiente',()=>{offset+=80;draw();},'',{disabled:found.nextOffset===null})));
+  }
+  const reset=()=>{offset=0;concordanceEpoch++;detail.replaceChildren();draw();};
+  holder.replaceChildren(panel(h(2,'Inventario del corpus docente'),
+   row(chip(n.originals+' originales'),chip(n.occurrences+' ocurrencias'),chip(n.translationOccurrences+' de traducción'),chip(n.translationForms+' formas de traducción')),
+   disclosure('Por obra',...inventory.groups.map(g=>p(g.author+' · '+g.work+': '+g.originals+' originales, '+g.translationOccurrences+'/'+g.occurrences+' ocurrencias'))),
+   p('Las ocurrencias de los extractos remiten al original. No se duplican ni se cuentan como otro testimonio. Las formas se agrupan en NFC, sin lematizar ni eliminar acentos.','muted'),
+   inventory.issues.length?p(inventory.issues.length+' fichas sin original anclado, excluidas del inventario de análisis.','notice'):null,
+   row(register,registration)),div('split',panel(h(2,'Formas atestiguadas'),
+    field('Buscar forma griega',el('input',{type:'search',lang:'grc',oninput:e=>{query=e.target.value;reset();}})),
+    el('label',{class:'row'},el('input',{type:'checkbox',checked:true,style:'width:auto',onchange:e=>{translationOnly=e.target.checked;reset();}}),'Sólo traducción'),
+    summary,list),detail));
+  draw();await refreshRegistration();
+ });
 }
 // Cuadernos uses immutable bank copies and one independent revision journal.
 let notebookDraft=null,notebookRevision=null,notebookEntryId='',notebookDirty=false,notebookSaving=false,notebookEpoch=0,notebookPreview=null,notebookList=null;

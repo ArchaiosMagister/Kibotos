@@ -8,7 +8,7 @@ export async function sha256Text(text){
 export const isGreekWord=s=>typeof s==='string'&&[...s].some(c=>/\p{Script=Greek}/u.test(c)&&/\p{L}/u.test(c));
 export const corpusTokens=text=>words(text).filter(w=>isGreekWord(w.word));
 export function unitKey(urn,editionSha256,ref,layer){
- if(typeof urn!=='string'||!urn.startsWith('urn:cts:greekLit:')||!/^[a-f0-9]{64}$/.test(editionSha256)||typeof ref!=='string'||!ref||!/^main$|^editorial:(?:quotation|deleted):\d+$/.test(layer))throw Error('Identidad canónica inválida.');
+ if(typeof urn!=='string'||!urn.startsWith('urn:cts:greekLit:')||!/^[a-f0-9]{64}$/.test(editionSha256)||typeof ref!=='string'||!ref||!/^(?:main|teacher:original|editorial:(?:quotation|deleted):\d+)$/.test(layer))throw Error('Identidad canónica inválida.');
  return JSON.stringify([urn,editionSha256,ref,layer]);
 }
 export async function createCorpusUnit(work,ref,layer,text){
