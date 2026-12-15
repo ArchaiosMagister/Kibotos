@@ -1,6 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
+import {createServer} from 'node:http';
 import {readSaved} from './workspace-fixtures.mjs';
 const BLOCK=4*1024*1024,FILE='/kibotos-academic-v1.zip';
 function contentHash(bytes){
@@ -11,21 +12,44 @@ test('manual Dropbox UI reviews before uploading, resumes a lost reply and block
  test.setTimeout(120000);
  let remote=null,revision=0,uploads=0,reads=0,loseReply=true;
  const cors={'access-control-allow-origin':'*','access-control-allow-methods':'POST, OPTIONS','access-control-allow-headers':'authorization,content-type,dropbox-api-arg','access-control-expose-headers':'Dropbox-API-Result'};
- await page.route('https://content.dropboxapi.com/2/files/**',async route=>{
-  const req=route.request();
-  if(req.method()==='OPTIONS'){await route.fulfill({status:204,headers:cors});return;}
-  const args=JSON.parse(req.headers()['dropbox-api-arg']);expect(args.path).toBe(FILE);expect(req.headers().authorization).toBe('Bearer fixture-access');
-  if(req.url().endsWith('/download')){
-   reads++;if(!remote){await route.fulfill({status:409,headers:cors,json:{error:{'.tag':'path',path:{'.tag':'not_found'}}}});return;}
-   await route.fulfill({status:200,headers:{...cors,'Dropbox-API-Result':JSON.stringify(remote.metadata),'content-type':'application/octet-stream'},body:remote.bytes});return;
-  }
-  expect(args.autorename).toBe(false);expect(args.strict_conflict).toBe(true);
-  if(remote?args.mode?.update!==remote.metadata.rev:args.mode!=='add'){await route.fulfill({status:409,headers:cors,json:{error:{'.tag':'path',path:{reason:{'.tag':'conflict'}}}}});return;}
-  const bytes=req.postDataBuffer();expect(bytes?.length).toBeGreaterThan(0);
-  remote={bytes,metadata:{rev:'r'+(++revision),size:bytes.length,content_hash:contentHash(bytes),path_lower:FILE}};uploads++;
-  if(loseReply){loseReply=false;await route.abort('failed');return;}
-  await route.fulfill({status:200,headers:cors,json:remote.metadata});
+ // Use an actual HTTP fixture, not intercepted CORS responses (the latter
+ // were inconsistent in WebKit). Only the URL is redirected by test code;
+ // the browser still performs the real fetch and preflight with production
+ // request options, headers and binary body. No Dropbox credentials or traffic.
+ const serverErrors=[];
+ const server=createServer(async(req,res)=>{
+  const reply=(status,value,headers={})=>{
+   res.writeHead(status,{...cors,Connection:'close',...headers});res.end(value);
+  };
+  const json=(status,value)=>reply(status,JSON.stringify(value),{'Content-Type':'application/json'});
+  try{
+   if(req.method==='OPTIONS'){reply(204);return;}
+   expect(req.method).toBe('POST');
+   const args=JSON.parse(req.headers['dropbox-api-arg']);expect(args.path).toBe(FILE);expect(req.headers.authorization).toBe('Bearer fixture-access');
+   if(req.url==='/2/files/download'){
+    reads++;if(!remote){json(409,{error:{'.tag':'path',path:{'.tag':'not_found'}}});return;}
+    reply(200,remote.bytes,{'Dropbox-API-Result':JSON.stringify(remote.metadata),'Content-Type':'application/octet-stream','Content-Length':String(remote.bytes.length)});return;
+   }
+   expect(req.url).toBe('/2/files/upload');expect(args.autorename).toBe(false);expect(args.strict_conflict).toBe(true);
+   const chunks=[];for await(const chunk of req)chunks.push(chunk);
+   if(remote?args.mode?.update!==remote.metadata.rev:args.mode!=='add'){json(409,{error:{'.tag':'path',path:{reason:{'.tag':'conflict'}}}});return;}
+   const bytes=Buffer.concat(chunks);expect(bytes.length).toBeGreaterThan(0);
+   remote={bytes,metadata:{rev:'r'+(++revision),size:bytes.length,content_hash:contentHash(bytes),path_lower:FILE}};uploads++;
+   if(loseReply){loseReply=false;res.destroy();return;}
+   json(200,remote.metadata);
+  }catch(e){serverErrors.push(String(e));if(!res.headersSent)json(500,{error:'fixture-error'});else res.destroy();}
  });
+ await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',resolve);});
+ const origin='http://127.0.0.1:'+server.address().port;
+ try{
+ await page.addInitScript(origin=>{
+  const real=globalThis.fetch.bind(globalThis);
+  globalThis.fetch=(input,init)=>{
+   const url=typeof input==='string'?input:input instanceof URL?input.href:input.url;
+   if(url.startsWith('https://content.dropboxapi.com/2/files/'))return real(origin+new URL(url).pathname,init);
+   return real(input,init);
+  };
+ },origin);
  await page.goto('/#history');await expect(page.getByRole('heading',{name:'Historial académico',exact:true})).toBeVisible();
  expect(reads).toBe(0);
  await page.getByRole('button',{name:'Configurar y sincronizar',exact:true}).click();
@@ -42,7 +66,7 @@ test('manual Dropbox UI reviews before uploading, resumes a lost reply and block
  await page.reload();await expect(page.getByRole('heading',{name:'Historial académico',exact:true})).toBeVisible();expect(reads).toBe(0);
  const open=async()=>{await page.getByRole('button',{name:'Configurar y sincronizar',exact:true}).click();const d=page.getByRole('dialog');await expect(d.getByRole('heading',{name:'Sincronización Dropbox'})).toBeVisible();return d;};
  d=await open();await d.getByRole('button',{name:'Revisar sincronización',exact:true}).click();
- await expect(d.getByRole('heading',{name:'Subir cambios locales',exact:true})).toBeVisible();expect(uploads).toBe(0);
+ try{await expect(d.getByRole('heading',{name:'Subir cambios locales',exact:true})).toBeVisible();}catch(e){throw Error('Dropbox fixture: '+await d.innerText()+' · server: '+serverErrors.join('; '),{cause:e});}expect(uploads).toBe(0);
  await d.getByRole('button',{name:'Confirmar sincronización',exact:true}).click();await expect(d.getByText(/No se pudo confirmar la operación con Dropbox/)).toBeVisible();expect(uploads).toBe(1);
  await d.getByRole('button',{name:'Cerrar',exact:true}).click();await page.reload();await expect(page.getByRole('heading',{name:'Historial académico',exact:true})).toBeVisible();
  d=await open();await expect(d.getByText(/Hay una operación pendiente: Operación preparada/)).toBeVisible();
@@ -68,4 +92,6 @@ test('manual Dropbox UI reviews before uploading, resumes a lost reply and block
  await expect(d.getByRole('button',{name:'Confirmar sincronización',exact:true})).toHaveCount(0);expect(uploads).toBe(1);expect((await readSaved(page)).exam.title).toBe('Examen local');
  await d.getByText('Vinculación',{exact:true}).click();page.once('dialog',x=>x.accept());await d.getByRole('button',{name:'Desvincular este dispositivo',exact:true}).click();
  await expect(d.getByLabel('Clave pública de aplicación (App key)',{exact:true})).toBeVisible();expect(uploads).toBe(1);expect((await readSaved(page)).exam.title).toBe('Examen local');
+ expect(serverErrors).toEqual([]);
+ }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 });

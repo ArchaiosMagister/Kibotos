@@ -1036,11 +1036,15 @@ async function showDropbox(){
  }
  async function run(fn,{academic=false,redraw=false}={}){
   if(busy)return;
-  if(academicOperation)throw Error('Termina primero la otra operación académica.');
-  if(academic){requireSavedAcademic();workspace.assertWritable();}
+  if(academicOperation){message('Termina primero la otra operación académica.',true);return;}
+  try{if(academic){requireSavedAcademic();workspace.assertWritable();}}
+  catch(e){message(e.message||String(e),true);return;}
   locked(true);academicOperation=true;
   try{await fn();if(redraw)await refreshAfterDropbox();}
-  catch(e){if(redraw)try{await refreshAfterDropbox();}catch{}message(e.message||String(e),true);}
+  catch(e){
+   if(redraw){try{await refreshAfterDropbox();await draw();}catch{}}
+   message(e.message||String(e),true);
+  }
   finally{academicOperation=false;locked(false);}
  }
  async function archive(snapshot,name){

@@ -58,9 +58,18 @@ test('private teacher reading import and selection scope',async({page})=>{
  await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
  const sha='b'.repeat(64),urn='urn:cts:greekLit:tlg0540.tlg001.perseus-grc2';
  const bundle={schema:'kibotos/teacher-readings/v1',document:{id:'sha256:'+sha,sha256:sha,filename:'fixture.docx',bytes:100,profile:'cv-2027',redistribution:'local-only'},readings:['translation-candidate','context-with-translation'].map((scope,i)=>({key:'lysias:'+(6+i),title:'Lectura de prueba '+i,author:'Lisias',work:'Discurso',reference:String(6+i),text:'ὁ λόγος.',genre:'prose',canonicalUrn:urn,canonicalRef:String(6+i),scope,paragraphIndex:i,group:'p'+i,heading:'',literalMarkers:false}))};
- const upload=async()=>{await page.getByText('Más opciones del banco',{exact:true}).click();const pending=page.waitForEvent('filechooser');await page.getByRole('button',{name:'Importar lecturas docentes',exact:true}).click();await (await pending).setFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});await expect(page.getByText('2 de 2 fichas',{exact:true})).toBeVisible();};
+ const upload=async(existing=false)=>{
+  await page.getByText('Más opciones del banco',{exact:true}).click();
+  const pending=page.waitForEvent('filechooser');await page.getByRole('button',{name:'Importar lecturas docentes',exact:true}).click();
+  await (await pending).setFiles({name:'fixture.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(bundle))});
+  const d=page.getByRole('dialog');await expect(d.getByRole('heading',{name:'Revisar corpus docente'})).toBeVisible();
+  await expect(d.getByText(existing?'0 nuevas · 2 existentes · 1 candidatas de traducción':'2 nuevas · 0 existentes · 1 candidatas de traducción',{exact:true})).toBeVisible();
+  if(existing){await expect(d.getByRole('button',{name:'Incorporar lecturas'})).toBeDisabled();await d.getByRole('button',{name:'Cancelar',exact:true}).click();}
+  else await d.getByRole('button',{name:'Incorporar lecturas',exact:true}).click();
+  await expect(d).toHaveCount(0);await expect(page.getByText('2 de 2 fichas',{exact:true})).toBeVisible();
+ };
  await upload();await page.getByRole('button',{name:'Lectura de prueba 1',exact:true}).click();await expect(page.getByRole('button',{name:'Usar como A',exact:true})).toHaveCount(0);
- await page.locator('.list').getByRole('button',{name:'Lectura de prueba 0',exact:true}).click();await expect(page.getByRole('button',{name:'Usar como A',exact:true})).toBeVisible();await upload();
+ await page.locator('.list').getByRole('button',{name:'Lectura de prueba 0',exact:true}).click();await expect(page.getByRole('button',{name:'Usar como A',exact:true})).toBeVisible();await upload(true);
  await page.reload();await expect(page.getByText('2 de 2 fichas',{exact:true})).toBeVisible();
 });
 
