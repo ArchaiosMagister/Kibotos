@@ -13,7 +13,7 @@ export function teacherBoundaryCandidates(inventory,editions,report){
  ensure(inventory?.schema==='kibotos/teacher-inventory/v1'&&report?.schema==='kibotos/teacher-collation/v1'&&report.revision===COLLATION_REVISION,'Cotejo estricto incompatible.');
  const units=new Map(inventory.units.map(u=>[unitVersionKey(u),u])),records=new Map(inventory.records.map(r=>[r.unitId,r]));
  const translation=new Set(inventory.projections.filter(p=>p.translation).flatMap(p=>p.tokens.map(t=>t.occurrenceId)));
- const gaps=[],groups=[];
+ const gaps=[],groups=[],issues=[];
  for(const group of inventory.groups){
   const edition=editions.find(e=>e.source.urn===group.urn),rows=report.rows.filter(r=>r.group===group.key);
   if(!edition||!rows.length)continue;
@@ -44,8 +44,8 @@ export function teacherBoundaryCandidates(inventory,editions,report){
     fixed.push({i,j,kind:p.kind});
    }
   }
-  ensure(local.every((t,i)=>!i||t.ordinal>=local[i-1].ordinal)&&remote.every((t,i)=>!i||t.ordinal>=remote[i-1].ordinal),'El cotejo no conserva el orden canónico.');
-  fixed.sort((a,b)=>a.i-b.i);ensure(fixed.every((p,i)=>!i||p.i>fixed[i-1].i&&p.j>fixed[i-1].j),'Anclas estrictas no monótonas.');
+  fixed.sort((a,b)=>a.i-b.i);
+  if(!local.every((t,i)=>!i||t.ordinal>=local[i-1].ordinal)||!remote.every((t,i)=>!i||t.ordinal>=remote[i-1].ordinal)||!fixed.every((p,i)=>!i||p.i>fixed[i-1].i&&p.j>fixed[i-1].j)){issues.push({group:group.key,reason:'noncanonical-order'});continue;}
   const result={key:group.key,author:group.author,work:group.work,candidates:0,translationCandidates:0,crossReference:0,translationCrossReference:0,gaps:0};
   for(let k=1;k<fixed.length;k++){
    const a=fixed[k-1],z=fixed[k];
@@ -69,5 +69,5 @@ export function teacherBoundaryCandidates(inventory,editions,report){
   groups.push(result);
  }
  const summary=Object.fromEntries(['candidates','translationCandidates','crossReference','translationCrossReference','gaps'].map(k=>[k,groups.reduce((n,g)=>n+g[k],0)]));
- return {schema:'kibotos/teacher-boundary-proposals/v1',revision:BOUNDARY_REVISION,summary,groups,gaps};
+ return {schema:'kibotos/teacher-boundary-proposals/v1',revision:BOUNDARY_REVISION,summary,groups,gaps,issues};
 }

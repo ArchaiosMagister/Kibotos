@@ -26,6 +26,7 @@ test('K07 imports reviewed private corpus, filters scope, and resolves exact sou
  await page.getByRole('button',{name:'Ver original',exact:true}).click();await expect(page.getByRole('heading',{name:'Mixto',exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Usar como A',exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:'Sólo traducción',exact:true}).click();await page.getByRole('button',{name:'Extracto',exact:true}).click();await page.getByRole('button',{name:'Usar como A',exact:true}).click();
+ await expect(page.locator('nav button[data-page="exam"]')).toHaveAttribute('aria-current','page');
  const saved=await readSaved(page);expect(saved.exam.a.text).toBe(b.readings[2].text);expect(saved.exam.a.source.teacherReading.sourceAnchor).toEqual(b.readings[2].sourceAnchor);expect(saved.texts[1].text).toBe(b.readings[1].text);
  await page.locator('nav').getByRole('button',{name:'Banco',exact:true}).click();d=await upload();await expect(d.getByText('0 nuevas · 4 existentes · 2 candidatas de traducción',{exact:true})).toBeVisible();
  await expect(d.getByRole('button',{name:'Incorporar lecturas',exact:true})).toBeDisabled();await d.getByRole('button',{name:'Cancelar',exact:true}).click();expect(await readSaved(page)).toEqual(saved);

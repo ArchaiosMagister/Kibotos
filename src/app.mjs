@@ -1,7 +1,7 @@
 import {openAnalysisStore} from './analysis-store.mjs';
 import {BACKUP_LIMIT} from './analysis-backup.mjs';
 import {makeAnalysisArchive,restoreAnalysisArchive} from './analysis-archive.mjs';
-import {annotationUrl,prepareExternalComparison,EXTERNAL_LIMIT} from './external-annotations.mjs';
+import {annotationUrl,prepareExternalComparison,downloadAnnotationBytes,EXTERNAL_LIMIT} from './external-annotations.mjs';
 import {createCorpusUnit} from './corpus-units.mjs';
 import {buildTeacherInventory,searchTeacherForms,teacherConcordance} from './teacher-corpus.mjs';
 import {collateTeacherInventory} from './teacher-collation.mjs';
@@ -894,6 +894,7 @@ async function showTeacherCollation(inventory){
    row(chip((s.matched||0)+' ancladas'),chip((s.unmatchedLocal||0)+' sin ancla docente'),chip((s.matchedTranslation||0)+'/'+(s.translation||0)+' de traducción')),
    ...report.groups.map(g=>p(g.author+': '+(g.matched||0)+'/'+(g.local||0)+' ancladas · '+(g.unmatchedLocal||0)+' sin ancla')),
    ...(boundary.summary.candidates?[p(boundary.summary.candidates+' posibles correspondencias por límites contiguos · '+boundary.summary.translationCandidates+' de traducción. No se suman a las anclas estrictas.','notice')]:[]),
+   ...(boundary.issues.length?[p(boundary.issues.length+' grupos excluidos del diagnóstico de límites por orden no canónico.','notice')]:[]),
    ...(missing.length?[p('Ediciones no disponibles: '+missing.join(' · '),'notice')]:[]),
    ...(report.issues.length?[p(report.issues.length+' incidencias de referencia o disponibilidad, excluidas del recuento.','notice')]:[]),
    row(el('label',{class:'row'},el('input',{type:'checkbox',checked:true,style:'width:auto',onchange:e=>{onlyDifferences=e.target.checked;draw();}}),'Sólo diferencias'),
@@ -949,20 +950,22 @@ async function showTeacherMorphology(inventory,refreshRegistration){
   const chooser=select(sources.map(s=>[s.id,(catalog.find(w=>w.urn===s.editionUrn)?.author||s.id)+' · '+s.id]),chosen.id,id=>{chosen=sources.find(s=>s.id===id);file.value='';clearPreview();drawSource();});
   const clearPreview=()=>{pending=null;preview.replaceChildren();progress.textContent='';};
   const drawSource=()=>sourceInfo.replaceChildren(p(chosen.attribution+' · '+chosen.license,'muted'),el('a',{href:annotationUrl(chosen),target:'_blank',rel:'noopener noreferrer'},'Abrir XML de origen'),p('Guarda el XML original sin modificar y selecciónalo. La verificación y el cotejo se hacen localmente.','muted'));
-  const check=btn('Revisar propuestas',async()=>{
+  async function checkSource(remote=false){
    if(busy)return;const input=file.files[0],source=chosen;
-   if(!input){progress.textContent='Selecciona el XML original.';return;}
-   if(input.size>EXTERNAL_LIMIT){progress.textContent='XML demasiado grande.';return;}
-   clearPreview();busy=true;close.disabled=true;chooser.disabled=true;file.disabled=true;check.disabled=true;progress.textContent='Verificando el XML y cotejando las ocurrencias…';
+   if(!remote&&!input){progress.textContent='Selecciona el XML original.';return;}
+   if(!remote&&input.size>EXTERNAL_LIMIT){progress.textContent='XML demasiado grande.';return;}
+   clearPreview();busy=true;close.disabled=true;chooser.disabled=true;file.disabled=true;check.disabled=true;acquire.disabled=true;progress.textContent=remote?'Descargando el XML público fijado…':'Verificando el XML y cotejando las ocurrencias…';
    try{
     const work=catalog.find(w=>w.urn===source.editionUrn);
     if(!work)throw Error('Edición de Biblioteca no encontrada.');
-    const parsed=await loadWork(work),comparison=await prepareTeacherMorphology(inventory,parsed,source,await input.arrayBuffer());
+    const bytes=remote?await downloadAnnotationBytes(source):await input.arrayBuffer();
+    progress.textContent='Verificando el XML y cotejando las ocurrencias…';
+    const parsed=await loadWork(work),comparison=await prepareTeacherMorphology(inventory,parsed,source,bytes);
     if(!d.isConnected)return;
     pending=comparison;
     const c=comparison.summary,save=btn('Incorporar propuestas',async()=>{
      if(busy||pending!==comparison)return;
-     busy=true;close.disabled=true;chooser.disabled=true;file.disabled=true;check.disabled=true;save.disabled=true;
+     busy=true;close.disabled=true;chooser.disabled=true;file.disabled=true;check.disabled=true;acquire.disabled=true;save.disabled=true;
      try{
       requireSavedAcademic();workspace.assertWritable();const snapshot=await workspace.flush();
       const latest=await buildTeacherInventory(snapshot.state.texts);
@@ -972,13 +975,14 @@ async function showTeacherMorphology(inventory,refreshRegistration){
       try{result=await db.importTeacherMorphology(comparison);}finally{db.close();}
       pending=null;preview.replaceChildren();progress.textContent=result.runs+' resultados nuevos · '+result.existing+' registros ya existentes. No ratificado.';detail.replaceChildren();await refresh();await refreshRegistration();
      }catch(e){progress.textContent=e.message||String(e);}
-     finally{busy=false;close.disabled=false;chooser.disabled=false;file.disabled=false;check.disabled=false;save.disabled=pending!==comparison;}
+     finally{busy=false;close.disabled=false;chooser.disabled=false;file.disabled=false;check.disabled=false;acquire.disabled=false;save.disabled=pending!==comparison;}
     },'primary');
     preview.replaceChildren(panel(h(3,'Revisión de propuestas'),p(c.proposed+'/'+c.occurrences+' ocurrencias con propuesta · '+c.translationProposed+'/'+c.translation+' de traducción'),p(c.manual+' de fuente manual · '+c.automatic+' automáticas · '+c.unproposed+' sin propuesta','muted'),p('No se guardará ninguna selección ni glosa. Las revisiones y discrepancias se mantienen separadas.','notice'),save));progress.textContent='XML verificado; revisa antes de guardar.';
    }catch(e){progress.textContent=e.message||String(e);}
-   finally{busy=false;close.disabled=false;chooser.disabled=false;file.disabled=false;check.disabled=false;}
-  },'primary');
-  drawSource();importArea.append(field('Fuente',chooser),sourceInfo,field('XML original',file),check);
+   finally{busy=false;close.disabled=false;chooser.disabled=false;file.disabled=false;check.disabled=false;acquire.disabled=false;}
+  }
+  const check=btn('Revisar propuestas',()=>checkSource(false),'primary'),acquire=btn('Descargar XML y revisar',()=>checkSource(true));
+  drawSource();importArea.append(field('Fuente',chooser),sourceInfo,field('XML original',file),row(check,acquire),p('La descarga opcional sólo solicita el XML público fijado; no envía tu corpus ni guarda propuestas hasta que las confirmes.','muted'));
   await refresh();
  }catch(e){progress.textContent=e.message||String(e);summary.textContent='No se ha podido abrir el inventario de propuestas.';}
 }

@@ -22,6 +22,24 @@ export async function verifyAnnotationBytes(source,bytes){
  ensure((source.sha256===undefined||source.sha256===sha256)&&(source.bytes===undefined||source.bytes===bytes.byteLength),'La huella SHA-256 o el tamaño no coinciden con la fuente fijada.');
  return {id:source.id,format:source.format,repo:source.repo,ref:source.ref,path:source.path,url,blob,sha256,bytes:bytes.byteLength,document:source.document,editionUrn:source.editionUrn,license:source.license,redistribution:'private-comparison-only',...(source.referenceAttribute?{referenceAttribute:source.referenceAttribute}:{}),...(source.annotationLayer?{annotationLayer:source.annotationLayer}:{}),attribution:source.attribution|| (source.format==='glaux'?'Alek Keersmaekers et al., GLAUx; annotations from source treebanks retain their attribution. AGDT where marked manual: Celano, Crane, Almas, Ivanova, Yordanova.':'Perseus Digital Library, Tufts University; Celano, Crane, Almas, Ivanova, Yordanova.')};
 }
+// Optional, explicitly requested acquisition of a pinned public XML.
+// No teacher data, credentials, or search terms are included in this GET.
+// The file is not retained in the service-worker shell or repository.
+export async function downloadAnnotationBytes(source,{fetcher=globalThis.fetch}={}){
+ ensure(Number.isSafeInteger(source?.bytes)&&source.bytes>0&&source.bytes<=EXTERNAL_LIMIT&&/^[a-f0-9]{64}$/u.test(source.sha256||''),'La fuente no tiene tamaño y SHA-256 fijados.');
+ const url=annotationUrl(source);
+ let response;try{response=await fetcher(url,{method:'GET',credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(60000)});}catch{throw Error('No se pudo descargar el XML. Puedes seleccionar el fichero original guardado en tu dispositivo.');}
+ ensure(response.ok,'La fuente anotada respondió HTTP '+response.status+'.');
+ const reader=response.body?.getReader();
+ ensure(reader,'No se pudo leer el XML descargado.');
+ const result=new Uint8Array(source.bytes);let offset=0;
+ try{
+  for(;;){const {done,value}=await reader.read();if(done)break;ensure(offset+value.byteLength<=result.byteLength,'El XML supera el tamaño fijado.');result.set(value,offset);offset+=value.byteLength;}
+  ensure(offset===result.byteLength,'Descarga incompleta del XML.');
+ }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+ await verifyAnnotationBytes(source,result.buffer);
+ return result.buffer;
+}
 export async function prepareExternalComparison(parsed,source,bytes){
  ensure(parsed.source.urn===source.editionUrn&&parsed.canonical,'La fuente anotada no corresponde a esta edición.');
  const provenance=await verifyAnnotationBytes(source,bytes);
