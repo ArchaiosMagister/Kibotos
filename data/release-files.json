@@ -49,6 +49,7 @@
     "src/workspace-layout.mjs",
     "src/workspace-session.mjs",
     "src/workspace-store.mjs",
+    "src/workspace-transition.mjs",
     "styles.css",
     "sw.js",
     "vendor/THIRD-PARTY-NOTICES.txt",
