@@ -1,4 +1,4 @@
-# Kibotos · prueba de aceptación local (1.0.0-rc.2)
+# Kibotos · prueba de aceptación local (1.0.0-rc.3)
 
 Este es un candidato, no la versión publicada. La copia ZIP se construye sólo con archivos versionados de la aplicación y se comprueba por SHA-256. No contiene bancos personales ni copias de seguridad del profesor.
 
@@ -21,7 +21,7 @@ Para probar instalación PWA real se necesita servir exactamente la carpeta site
 - Δοκιμαστής: crear un examen A/B, cambiar un subrayado y una pregunta, registrar uso y guardar versión, comprobar independencia de A/B y recuperar el documento exacto. Exportar Word y PDF; abrirlos con Word/Pages y revisar griego, subrayados, márgenes y saltos.
 - Cuadernos: añadir dos tarjetas, descartar y recuperar una, modificar preguntas y guardar dos revisiones; comprobar vista previa, Word y PDF.
 - Historial: comprobar filtros, versiones y usos; exportar copia académica ZIP y, si hay análisis, ZIP de análisis. Restaurar en un perfil de prueba distinto y comparar documentos.
-- Interfaz: escritorio e iPad vertical/horizontal, teclado virtual, modo claro/oscuro/OLED y zoom; comprobar que no se ocultan controles.
+- Interfaz: escritorio e iPad vertical/horizontal, teclado virtual, modo claro/oscuro/OLED y zoom; comprobar que no se ocultan controles, que Gentium presenta bien el griego politónico, y que las hojas de examen conservan el aspecto de documento impreso.
 - PWA: reabrir sin red tras instalación, comprobar acceso a las ediciones descargadas expresamente y exportación. Cerrar otras pestañas antes de actualizar. No borrar los datos del sitio como método de actualización.
 
 Anotar para cada incidencia: commit/versión, dispositivo, navegador, sección y pasos de reproducción; evitar datos docentes privados en las capturas.
