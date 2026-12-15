@@ -20,3 +20,5 @@ Banco → Más opciones del banco → Importar lecturas docentes. Previsualizaci
 ## Próximo paso académico
 
 Cotejo de la edición docente con los testimonios de biblioteca y delimitación oficial exacta; no se modificará el texto docente. Preparar unidades de corpus con identidades y anclas originales, sin contar extractos por duplicado. Anotar morfología y sintaxis por ocurrencia, no por forma aislada. Separar propuestas, ratificaciones docentes, paradigmas atestiguados y etimologías documentadas. No generar solucionarios ni incorporar fuentes privadas a la publicación.
+
+Prueba de interfaz sintética: importación revisada, original mixto y extracto, filtro de traducción, vuelta al original, traslado al examen e importación repetida sin altas. Primera ejecución de K07a: 90/90 unitarias; se detectó y corrigió un paréntesis sobrante en el nuevo filtro de procedencia antes de certificar el paquete.
