@@ -1021,11 +1021,11 @@ async function refreshAfterDropbox(){
 }
 async function showDropbox(){
  const d=el('dialog',{class:'panel',style:'width:min(780px,95vw);max-height:90vh;overflow:auto'}),body=div('stack'),progress=p('','muted');
- let busy=false,review=null;
+ let busy=false,review=null,reviewConnection=null;
  const cancel=btn('Cerrar',()=>{if(!busy)d.close();});
  const message=(v,error=false)=>{progress.textContent=v;progress.className=error?'status-error':'muted';};
  function locked(value){busy=value;cancel.disabled=value;for(const e of body.querySelectorAll('button,input,select')){if(value){e.dataset.wasDisabled=e.disabled?'1':'0';e.disabled=true;}else if(e.dataset.wasDisabled!==undefined){e.disabled=e.dataset.wasDisabled==='1';delete e.dataset.wasDisabled;}}}
- async function withService(fn,{academic=false}={}){
+ async function withService(fn){
   const c=dropboxAuth.describe();if(!c)throw Error('Vincula Dropbox antes de continuar.');
   const scope=await syncScope(c.appKey,c.accountId),journal=await openDropboxJournal();
   const authGuard=()=>dropboxAuth.assertConnection(c);
@@ -1059,6 +1059,7 @@ async function showDropbox(){
     btn('Vincular Dropbox',()=>run(async()=>{requireSavedAcademic();workspace.assertWritable();const url=await dropboxAuth.begin(appKey);location.assign(url);},{academic:true}),'primary'));
    return;
   }
+  if(reviewConnection&&reviewConnection!==c.id){review=null;reviewConnection=null;}
   const row0=await withService(({sync})=>sync.status());
   body.append(row(chip('Vinculado'),chip('Sincronización manual')),p(row0.checkpoint?'Última sincronización confirmada: '+new Date(row0.checkpoint.completedAt).toLocaleString('es-ES'):'Aún no hay una sincronización confirmada.','muted'));
   if(row0.pending){
@@ -1067,7 +1068,7 @@ async function showDropbox(){
      btn('Descargar copia anterior',()=>run(()=>archive(row0.pending.before,'Kibotos-Dropbox-antes.zip'))),
      btn('Descargar objetivo pendiente',()=>run(()=>archive(row0.pending.target,'Kibotos-Dropbox-objetivo.zip')))));
   }else{
-   body.append(row(btn('Revisar sincronización',()=>run(async()=>{message('Comparando las copias verificadas…');review=await withService(({sync})=>sync.preview());message(cloudActions[review.action]);await draw();},{academic:true}),'primary'),
+   body.append(row(btn('Revisar sincronización',()=>run(async()=>{message('Comparando las copias verificadas…');review=await withService(async({sync,c})=>{const result=await sync.preview();dropboxAuth.assertConnection(c);reviewConnection=c.id;return result;});message(cloudActions[review.action]);await draw();},{academic:true}),'primary'),
     btn('Descargar copia local',()=>run(async()=>{const current=await captureAcademic();download('Kibotos-Dropbox-local.zip',current.blob,'application/zip');},{academic:true})),
     btn('Descargar copia de Dropbox',()=>run(async()=>{const remote=await withService(({transport})=>transport.read());if(!remote)throw Error('No hay copia remota.');download('Kibotos-Dropbox-remota.zip',remote.blob,'application/zip');}))));
    if(review){
@@ -1078,7 +1079,7 @@ async function showDropbox(){
      if(review.conflicts.length>100)body.append(p(review.conflicts.length+' conflictos en total.','muted'));
     }else{
      body.append(p('Se volverán a verificar los cambios antes de ejecutar. El diario conserva una copia previa y las revisiones incompatibles bloquean la operación.','muted'),
-      btn('Confirmar sincronización',()=>run(async()=>{const result=await withService(({sync})=>sync.start(review));review=null;message('Sincronización confirmada · '+cloudActions[result.action]);await draw();},{academic:true,redraw:true}),'primary'));
+      btn('Confirmar sincronización',()=>run(async()=>{const result=await withService(({sync,c})=>{if(c.id!==reviewConnection)throw Error('La vinculación ha cambiado; repite la revisión.');return sync.start(review);});review=null;message('Sincronización confirmada · '+cloudActions[result.action]);await draw();},{academic:true,redraw:true}),'primary'));
     }
    }
   }
