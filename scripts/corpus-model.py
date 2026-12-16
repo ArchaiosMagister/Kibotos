@@ -16,11 +16,40 @@ def arc(a,b,i,j):
 def levels(x):
     a,b,d,n,g=x
     return [(a[0],b[0]),(a,b),(a,b,d),(a,b,d,n,g)]
+# A binary arc classifier learns from public UD sentences only.
+import numpy as np
+from sklearn.ensemble import HistGradientBoostingClassifier
+from array import array
+from random import Random
+rng=Random(43)
+features=array('b');target=array('b')
+def context(tags,forms):
+    pos=[ord(t[0]) for t in tags]
+    verb=[0];noun=[0];prep=[0];coord=[0]
+    for t,w in zip(tags,forms):
+        verb.append(verb[-1]+(t[0]=='v'))
+        noun.append(noun[-1]+(t[0] in 'np'))
+        prep.append(prep[-1]+(t[0]=='r'))
+        coord.append(coord[-1]+(w in ('και','δε','τε','η','αλλα')))
+    def feat(i,j):
+        a,b=tags[i],tags[j] if j>=0 else ROOT
+        lo,hi=sorted((i,j))
+        return [ord(a[0]),ord(b[0]),ord(a[4]),ord(b[4]),ord(a[7]),ord(b[7]),
+                ord(a[1]),ord(b[1]),ord(a[2]),ord(b[2]),ord(a[5]),ord(b[5]),
+                a[6]==b[6] and a[6]!='-',a[7]==b[7] and a[7]!='-',a[2]==b[2] and a[2]!='-',
+                j-i if j>=0 else 0,abs(j-i) if j>=0 else 0,i,len(tags)-i,j,len(tags)-j,
+                verb[hi]-verb[lo+1],noun[hi]-noun[lo+1],prep[hi]-prep[lo+1],coord[hi]-coord[lo+1],
+                pos[i-1] if i else 0,pos[i+1] if i+1<len(pos) else 0,pos[j-1] if j>0 else 0,pos[j+1] if j+1<len(pos) else 0,
+                forms[i] in ('και','δε','τε','ου','ουκ','γαρ','μεν','αλλα'),forms[i] in ('εστι','εστιν','ην','εισι','εισιν')]
+    return feat
+
 counts=defaultdict(C);freq=defaultdict(C);pos=defaultdict(C);pair=C();total=C()
 ROOT='R--------'
 for block in Path(sys.argv[2]).read_text().split('\n\n'):
     rows=[r.split('\t') for r in block.splitlines() if re.match(r'^\d+\t',r) and '\tPUNCT\t' not in r]
     if not rows or len(rows)>70:continue
+    if any(len(r[4])!=9 for r in rows):continue
+    feat=context([r[4] for r in rows],[plain(r[1]) for r in rows])
     for i,r in enumerate(rows):
         a=r[4]
         if len(a)!=9:continue
@@ -31,8 +60,13 @@ for block in Path(sys.argv[2]).read_text().split('\n\n'):
         for j,s in enumerate(rows+[None]):
             if j==i:continue
             correct=(s[0] if s else '0')==r[6]
+            if correct or rng.random()<.19:
+                features.extend(feat(i,j if s else -1));target.append(correct)
             for k in levels(arc(a,s[4] if s else ROOT,i,j if s else -1)):
                 counts[k][r[7] if correct else '_']+=1
+X=np.frombuffer(features,dtype=np.int8).reshape(len(target),-1)
+model=HistGradientBoostingClassifier(max_iter=125,max_leaf_nodes=40,random_state=43,early_stopping=False)
+model.fit(X,np.frombuffer(target,dtype=np.int8))
 def likelihood(x):
     p=.03;label='dep'
     for k in levels(x):
@@ -51,6 +85,7 @@ def readings(w):
         slots=[''.join(c for k,c in zip(m.split(),code) if k in tokens) or '-' for m,code in zip(maps,codes)]
         if slots[3]!='-':cat='v'
         elif lemma=='ὁ':cat='l'
+        elif lemma in ('οὗτος','αὐτός','ἐκεῖνος','ἐγώ','σύ','ὅς','ὅδε','τις','τίς','ἑαυτοῦ','ὅστις'):cat='p'
         elif lemma in ('καί','ἀλλά','ἤ','οὐδέ','μηδέ'):cat='c'
         else:
             cat=next((v for k,v in zip('prep conj particle adverb exclam numeral'.split(),'rcgdim') if k in tokens),None)
@@ -89,6 +124,9 @@ def forward(rows,reverse=False):
     return out
 def analyse(words,base):
     rows=[readings(w) for w in words]
+    for i,row in enumerate(rows):
+        if i and key(words[i-1])=='ὦ':
+            rows[i]=[(k,p*500 if k[1][7]=='v' else p) for k,p in row]
     left=forward(rows);right=forward(rows[::-1],True)[::-1];tags=[];out=[]
     for w,row,l,r in zip(words,rows,left,right):
         probs=norm([a*b/p for a,b,(_,p) in zip(l,r,row)])
@@ -96,6 +134,9 @@ def analyse(words,base):
         tags.append(ranked[0][1][1])
         out.append(dict(m=[[lemma,tag,round(p,5)] for p,(lemma,tag) in ranked],editorial=w in extra))
     # One root per segment. Attach highest scoring available edges, rejecting cycles.
+    feat=context(tags,[plain(w) for w in words])
+    pairs=[(i,j) for i in range(len(tags)) for j in range(-1,len(tags)) if i!=j]
+    scores=dict(zip(pairs,model.decision_function([feat(i,j) for i,j in pairs])))
     edges=[]
     for i,a in enumerate(tags):
         links=[]
@@ -112,6 +153,10 @@ def analyse(words,base):
                     score*=6 if b[7]==tags[i+1][7] and b[0] in 'napv' else .05
             if j>=0 and key(words[i]) in ('καί','δέ','τε','ἀλλά','οὐδέ','μηδέ'):label='cc'
             if j>=0 and i>0 and any(tags[k][0]=='r' and tags[k+1][0]=='l' and tags[k+1][7]==a[7] for k in range(max(0,i-4),i-1)) and a[0] in 'nap' and b[0]=='v' and label=='obj':label='obl'
+            score=math.exp(scores[i,j])*(score**.12)
+            if a[0]=='r' and j>=0 and i+1<len(tags) and tags[i+1][0]=='l' and j>i:
+                score*=10 if b[7]==tags[i+1][7] and b[0] in 'napv' else .03
+            if a[7]=='v' and j>=0:label='vocative'
             links.append((score,j,'root' if j<0 else label))
         z=sum(v for v,_,_ in links)
         edges.extend((v/z,i,j,k) for v,j,k in links)
@@ -123,6 +168,9 @@ def analyse(words,base):
         if h==i:continue
         heads[i]=j;out[i]['h']=base+j if j>=0 else -1;out[i]['r']=k;out[i]['p']=round(p,5)
     assert len(heads)==len(words) and list(heads.values()).count(-1)==1
+    for i,row in enumerate(out):
+        row['other']=[[base+j if j>=0 else -1,k,round(p,5)] for p,q,j,k in edges
+                      if q==i and (base+j if j>=0 else -1)!=row['h'] and p>=.04][:2]
     return out
 for t in corpus:
     tokens=t.pop('tokens');t['analysis']=[];sentence=[]

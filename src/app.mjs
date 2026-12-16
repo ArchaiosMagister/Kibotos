@@ -147,7 +147,7 @@ async function openGreekCorpus(source=null,position=0){
  function draw(i,start){
   index=i;menu.value=String(i);
   const {text:t,analysis:a}=all[i],tokens=M.words(t.text),detail=div('stack'),line=el('p',{lang:'grc',class:'greek bank-greek corpus-line'});
-  const renderWeight=n=>n<.005?'<1 %':Math.round(n*100)+' %';
+  const renderWeight=n=>n<.005?'<1 %':n>=.995?'>99 %':Math.round(n*100)+' %';
   const jump=j=>btn(tokens[j].word+' · '+(j+1),()=>focus(j),'', {lang:'grc'});
   const buttons=tokens.map((w,j)=>btn(w.word,()=>focus(j),'word',{'aria-label':w.word+' · '+(j+1)}));
   let end=0;
@@ -165,6 +165,7 @@ async function openGreekCorpus(source=null,position=0){
     h(3,r.editorial?'Morfología · propuesta editorial':'Morfología · Eulexis'),reading(r.m[0]),
     ...(r.m.length>1?[disclosure('Otras lecturas ('+(r.m.length-1)+')',...r.m.slice(1).map(reading))]:[]),
     h(3,'Sintaxis probable'),row(relations[r.r]||r.r,chip(renderWeight(r.p)),r.h>=0?['Depende de',jump(r.h)]:null),
+    ...(r.other?.length?[disclosure('Otras hipótesis sintácticas',...r.other.map(([head,rel,weight])=>row(relations[rel]||rel,chip(renderWeight(weight)),head>=0?jump(head):null)))]:[]),
     ...(children.length?[disclosure('Dependientes ('+children.length+')',...children)]:[]),
     p('Pesos relativos del modelo, sin calibrar. Las propuestas requieren revisión.','muted'));
    const node=buttons[j];
