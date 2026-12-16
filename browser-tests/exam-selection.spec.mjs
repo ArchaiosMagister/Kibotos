@@ -56,7 +56,8 @@ test('K12 culture prompts follow document language, preserve custom edits and ex
  await menu('Temario general').selectOption('La oratoria ática');
  await expect(menu('Subtema 1').locator('option')).toHaveCount(22);
  await menu('Subtema 1').selectOption({index:13});
- await expect(menu('Subtema 2').locator('option').nth(13)).toBeDisabled();
+ await expect(menu('Subtema 2').locator('option').nth(13)).toHaveJSProperty('disabled',true);
+ await expect(menu('Subtema 2').locator('option').nth(14)).toHaveJSProperty('disabled',false);
  await menu('Cuestión breve 2').fill('Mi pregunta');await menu('Cuestión breve 2').blur();
  await menu('Lengua del documento').selectOption('va');
  await expect(menu('Tema de desarrollo (1,5 p.)')).toHaveValue('L’oratòria àtica');
