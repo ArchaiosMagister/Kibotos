@@ -432,7 +432,7 @@ export function ratifiedTag(text,proposal){
 
 export const TEACHER_GRAMMAR_REVISION='teacher-postag-projection-1';
 export const TEACHER_SYNTAX_REVISION='teacher-dependency-projection-5';
-export const TEACHER_ADDITIONAL_RULE_REVISION='teacher-explicit-3';
+export const TEACHER_ADDITIONAL_RULE_REVISION='teacher-explicit-4';
 export const TEACHER_ADDITIONAL_PAIR_CONCEPTS=Object.freeze(['Genitivo regido','Construcción con ἄν']);
 export const TEACHER_ADDITIONAL_CLOSED_CONCEPTS=Object.freeze(['Coordinación copulativa','Coordinación adversativa','Infinitivo complementario','Infinitivo concertado','Dativo de objeto indirecto','Doble acusativo','Predicativo','Artículo sustantivador','Posición atributiva','Posición predicativa','Optativo potencial','Condicional eventual','Condicional potencial']);
 const MODAL_GOVERNORS=new Set(['δύναμαι','βούλομαι','ἐθέλω','μέλλω']);
@@ -474,6 +474,19 @@ function additionalClosedProposals(nodes,heads,emit){
    const controllers=deps(h,n=>relation(relOf(n))==='SBJ');
    if(finite(ht)&&controllers.length===1&&relOf(controllers[0])==='SBJ'&&substantive(tagOf(controllers[0]))&&tagOf(controllers[0])[7]==='n')
     add('Infinitivo concertado','modal-inf+explicit-main-SBJ',x,h,controllers[0]);
+  }
+  // Nonfinite recipients require an explicit personal dative. Exclude
+  // coordinated or competing objects and never infer a missing patient.
+  if((infinitive(t)||participle(t))&&['δίδωμι','ἀποδίδωμι','παραδίδωμι','ἐπιδείκνυμι'].includes(lemma)){
+   const args=deps(x,n=>relation(relOf(n))==='OBJ');
+   const recipients=args.filter(n=>relOf(n)==='OBJ'&&tagOf(n)[0]==='p'&&tagOf(n)[7]==='d'&&['αὐτός','ἐγώ','σύ','ἐκεῖνος'].includes(lemmaKey(n.source.lemma)));
+   if(recipients.length===1){
+    const dat=recipients[0],thing=args.find(n=>relOf(n)==='OBJ'&&substantive(tagOf(n))&&tagOf(n)[7]==='a');
+    if(t[5]==='a'&&args.length===2&&thing)
+     add('Dativo de objeto indirecto','active-nonfinite+recipient+acc',dat,x,thing);
+    if(lemma==='δίδωμι'&&participle(t)&&t[3]==='a'&&t[5]==='p'&&args.length===1)
+     add('Dativo de objeto indirecto','passive-give-participle+recipient',dat,x);
+   }
   }
   if(finite(t)){
    const objects=deps(x,n=>relOf(n)==='OBJ'&&substantive(tagOf(n))),acc=objects.filter(n=>tagOf(n)[7]==='a'),dat=objects.filter(n=>['n','p'].includes(tagOf(n)[0])&&tagOf(n)[7]==='d');
