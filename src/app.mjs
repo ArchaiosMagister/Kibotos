@@ -65,6 +65,7 @@ const workspace=createEditorWorkspace(localStorage,navigator.locks,{channel:work
 function renderWorkspaceStatus(){
  const target=$('workspace-status');if(!target)return;
  const s=workspace.status();target.replaceChildren();target.hidden=s.editable&&!s.hasRejected&&!s.pending;
+ target.classList.toggle('saving-only',!!s.pending&&!s.failed&&!s.hasRejected&&!s.conflict);
  if(s.failed){delayedStatus=null;status.textContent='No se ha confirmado el guardado: '+(s.error||'error de almacenamiento');status.className='status-error';}
  else if(!s.pending&&delayedStatus!==null&&!s.conflict){const done=delayedStatus;delayedStatus=null;status.textContent=done;status.className='';}
  if(target.hidden)return;
