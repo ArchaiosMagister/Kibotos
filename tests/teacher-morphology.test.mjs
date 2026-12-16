@@ -755,3 +755,17 @@ test('historic vocabulary preserves variants and distinguishes accents, gender, 
  assert.throws(()=>parse([item,item]));
  assert.throws(()=>parse([{...item,refs:[]}]));
 });
+
+test('CV installer verifies package integrity and requires complementary private coverage',async()=>{
+ const {verifyCVPackage,inspectCVPackage}=await import('../src/grammar-search.mjs');
+ await assert.rejects(verifyCVPackage({schema:'kibotos/cv-2027/v1',readings:{}}));
+ const f=await fixture(),tree=M.clone(f.tree);
+ tree.tokens.forEach(t=>t.postag='bad');
+ const analysis=await makeTeacherMorphologyBackup(await buildTeacherMorphology(f.inventory,f.parsed,f.source,tree),1);
+ const items=f.inventory.projections.filter(t=>t.translation).flatMap(t=>t.tokens.map(x=>({id:x.occurrenceId,word:x.word,lemma:'ὁ',postag:'l-s---mn-',note:''})));
+ const data={analysis,proposals:{schema:'kibotos/reader-proposals/v1',items},vocabulary:{schema:'kibotos/vocabulary-2020-21/v1',items:[{row:2,entry:'γυνή, αικός, ἡ',refs:['','',''],forms:'',category:'sust',frequency:null}]}};
+ assert.equal((await inspectCVPackage(data,f.inventory)).total,items.length);
+ items.pop();await assert.rejects(inspectCVPackage(data,f.inventory));
+ data.analysis=await makeTeacherMorphologyBackup(await buildTeacherMorphology(f.inventory,f.parsed,f.source,f.tree),1);
+ await assert.rejects(inspectCVPackage(data,f.inventory));
+});
