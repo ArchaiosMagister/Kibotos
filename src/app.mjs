@@ -78,14 +78,26 @@ async function downloadDurableRecovery(){
  if(!saved)throw Error('No hay un espacio IndexedDB que recuperar.');
  download('Kibotos-IndexedDB-recuperacion.json',JSON.stringify(saved,null,2));
 }
+let recoveringEdition=false;
 async function recoverWorkspaceEdition(){
+ if(recoveringEdition)return;
  if(!confirm('¿Recargar el banco y los exámenes guardados en el dispositivo? Los campos aún sin guardar de esta pestaña no se incorporarán automáticamente. Descarga antes el intento no guardado, si lo necesitas.'))return;
- if(!await workspace.acquire()){say('Cierra la otra pestaña de edición y vuelve a intentarlo.',true);return;}
+ recoveringEdition=true;
+ try{
+ // WebKit can release the previous tab’s Web Lock shortly after page close.
+ let acquired=false;
+ for(const delay of [0,50,100,200,400,800]){
+  if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+  acquired=await workspace.acquire();
+  if(acquired)break;
+ }
+ if(!acquired){say('Cierra la otra pestaña de edición y vuelve a intentarlo.',true);return;}
  const current=await workspace.read();
  if(current)state=current;
  else if(state&&state.texts.length){throw Error('No hay banco guardado. Recarga Kibotos para iniciar un espacio nuevo.');}
  else {location.reload();return;}
  bankDraft=null;selected='';render();say('Edición recuperada.');
+ }finally{recoveringEdition=false;}
 }
 window.addEventListener('storage',e=>{if(e.key===M.KEY||e.key===AUTHORITY_KEY||e.key===null)void workspace.observe();});
 window.addEventListener('focus',()=>void workspace.observe());
