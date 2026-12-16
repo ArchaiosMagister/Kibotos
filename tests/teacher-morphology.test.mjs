@@ -648,7 +648,13 @@ test('source disagreement on syntax suspends dependent rules while preserving mo
    const read=makeWordReader(f.s.texts,t,f.inventory,runs),r=read(tokens[0]);
    assert.equal(r.status,'documented');assert.equal(r.readings.length,1);
    assert.equal(r.syntaxConflict,variant!=='agree');assert.equal(r.links.length,variant==='agree'?1:0);
-   if(variant==='agree')assert.equal(r.links[0].sources.length,2);
+   const children=read(tokens[1]).dependents;
+   assert.deepEqual(children.map(x=>x.target.start),variant==='agree'?[0,tokens[2].start]:[tokens[2].start]);
+   assert.deepEqual(read(tokens[2]).dependents,[]);
+   if(variant==='agree'){
+    assert.equal(r.links[0].sources.length,2);
+    assert.deepEqual(children[0].sources,r.links[0].sources);
+   }
    assert.equal(read(tokens[2]).links.length,1);
    const found=projectTeacherGrammar(f.s.texts,f.inventory,runs,['Genitivo regido'],{includePending:true,mode:'any'});
    assert.equal(found.length,variant==='agree'?1:0);
@@ -697,4 +703,97 @@ test('private reader survives reopening, isolates app paths and rejects stale or
  assert.throws(()=>open().save(data,inventory));
  assert.equal(open().load(inventory).size,1);
  open().clear();assert.equal(open().load(inventory).size,0);
+});
+
+test('nonfinite recipients require explicit dependencies and stay distinct from instrumental or competing objects',async()=>{
+ const concept=['Dativo de objeto indirecto'];
+ const active=await additionalFixture('ταῦτά μοι ἐπιδεῖξαι.',[['p-p---na-','OBJ',3,'οὗτος'],['p1s---cd-','OBJ',3,'ἐγώ'],['v--ana---','PRED',0,'ἐπιδείκνυμι']]);
+ const passive=await additionalFixture('αὐτῷ δοθέντα.',[['p-s---md-','OBJ',2,'αὐτός'],['v-sappma-','PRED',0,'δίδωμι']]);
+ for(const f of [active,passive]){
+  assert.equal((await additionalResults(f,concept)).length,1);
+  assert.deepEqual(await additionalResults(f,concept,a=>a.at(-1).lemma='βάλλω'),[]);
+  assert.deepEqual(await additionalResults(f,concept,a=>a.at(-2).relation='ADV'),[]);
+  assert.deepEqual(await additionalResults(f,concept,a=>a.at(-2).postag='n-s---fd-'),[]);
+ }
+ assert.deepEqual(await additionalResults(active,concept,a=>a[0].relation='OBJ_CO'),[]);
+ assert.deepEqual(await additionalResults(passive,concept,a=>a[1].postag='v-sapama-'),[]);
+});
+
+test('school citations respect source POS and gender and remain separate from the selected form',async()=>{
+ const {makeWordReader}=await import('../src/grammar-search.mjs');
+ const f=await additionalFixture('γυναῖκα ἔλαβον μέγα.',[['n-s---fa-','OBJ',2,'γυνή'],['v1saia---','PRED',0,'λαμβάνω'],['a-s---na-','ADV',2,'μέγας']]);
+ const b=await makeTeacherMorphologyBackup(await buildTeacherMorphology(f.inventory,f.parsed,f.source,f.tree),1);
+ const t=f.s.texts[0],read=makeWordReader(f.s.texts,t,f.inventory,b.runs),tokens=M.words(t.text);
+ assert.equal(read(tokens[0]).readings[0].school,'γυνή, γυναικός (ἡ)');
+ assert.equal(read(tokens[1]).readings[0].school,'λαμβάνω, λήψομαι, ἔλαβον, εἴληφα');
+ assert.equal(read(tokens[2]).readings[0].school,'μέγας, μεγάλη, μέγα');
+ const other=M.clone(b.runs);
+ other[0].payload.occurrences[0].node.postag='n-s---ma-';
+ other[0].payload.occurrences[1].node.postag='a-s---ma-';
+ for(const token of tokens.slice(0,2))assert.equal(makeWordReader(f.s.texts,t,f.inventory,other)(token).readings[0].school,null);
+});
+test('nested modal infinitive requires a real OBJ and paired agents flag uncertain attachment',async()=>{
+ const {makeWordReader}=await import('../src/grammar-search.mjs');
+ const f=await additionalFixture('δύνασθαι σώζειν.',[['v--pnm---','PRED',0,'δύναμαι'],['v--pna---','OBJ',1,'σῴζω']]);
+ assert.equal((await additionalResults(f,['Infinitivo complementario'])).length,1);
+ assert.deepEqual(await additionalResults(f,['Infinitivo complementario'],a=>a[1].relation='ADV'),[]);
+ const g=await additionalFixture('εἰρημένον ὑπὸ ἀνδρὸς τυφλωθῆναι ὑπὸ Ὀδυσσέως.',[['v-srpmnn-','ATR',4,'λέγω'],['r--------','AuxP',4,'ὑπό'],['n-s---mg-','OBJ',2,'ἀνήρ'],['v--anp---','PRED',0,'τυφλόω'],['r--------','AuxP',4,'ὑπό'],['n-s---mg-','OBJ',5,'Ὀδυσσεύς']]);
+ const b=await makeTeacherMorphologyBackup(await buildTeacherMorphology(g.inventory,g.parsed,g.source,g.tree),1);
+ const t=g.s.texts[0],read=makeWordReader(g.s.texts,t,g.inventory,b.runs),tokens=M.words(t.text);
+ assert(read(tokens[1]).uncertainAgent);assert.equal(read(tokens[1]).links.length,0);
+ assert.equal(read(tokens[4]).links[0].target.word,'τυφλωθῆναι');
+ const found=projectTeacherGrammar(g.s.texts,g.inventory,b.runs,['Complemento agente'],{includePending:true,mode:'any'});
+ assert.equal(found[0].evidence.length,1);
+ assert(found[0].evidence[0].ranges.some(x=>x.text==='Ὀδυσσέως'));
+});
+
+test('historic vocabulary preserves variants and distinguishes accents, gender, POS and missing frequencies',async()=>{
+ const {historicalVocabulary}=await import('../src/grammar-search.mjs');
+ const item={row:2,entry:'παῖς, ιδός, ὁ / ἡ',refs:['4','',''],forms:'παιδός',category:'sust',frequency:null};
+ const parse=items=>historicalVocabulary({schema:'kibotos/vocabulary-2020-21/v1',items});
+ const book=parse([item,{...item,row:3,category:'prep',entry:'ἐκ / ἐξ'},{...item,row:4,category:'pron',entry:'τίς'}]);
+ for(const g of ['m','f'])assert.equal(book.lookup('παῖς'.normalize('NFD'),'n-s---'+g+'n-')[0].frequency,null);
+ assert.deepEqual(book.lookup('παῖς','n-s---nn-'),[]);
+ assert.deepEqual(book.lookup('παῖς','a-s---mn-'),[]);
+ assert.deepEqual(book.lookup('παιδός','n-s---mg-'),[]);
+ assert.equal(book.lookup('ἐξ','r--------')[0].row,3);
+ assert.deepEqual(book.lookup('τις','p-s---mn-'),[]);
+ assert.throws(()=>parse([item,item]));
+ assert.throws(()=>parse([{...item,refs:[]}]));
+});
+
+test('CV installer verifies package integrity and requires complementary private coverage',async()=>{
+ const {verifyCVPackage,inspectCVPackage}=await import('../src/grammar-search.mjs');
+ await assert.rejects(verifyCVPackage({schema:'kibotos/cv-2027/v1',readings:{}}));
+ const f=await fixture(),tree=M.clone(f.tree);
+ tree.tokens.forEach(t=>t.postag='bad');
+ const analysis=await makeTeacherMorphologyBackup(await buildTeacherMorphology(f.inventory,f.parsed,f.source,tree),1);
+ const items=f.inventory.projections.filter(t=>t.translation).flatMap(t=>t.tokens.map(x=>({id:x.occurrenceId,word:x.word,lemma:'ὁ',postag:'l-s---mn-',note:''})));
+ const data={analysis,proposals:{schema:'kibotos/reader-proposals/v1',items},vocabulary:{schema:'kibotos/vocabulary-2020-21/v1',items:[{row:2,entry:'γυνή, αικός, ἡ',refs:['','',''],forms:'',category:'sust',frequency:null}]}};
+ assert.equal((await inspectCVPackage(data,f.inventory)).total,items.length);
+ items.pop();await assert.rejects(inspectCVPackage(data,f.inventory));
+ data.analysis=await makeTeacherMorphologyBackup(await buildTeacherMorphology(f.inventory,f.parsed,f.source,f.tree),1);
+ await assert.rejects(inspectCVPackage(data,f.inventory));
+});
+test('reader distinguishes roots, partial functions, chains and cycles without inventing targets',async()=>{
+ const {makeWordReader}=await import('../src/grammar-search.mjs');
+ const f=await additionalFixture('ὁ παῖς λέγει.',[['l-s---mn-','ATR',2,'ὁ'],['n-s---mn-','SBJ',3,'παῖς'],['v3spia---','PRED',0,'λέγω']]);
+ const b=await makeTeacherMorphologyBackup(await buildTeacherMorphology(f.inventory,f.parsed,f.source,f.tree),1);
+ const t=f.s.texts[0],tokens=M.words(t.text);
+ const get=runs=>tokens.map(makeWordReader(f.s.texts,t,f.inventory,runs));
+ const [article,noun,verb]=get(b.runs);
+ assert.equal(verb.syntax,'root');assert.equal(verb.boundary.relation,'PRED');
+ assert.deepEqual(article.chain.map(e=>e.target.word),['παῖς','λέγει']);
+ assert.equal(noun.dependents[0].target.word,'ὁ');
+ const missing=M.clone(b.runs),n=missing[0].payload.occurrences[1].node;
+ n.head=n.headId='999';
+ const partial=get(missing)[1];
+ assert.equal(partial.syntax,'partial');assert.equal(partial.boundary.relation,'SBJ');
+ assert.equal(partial.links.length,0);assert.equal(partial.chain.length,0);
+ assert.equal(get([...b.runs,...missing])[1].syntax,'conflict');
+ n.head=n.headId='1';
+ for(const item of get(missing).slice(0,2)){
+  assert.equal(item.syntax,'unresolved');assert.equal(item.boundary,null);
+  assert.deepEqual(item.chain,[]);assert.deepEqual(item.dependents,[]);
+ }
 });

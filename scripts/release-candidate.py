@@ -41,12 +41,27 @@ def from_commit(path):
     require(local.read_bytes() == raw, "Working tree differs from HEAD: " + path)
     return raw
 
+LEXICON_RUNTIME = {
+    "lexicon-core/eulexis-data.mjs",
+    "lexicon-core/eulexis-pack-pin.mjs",
+    "lexicon-core/eulexis-worker.mjs",
+    "lexicon-core/lexicon-greek-tags.mjs",
+    "lexicon-core/lexicon-storage.mjs",
+    "lexicon-core/vendor/eulexis/GPL-3.txt",
+    "lexicon-core/vendor/eulexis/PROVENANCE.md",
+    "lexicon-core/vendor/eulexis/greek-tagged.js",
+    "lexicon-core/vendor/eulexis/greek.js",
+    "lexicon-core/vendor/eulexis/source-manifest.json",
+}
+
 def allowed(path):
     p = PurePosixPath(path)
     if p.is_absolute() or str(p) != path or ".." in p.parts or not p.parts:
         return False
     if len(p.parts) == 1:
         return path in ALLOWED_ROOT
+    if path in LEXICON_RUNTIME:
+        return True
     if path == "docs/FUENTES-Y-PRIVACIDAD.md":
         return True
     if p.parts[0] == "docs":
@@ -62,6 +77,7 @@ def build(output):
     require(inventory.get("schema") == "kibotos-release-files/v1", "Invalid allowlist")
     files = inventory["files"]
     require(files == sorted(set(files)) and all(allowed(p) for p in files), "Unsafe allowlist")
+    require(LEXICON_RUNTIME <= set(files), "Incomplete local Lexicon runtime or notices")
     worker = from_commit("sw.js").decode("utf-8")
     match = re.search(r"FILES=(\[[^\n]*?\]);", worker)
     require(match is not None, "Missing precache declaration")

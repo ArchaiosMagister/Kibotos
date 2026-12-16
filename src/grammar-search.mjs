@@ -1,5 +1,6 @@
+import {validateAnalysisBackup} from './analysis-backup.mjs';
 // Grammar search is an evidence projection, not a morphology engine.
-import {corpusTokens} from './corpus-units.mjs';
+import {sha256Text,corpusTokens} from './corpus-units.mjs';
 import {TAGS,searchKey,grammarTagState,grammarTagRanges,isTranslationEligible} from './model.mjs';
 import {ALIGNMENT_REVISION} from './annotation-alignment.mjs';
 import {SEMANTIC_REVISION} from './external-annotations.mjs';
@@ -432,10 +433,10 @@ export function ratifiedTag(text,proposal){
 
 export const TEACHER_GRAMMAR_REVISION='teacher-postag-projection-1';
 export const TEACHER_SYNTAX_REVISION='teacher-dependency-projection-5';
-export const TEACHER_ADDITIONAL_RULE_REVISION='teacher-explicit-3';
+export const TEACHER_ADDITIONAL_RULE_REVISION='teacher-explicit-5';
 export const TEACHER_ADDITIONAL_PAIR_CONCEPTS=Object.freeze(['Genitivo regido','Construcción con ἄν']);
 export const TEACHER_ADDITIONAL_CLOSED_CONCEPTS=Object.freeze(['Coordinación copulativa','Coordinación adversativa','Infinitivo complementario','Infinitivo concertado','Dativo de objeto indirecto','Doble acusativo','Predicativo','Artículo sustantivador','Posición atributiva','Posición predicativa','Optativo potencial','Condicional eventual','Condicional potencial']);
-const MODAL_GOVERNORS=new Set(['δύναμαι','βούλομαι','ἐθέλω','μέλλω']);
+const MODAL_GOVERNORS=new Set(['δύναμαι','βούλομαι','ἐθέλω','μέλλω','ἐπιχειρέω']);
 const TRANSFER_GOVERNORS=new Set(['δίδωμι','ἀποδίδωμι','παραδίδωμι','δωρέομαι','προσφέρω','πέμπω']);
 const DOUBLE_ACC_GOVERNORS=new Set(['διδάσκω','ἐρωτάω','αἰτέω','ἀφαιρέω','κρύπτω']);
 const particleAn=x=>tagOf(x)[0]==='g'&&lemmaKey(x.source.lemma)==='ἄν'&&['AuxY','AuxZ'].includes(relOf(x));
@@ -469,11 +470,24 @@ function additionalClosedProposals(nodes,heads,emit){
    if(label&&left&&right&&relOf(left)===relOf(right))
     add(label,'COORD+explicit-matching-conjuncts',x,left,right);
   }
-  if(infinitive(t)&&h&&rel==='OBJ'&&(finite(ht)||participle(ht))&&MODAL_GOVERNORS.has(lemmaKey(h.source.lemma))&&!articles(x).length&&!deps(x,n=>relation(relOf(n))==='SBJ').length){
+  if(infinitive(t)&&h&&rel==='OBJ'&&(finite(ht)||participle(ht)||infinitive(ht))&&MODAL_GOVERNORS.has(lemmaKey(h.source.lemma))&&!articles(x).length&&!deps(x,n=>relation(relOf(n))==='SBJ').length){
    add('Infinitivo complementario','modal-verbal-OBJ+inf',x,h);
    const controllers=deps(h,n=>relation(relOf(n))==='SBJ');
    if(finite(ht)&&controllers.length===1&&relOf(controllers[0])==='SBJ'&&substantive(tagOf(controllers[0]))&&tagOf(controllers[0])[7]==='n')
     add('Infinitivo concertado','modal-inf+explicit-main-SBJ',x,h,controllers[0]);
+  }
+  // Nonfinite recipients require an explicit personal dative. Exclude
+  // coordinated or competing objects and never infer a missing patient.
+  if((infinitive(t)||participle(t))&&['δίδωμι','ἀποδίδωμι','παραδίδωμι','ἐπιδείκνυμι'].includes(lemma)){
+   const args=deps(x,n=>relation(relOf(n))==='OBJ');
+   const recipients=args.filter(n=>relOf(n)==='OBJ'&&tagOf(n)[0]==='p'&&tagOf(n)[7]==='d'&&['αὐτός','ἐγώ','σύ','ἐκεῖνος'].includes(lemmaKey(n.source.lemma)));
+   if(recipients.length===1){
+    const dat=recipients[0],thing=args.find(n=>relOf(n)==='OBJ'&&substantive(tagOf(n))&&tagOf(n)[7]==='a');
+    if(t[5]==='a'&&args.length===2&&thing)
+     add('Dativo de objeto indirecto','active-nonfinite+recipient+acc',dat,x,thing);
+    if(lemma==='δίδωμι'&&participle(t)&&t[3]==='a'&&t[5]==='p'&&args.length===1)
+     add('Dativo de objeto indirecto','passive-give-participle+recipient',dat,x);
+   }
   }
   if(finite(t)){
    const objects=deps(x,n=>relOf(n)==='OBJ'&&substantive(tagOf(n))),acc=objects.filter(n=>tagOf(n)[7]==='a'),dat=objects.filter(n=>['n','p'].includes(tagOf(n)[0])&&tagOf(n)[7]==='d');
@@ -529,7 +543,7 @@ function additionalClosedProposals(nodes,heads,emit){
  }
 }
 
-export const TEACHER_CONTEXT_RULE_REVISION='teacher-explicit-context-5';
+export const TEACHER_CONTEXT_RULE_REVISION='teacher-explicit-context-6';
 export const TEACHER_CONTEXT_CONCEPTS=Object.freeze([
  'Acusativo de extensión','Genitivo posesivo','Genitivo partitivo','Genitivo de comparación','Dativo de posesión','Complemento agente',
  'Participio final','Participio temporal','Participio causal','Participio concesivo','Infinitivo final',
@@ -539,7 +553,7 @@ export const TEACHER_CONTEXT_CONCEPTS=Object.freeze([
 const POSSESSION_NOUNS=new Set(['οἰκία','οἶκος','κτῆμα','χρῆμα','βιβλίον','ὅπλον','ἀγρός','δῶρον','δωμάτιον','σῶμα','χείρ','κεφαλή']);
 const PERSONAL_GEN_DAT=new Set(['ἐγώ','σύ','ἡμεῖς','ὑμεῖς','ἐμαυτοῦ','σεαυτοῦ','σαυτοῦ','ἑαυτοῦ','αὑτοῦ']);
 const TIME_NOUNS=new Set(['ἡμέρα','νύξ','μήν','ἔτος','χρόνος','ὥρα']);
-const AGENT_NOUNS=new Set(['ἄνθρωπος','ἀνήρ','γυνή','παῖς','στρατιώτης','δοῦλος','θεράπαινα','θεός','στρατηγός','πολίτης']);
+const AGENT_NOUNS=new Set(['Μάρων','Ὀδυσσεύς','ἄνθρωπος','ἀνήρ','γυνή','παῖς','στρατιώτης','δοῦλος','θεράπαινα','θεός','στρατηγός','πολίτης']);
 const MOTION_GOVERNORS=new Set(['ἔρχομαι','εἰσέρχομαι','προσέρχομαι','ἀπέρχομαι','ἥκω','ἀφικνέομαι','βαίνω','ἀναβαίνω','καταβαίνω']);
 const QUESTION_GOVERNORS=new Set(['ἐρωτάω','πυνθάνομαι','ἀπορέω','σκοπέω','οἶδα','γιγνώσκω','ἀγνοέω','ἐπίσταμαι']);
 const SPEECH_GOVERNORS=new Set(['λέγω','φημί','ἀποκρίνομαι','ἀγγέλλω','ἀπαγγέλλω','ὁμολογέω','διηγέομαι']);
@@ -552,6 +566,14 @@ const INSTRUMENT_ACTIONS=new Set(['τύπτω','πλήσσω','παίω','βάλ
 const BENEFICIARY_ACTIONS=new Set(['παρασκευάζω','φυλάσσω','σῴζω','οἰκοδομέω','γράφω','ποιέω']);
 const pastIndicative=t=>t[0]==='v'&&t[4]==='i'&&['i','a','l'].includes(t[3]);
 // Contextual readings are proposals, not explicit semantic source tags.
+// A preceding mediopassive participle can compete with the infinitive
+// for the first of two ὑπό phrases. Do not silently reattach the phrase.
+function uncertainAgent(prep,verb,nodes,heads){
+ if(!verb||!infinitive(tagOf(verb))||tagOf(verb)[5]!=='p'||relOf(prep)!=='AuxP'||lemmaKey(prep.source.lemma)!=='ὑπό'||prep.anchor.start>=verb.anchor.start)return false;
+ const prev=nodes[nodes.indexOf(prep)-1];
+ return !!prev&&prev.source.sentence===prep.source.sentence&&participle(tagOf(prev))&&['p','m','e'].includes(tagOf(prev)[5])&&
+  nodes.some(y=>heads.get(y.source.id)===verb&&y.anchor.start>verb.anchor.start&&relOf(y)==='AuxP'&&lemmaKey(y.source.lemma)==='ὑπό');
+}
 function contextClosedProposals(nodes,heads,emit,text){
  const children=new Map(),index=new Map(nodes.map((n,i)=>[n.source.id,i]));
  for(const n of nodes){const h=heads.get(n.source.id);if(h){if(!children.has(h.source.id))children.set(h.source.id,[]);children.get(h.source.id).push(n);}}
@@ -603,7 +625,7 @@ function contextClosedProposals(nodes,heads,emit,text){
    if(s.length===1&&tagOf(s[0])[0]==='n'&&tagOf(s[0])[7]==='n'&&POSSESSION_NOUNS.has(lemma(s[0]))&&!deps(h,y=>relOf(y)==='PNOM').length)
     add('Dativo de posesión','εἰμί+personal-dative+possessable-subject',x,h,s[0]);
   }
-  if(h&&t[0]==='r'&&l==='ὑπό'&&rel==='AuxP'&&ht[0]==='v'&&ht[5]==='p'){
+  if(h&&t[0]==='r'&&l==='ὑπό'&&rel==='AuxP'&&ht[0]==='v'&&ht[5]==='p'&&!uncertainAgent(x,h,nodes,heads)){
    const agent=deps(x,y=>relOf(y)==='OBJ'&&tagOf(y)[7]==='g'&&(tagOf(y)[0]==='p'&&PERSONAL_GEN_DAT.has(lemma(y))||tagOf(y)[0]==='n'&&AGENT_NOUNS.has(lemma(y))));
    if(agent.length===1)add('Complemento agente','passive+ὑπό+explicit-personal-genitive',x,agent[0],h);
   }
@@ -709,8 +731,9 @@ function syntaxIndex(inventory,runs,coverage){
   const id=a=>JSON.stringify([run.unitId,a.start,a.end]);
   for(const n of graph.nodes){
    const head=graph.heads.get(n.source.id);
-   if(!n.source.relation||(!head&&n.source.head!=='0'))continue;
-   const key=id(n.anchor),edge=JSON.stringify([n.source.relation,head?id(head.anchor):null]);
+   if(!n.source.relation||graph.cyclic.has(n.source.id))continue;
+   if(!head&&n.source.head!=='0'&&!n.source.headId)continue;
+   const key=id(n.anchor),edge=JSON.stringify([n.source.relation,head?id(head.anchor):n.source.head==='0'?null:'unresolved']);
    if(!edges.has(key))edges.set(key,new Set());
    edges.get(key).add(edge);
   }
@@ -750,7 +773,7 @@ function teacherSyntaxGraph(unit,run,byOccurrence){
   const localHeads=new Map(group.filter(n=>heads.has(n.source.id)).map(n=>[n.source.id,heads.get(n.source.id)]));
   closed.push({group,heads:localHeads});
  }
- return {nodes,heads,closed};
+ return {nodes,heads,closed,cyclic};
 }
 function teacherSyntaxEvidence(unit,projection,run,byOccurrence,wanted){
  const graph=teacherSyntaxGraph(unit,run,byOccurrence);
@@ -822,6 +845,7 @@ export function projectTeacherGrammar(texts,inventory,runs,concepts,filters={}){
  const ratified=teacherRatifiedIndex(inventory,units,byId,wanted);
  for(const r of runs){if(!runsByUnit.has(r.unitId))runsByUnit.set(r.unitId,[]);runsByUnit.get(r.unitId).push(r);}
  for(const p of inventory.projections){
+  if(filters.textId&&p.textId!==filters.textId)continue;
   // The full corpus searches originals once. Translation scope searches the
   // literal selectable extracts instead of their containing context paragraphs.
   if(filters.translationOnly?!p.translation:p.kind!=='original')continue;
@@ -849,7 +873,7 @@ export function projectTeacherGrammar(texts,inventory,runs,concepts,filters={}){
    }
   }
   if([...TEACHER_PAIR_CONCEPTS,...COMPLEX_CONCEPTS,...TEACHER_ADDITIONAL_PAIR_CONCEPTS,...TEACHER_ADDITIONAL_CLOSED_CONCEPTS,...TEACHER_CONTEXT_CONCEPTS].some(c=>wanted.has(c)))for(const r of runsByUnit.get(p.unitId)||[])evidence.push(...teacherSyntaxEvidence(u,p,r,byOccurrence,wanted));
-  const unique=mergeGrammarEvidence(evidence);
+  const unique=filterTeacherEvidence(mergeGrammarEvidence(evidence),[...wanted],filters,byOccurrence);
   if(matchGrammarConcepts(unique,[...wanted],filters.mode))results.push({kind:'teacher',id:t.id,title:t.title,author:t.author,work:t.work,reference:t.reference,text:t.text,origin:t.origin,evidence:unique});
  }
  return results;
@@ -945,12 +969,325 @@ export async function readTeacherGrammarAudit(store,texts,taxonomy){
 }
 
 // A surface match outside the selected occurrence supplies comparanda only.
+// Citation display only. Never infer a lemma or POS from surface spelling.
+const schoolForms=new Map([
+ ...(
+  'Αἰαίη Αἰαίης f|'+
+  'Αἰήτης Αἰήτου m|'+
+  'Αἴολος Αἰόλου m|'+
+  'αἰτία αἰτίας f|'+
+  'ἀλληλοφθορία ἀλληλοφθορίας f|'+
+  'ἄλφιτον ἀλφίτου n|'+
+  'ἁμάρτημα ἁμαρτήματος n|'+
+  'ἀνδρωνῖτις ἀνδρωνίτιδος f|'+
+  'Ἀντίκλεια Ἀντικλείας f|'+
+  'Ἀντιφάτης Ἀντιφάτου m|'+
+  'ἄντρον ἄντρου n|'+
+  'ἀπορία ἀπορίας f|'+
+  'ἀργύριον ἀργυρίου n|'+
+  'ἀριθμός ἀριθμοῦ m|'+
+  'βία βίας f|'+
+  'βορά βορᾶς f|'+
+  'βοτάνη βοτάνης f|'+
+  'βωμός βωμοῦ m|'+
+  'γνώμη γνώμης f|'+
+  'γυναικωνῖτις γυναικωνίτιδος f|'+
+  'δᾴς δᾳδός f|'+
+  'δεῖπνον δείπνου n|'+
+  'δέρμα δέρματος n|'+
+  'δεσμός δεσμοῦ m|'+
+  'δημιουργός δημιουργοῦ m|'+
+  'διαφυγή διαφυγῆς f|'+
+  'δωμάτιον δωματίου n|'+
+  'εἰκός εἰκότος n|'+
+  'εἴσοδος εἰσόδου f|'+
+  'ἐκφορά ἐκφορᾶς f|'+
+  'Ἐλπήνωρ Ἐλπήνορος m|'+
+  'ἐνιαυτός ἐνιαυτοῦ m|'+
+  'ἐπιμελητής ἐπιμελητοῦ m|'+
+  'εὐλάβεια εὐλαβείας f|'+
+  'εὐμάρεια εὐμαρείας f|'+
+  'εὐνή εὐνῆς f|'+
+  'εὐπορία εὐπορίας f|'+
+  'Εὐρύλοχος Εὐρυλόχου m|'+
+  'ἡδονή ἡδονῆς f|'+
+  'ἡρωίς ἡρωίδος f|'+
+  'ἡρωΐς ἡρωΐδος f|'+
+  'θεία θείας f|'+
+  'θηρίον θηρίου n|'+
+  'Θόωσα Θοώσης f|'+
+  'ἰδιώτης ἰδιώτου m|'+
+  'Ἰθάκη Ἰθάκης f|'+
+  'καπηλεῖον καπηλείου n|'+
+  'καπνός καπνοῦ m|'+
+  'καῦμα καύματος n|'+
+  'κλῆρος κλήρου m|'+
+  'κλῖμαξ κλίμακος f|'+
+  'κλίνη κλίνης f|'+
+  'κλοπή κλοπῆς f|'+
+  'κόσμος κόσμου m|'+
+  'κριός κριοῦ m|'+
+  'κυκεών κυκεῶνος m|'+
+  'Λαιστρυγών Λαιστρυγόνος m|'+
+  'λήθη λήθης f|'+
+  'λύκος λύκου m|'+
+  'λωτός λωτοῦ m|'+
+  'μάντις μάντεως m|'+
+  'Μάρων Μάρωνος m|'+
+  'μέγεθος μεγέθους n|'+
+  'μέθη μέθης f|'+
+  'μέτωπον μετώπου n|'+
+  'μορφή μορφῆς f|'+
+  'μυλών μυλῶνος m|'+
+  'νόμος νόμου m|'+
+  'νόσος νόσου f|'+
+  'νύμφη νύμφης f|'+
+  'ξίφος ξίφους n|'+
+  'οἰκειότης οἰκειότητος f|'+
+  'οἴκημα οἰκήματος n|'+
+  'οἴκησις οἰκήσεως f|'+
+  'οἰκίδιον οἰκιδίου n|'+
+  'οἰκονόμος οἰκονόμου m|'+
+  'οἰκονόμος οἰκονόμου f|'+
+  'ὀλιγογονία ὀλιγογονίας f|'+
+  'ὁπλή ὁπλῆς f|'+
+  'ὀργή ὀργῆς f|'+
+  'παιδίσκη παιδίσκης f|'+
+  'πεῖσμα πείσματος n|'+
+  'Πέρση Πέρσης f|'+
+  'πέτρα πέτρας f|'+
+  'πέτρος πέτρου m|'+
+  'πίστις πίστεως f|'+
+  'πολυγονία πολυγονίας f|'+
+  'Πολύφημος Πολυφήμου m|'+
+  'πομπή πομπῆς f|'+
+  'πρόθυρον προθύρου n|'+
+  'ῥίζα ῥίζης f|'+
+  'ῥόπαλον ῥοπάλου n|'+
+  'σιωπή σιωπῆς f|'+
+  'σμικρότης σμικρότητος f|'+
+  'σοφία σοφίας f|'+
+  'συγγένεια συγγενείας f|'+
+  'συγγνώμη συγγνώμης f|'+
+  'σφάγιον σφαγίου n|'+
+  'σωτηρία σωτηρίας f|'+
+  'τάχος τάχους n|'+
+  'Τειρεσίας Τειρεσίου m|'+
+  'Τηλέγονος Τηλεγόνου m|'+
+  'τιτθός τιτθοῦ m|'+
+  'τρόπος τρόπου m|'+
+  'τυρός τυροῦ m|'+
+  'ὑπόδεσις ὑποδέσεως f|'+
+  'ὑποψία ὑποψίας f|'+
+  'φυγή φυγῆς f|'+
+  'φυλακή φυλακῆς f|'+
+  'φωνή φωνῆς f|'+
+  'χρυσός χρυσοῦ m|'+
+  'Ὠκεανός Ὠκεανοῦ m|'+
+  'ὥρα ὥρας f|'+
+  'πατήρ πατρός m|'+
+  'θυγάτηρ θυγατρός f|'+
+  'βασιλεύς βασιλέως m|'+
+  'παῖς παιδός m|'+
+  'παῖς παιδός f|'+
+  'θεός θεοῦ m|'+
+  'θεός θεοῦ f|'+
+  'ἥρως ἥρωος m|'+
+  'γαστήρ γαστρός f|'+
+  'λόγος λόγου m|'+
+  'οἶνος οἴνου m|'+
+  'οἰκία οἰκίας f|'+
+  'δύναμις δυνάμεως f|'+
+  'φύσις φύσεως f|'+
+  'φῶς φωτός n|'+
+  'κλείς κλειδός f|'+
+  'σῦς συός m|'+
+  'σῦς συός f|'+
+  'ὀφθαλμός ὀφθαλμοῦ m|'+
+  'σῶμα σώματος n|'+
+  'ἀγρός ἀγροῦ m|'+
+  'δένδρον δένδρου n|'+
+  'νομή νομῆς f|'+
+  'ζῷον ζῴου n|'+
+  'ὕδωρ ὕδατος n|'+
+  'ἡμέρα ἡμέρας f|'+
+  'νύξ νυκτός f|'+
+  'ἄστυ ἄστεως n|'+
+  'μέρος μέρους n|'+
+  'δόρυ δόρατος n|'+
+  'χειμών χειμῶνος m|'+
+  'κρέας κρέως n|'+
+  'ἔτος ἔτους n|'+
+  'ἀγορά ἀγορᾶς f|'+
+  'οἶκος οἴκου m|'+
+  'βίος βίου m|'+
+  'ὄνος ὄνου m|'+
+  'ἰσχύς ἰσχύος f|'+
+  'ἄγαλμα ἀγάλματος n|'+
+  'γόνυ γόνατος n|'+
+  'πνεῦμα πνεύματος n|'+
+  'σκάφος σκάφους n|'+
+  'τέλος τέλους n|'+
+  'θρίξ τριχός f|'+
+  'μέλι μέλιτος n|'+
+  'λέων λέοντος m|'+
+  'ῥάβδος ῥάβδου f|'+
+  'φάρμακον φαρμάκου n|'+
+  'στρωμνή στρωμνῆς f|'+
+  'ἔριφος ἐρίφου m|'+
+  'Ἥλιος Ἡλίου m|'+
+  'Ποσειδῶν Ποσειδῶνος m|'+
+  'φιλία φιλίας f|'+
+  'ψυχή ψυχῆς f|'+
+  'θεράπων θεράποντος m|'+
+  'τέκνον τέκνου n|'+
+  'ἀδελφός ἀδελφοῦ m|'+
+  'ὁδός ὁδοῦ f|'+
+  'ἀρχή ἀρχῆς f|'+
+  'ἔργον ἔργου n|'+
+  'φόβος φόβου m|'+
+  'πρᾶγμα πράγματος n|'+
+  'ἀσκός ἀσκοῦ m|'+
+  'καρπός καρποῦ m|'+
+  'νοῦς νοῦ m|'+
+  'ἐσθής ἐσθῆτος f|'+
+  'χώρα χώρας f|'+
+  'ἀνάγκη ἀνάγκης f|'+
+  'πλῆθος πλήθους n|'+
+  'πόλεμος πολέμου m|'+
+  'ὅρκος ὅρκου m|'+
+  'Ὀδυσσεύς Ὀδυσσέως m|'+
+  'ἄνθρωπος ἀνθρώπου m|'+
+  'ναῦς νεώς f|'+
+  'γυνή γυναικός f|'+
+  'γῆ γῆς f|'+
+  'Ζεύς Διός m|'+
+  'χρόνος χρόνου m|'+
+  'τέχνη τέχνης f|'+
+  'ἑταῖρος ἑταίρου m|'+
+  'ἀνήρ ἀνδρός m|'+
+  'πόλις πόλεως f|'+
+  'Κύκλωψ Κύκλωπος m|'+
+  'Κίρκη Κίρκης f|'+
+  'Προμηθεύς Προμηθέως m|'+
+  'πῦρ πυρός n|'+
+  'ποίμνιον ποιμνίου n|'+
+  'θύρα θύρας f|'+
+  'θεράπαινα θεραπαίνης f|'+
+  'γένος γένους n|'+
+  'δίκη δίκης f|'+
+  'νῆσος νήσου f|'+
+  'ἄνεμος ἀνέμου m|'+
+  'μήτηρ μητρός f|'+
+  'παιδίον παιδίου n|'+
+  'τροφή τροφῆς f|'+
+  'αἰδώς αἰδοῦς f|'+
+  'θάλασσα θαλάσσης f|'+
+  'ὄνομα ὀνόματος n|'+
+  'χείρ χειρός f|'+
+  'Ἐπιμηθεύς Ἐπιμηθέως m|'+
+  'Ἑρμῆς Ἑρμοῦ m|'+
+  'Ἀθηνᾶ Ἀθηνᾶς f|'+
+  'Ἥφαιστος Ἡφαίστου m|'+
+  'Ἐρατοσθένης Ἐρατοσθένους m').split('|').map(s=>{
+  const [l,g,k]=s.split(' ');return ['n'+k+l,l+', '+g+' ('+({m:'ὁ',f:'ἡ',n:'τό'})[k]+')'];
+ }),
+ ...(
+  'ταχύς ταχεῖα ταχύ|'+
+  'ἀκριβής ἀκριβές|'+
+  'ἄλογος ἄλογον|'+
+  'ἄναιμος ἄναιμον|'+
+  'ἄγριος ἀγρία ἄγριον|'+
+  'ἀμήχανος ἀμήχανον|'+
+  'ἀκόσμητος ἀκόσμητον|'+
+  'ἀνυπόδητος ἀνυπόδητον|'+
+  'ἔμπειρος ἔμπειρον|'+
+  'ἔντεχνος ἔντεχνον|'+
+  'ἐνδεής ἐνδεές|'+
+  'ἐλάττων ἔλαττον|'+
+  'ὑπερμεγέθης ὑπερμέγεθες|'+
+  'συνήθης σύνηθες|'+
+  'ἕτερος ἑτέρα ἕτερον|'+
+  'ἄλλος ἄλλη ἄλλο|'+
+  'πρῶτος πρώτη πρῶτον|'+
+  'δεινός δεινή δεινόν|'+
+  'θνητός θνητή θνητόν|'+
+  'μόνος μόνη μόνον|'+
+  'δυνατός δυνατή δυνατόν|'+
+  'σύμπας σύμπασα σύμπαν|'+
+  'ἴσος ἴση ἴσον|'+
+  'κοινός κοινή κοινόν|'+
+  'ἐπιτήδειος ἐπιτηδεία ἐπιτήδειον|'+
+  'πᾶς πᾶσα πᾶν|'+
+  'πολύς πολλή πολύ|'+
+  'μέγας μεγάλη μέγα|'+
+  'ἅπας ἅπασα ἅπαν|'+
+  'ἡδύς ἡδεῖα ἡδύ|'+
+  'ἀληθής ἀληθές|'+
+  'ἀσθενής ἀσθενές|'+
+  'ἄοπλος ἄοπλον|'+
+  'σώφρων σῶφρον|'+
+  'ἀγαθός ἀγαθή ἀγαθόν|'+
+  'κακός κακή κακόν|'+
+  'ἐμός ἐμή ἐμόν|'+
+  'σός σή σόν|'+
+  'πολιτικός πολιτική πολιτικόν|'+
+  'γυμνός γυμνή γυμνόν|'+
+  'ἱκανός ἱκανή ἱκανόν|'+
+  'λοιπός λοιπή λοιπόν').split('|').map(s=>['a'+s.split(' ')[0],s.split(' ').join(', ')]),
+ ...(
+  'λύω λύσω ἔλυσα λέλυκα|'+
+  'γράφω γράψω ἔγραψα γέγραφα|'+
+  'λέγω ἐρῶ εἶπον εἴρηκα|'+
+  'ἔρχομαι εἶμι ἦλθον ἐλήλυθα|'+
+  'βάλλω βαλῶ ἔβαλον βέβληκα|'+
+  'φέρω οἴσω ἤνεγκον ἐνήνοχα|'+
+  'τίθημι θήσω ἔθηκα τέθεικα|'+
+  'ἵστημι στήσω ἔστησα ἕστηκα|'+
+  'πάσχω πείσομαι ἔπαθον πέπονθα|'+
+  'φεύγω φεύξομαι ἔφυγον πέφευγα|'+
+  'πίπτω πεσοῦμαι ἔπεσον πέπτωκα|'+
+  'ἀποθνῄσκω ἀποθανοῦμαι ἀπέθανον τέθνηκα|'+
+  'γιγνώσκω γνώσομαι ἔγνων ἔγνωκα|'+
+  'εὑρίσκω εὑρήσω ηὗρον ηὕρηκα|'+
+  'πράττω πράξω ἔπραξα πέπραχα|'+
+  'ἀκούω ἀκούσομαι ἤκουσα ἀκήκοα|'+
+  'μένω μενῶ ἔμεινα μεμένηκα|'+
+  'νομίζω νομιῶ ἐνόμισα νενόμικα|'+
+  'αἱρέω αἱρήσω εἷλον ᾕρηκα|'+
+  'τυγχάνω τεύξομαι ἔτυχον τετύχηκα|'+
+  'αἰσθάνομαι αἰσθήσομαι ᾐσθόμην ᾔσθημαι|'+
+  'δύναμαι δυνήσομαι ἐδυνήθην δεδύνημαι|'+
+  'βούλομαι βουλήσομαι ἐβουλήθην βεβούλημαι|'+
+  'φαίνω φανῶ ἔφηνα πέφαγκα|'+
+  'ζητέω ζητήσω ἐζήτησα ἐζήτηκα|'+
+  'εἰσέρχομαι εἴσειμι εἰσῆλθον εἰσελήλυθα|'+
+  'καταλείπω καταλείψω κατέλιπον καταλέλοιπα|'+
+  'ἐξέρχομαι ἔξειμι ἐξῆλθον ἐξελήλυθα|'+
+  'πυνθάνομαι πεύσομαι ἐπυθόμην πέπυσμαι|'+
+  'ἔχω ἕξω ἔσχον ἔσχηκα|'+
+  'λαμβάνω λήψομαι ἔλαβον εἴληφα|'+
+  'δίδωμι δώσω ἔδωκα δέδωκα|'+
+  'ὁράω ὄψομαι εἶδον ἑόρακα|'+
+  'ἄγω ἄξω ἤγαγον ἦχα|'+
+  'πίνω πίομαι ἔπιον πέπωκα|'+
+  'μανθάνω μαθήσομαι ἔμαθον μεμάθηκα|'+
+  'γίγνομαι γενήσομαι ἐγενόμην γέγονα|'+
+  'ποιέω ποιήσω ἐποίησα πεποίηκα|'+
+  'πέμπω πέμψω ἔπεμψα πέπομφα|'+
+  'λείπω λείψω ἔλιπον λέλοιπα|'+
+  'πείθω πείσω ἔπεισα πέπεικα').split('|').map(s=>['v'+s.split(' ')[0],s.split(' ').join(', ')])
+]);
+export function schoolCitation(lemma,tag){
+ return schoolForms.get(tag[0]+(tag[0]==='n'?tag[6]:'')+lemma.normalize('NFC'))||null;
+}
 export function makeWordReader(texts,t,inventory,runs,overlay=new Map()){
  const projection=inventory.projections.find(p=>p.textId===t.id);
  const coverage=morphologyCoverage(inventory,runs);
  const byId=syntaxIndex(inventory,runs,coverage);
- const links=new Map();
+ const links=new Map(),roots=new Map(),outside=new Map(),partial=new Map();
  const unit=projection&&inventory.units.find(u=>JSON.stringify([u.key,u.textSha256,u.tokenizer])===projection.unitId);
+ const uncertain=new Set();
  const passage=t.text,positions=new Map(corpusTokens(passage).map(t=>[t.start,t]));
  if(projection&&(!unit||t.origin!=='teacher'||unit.text.slice(projection.start,projection.end)!==passage))throw Error('La ficha no coincide con el original.');
  if(unit){
@@ -962,8 +1299,19 @@ export function makeWordReader(texts,t,inventory,runs,overlay=new Map()){
    if(!graph)continue;
    for(const node of graph.nodes){
     const from=locate(node.anchor),head=graph.heads.get(node.source.id);
+    if(from&&uncertainAgent(node,head,graph.nodes,graph.heads)){uncertain.add(from.start);continue;}
     const target=head&&locate(head.anchor);
-    if(!from||!target||!node.source.relation)continue;
+    if(!from||!node.source.relation)continue;
+    if(!target){
+     if(graph.cyclic.has(node.source.id))continue;
+     const collection=node.source.head==='0'?roots:head?outside:node.source.headId?partial:null;
+     if(collection){
+      if(!collection.has(from.start))collection.set(from.start,{relation:node.source.relation,word:head?.anchor.word,sources:[]});
+      const sources=collection.get(from.start).sources;
+      if(!sources.includes(run.payload.source.id))sources.push(run.payload.source.id);
+     }
+     continue;
+    }
     if(!links.has(from.start))links.set(from.start,[]);
     const list=links.get(from.start);
     let link=list.find(l=>l.relation===node.source.relation&&l.target.start===target.start);
@@ -971,6 +1319,28 @@ export function makeWordReader(texts,t,inventory,runs,overlay=new Map()){
     if(!link.sources.includes(run.payload.source.id))link.sources.push(run.payload.source.id);
    }
   }
+ }
+ const dependents=new Map();
+ for(const from of projection?.tokens||[]){
+  if(uncertain.has(from.start))continue;
+  for(const link of links.get(from.start)||[]){
+   const key=link.target.start;
+   if(!dependents.has(key))dependents.set(key,[]);
+   dependents.get(key).push({...link,target:from});
+  }
+ }
+ // Only follow unambiguous edges within the current selection.
+ function ancestry(start){
+  const chain=[],seen=new Set([start]);
+  while(!uncertain.has(start)){
+   const edges=links.get(start);
+   if(edges?.length!==1)break;
+   const edge=edges[0];
+   start=edge.target.start;
+   if(seen.has(start))return [];
+   seen.add(start);chain.push(edge);
+  }
+  return chain;
  }
  const forms=new Map(),genitives=new Map();
  const readingKey=n=>JSON.stringify([n.lemma.normalize('NFC'),n.postag]);
@@ -987,7 +1357,7 @@ export function makeWordReader(texts,t,inventory,runs,overlay=new Map()){
    genitives.get(k).add(lemmaKey(form));
   }
  }
- const projected=projection?projectTeacherGrammar(texts,inventory,runs,TAGS,{includePending:true,mode:'any',translationOnly:projection.kind==='extract'}).find(x=>x.id===t.id)?.evidence||[]:[];
+ const projected=projection?projectTeacherGrammar(texts,inventory,runs,TAGS,{textId:t.id,includePending:true,mode:'any',translationOnly:projection.kind==='extract'}).find(x=>x.id===t.id)?.evidence||[]:[];
  const local=t.tags.flatMap(tag=>{
   const ranges=grammarTagRanges(t.text,tag);
   return ranges?[{ranges,concept:tag.concept,status:grammarTagState(tag)}]:[];
@@ -1003,7 +1373,7 @@ export function makeWordReader(texts,t,inventory,runs,overlay=new Map()){
     const gen=genitives.get(JSON.stringify([lemma,postag[6]]));
     const article={m:'ὁ',f:'ἡ',n:'τό'}[postag[6]];
     const citation=postag[0]==='n'&&article&&gen?.size===1?lemma+', '+[...gen][0]+' ('+article+')':null;
-    choices.set(key,{lemma,postag,citation,sources:[]});
+    choices.set(key,{lemma,postag,citation,school:schoolCitation(lemma,postag),sources:[]});
    }
    choices.get(key).sources.push(p.source);
   }
@@ -1015,7 +1385,8 @@ export function makeWordReader(texts,t,inventory,runs,overlay=new Map()){
    if(!evidence.has(key))evidence.set(key,e);
   }
   const candidate=row&&!choices.size&&row.word===word?overlay.get(row.id):null;
-  return {word,supplement:candidate?.word===word?candidate:null,syntaxConflict:!!row?.syntaxConflict,links:links.get(start)||[],status:row?morphologyStatus(row):'pending',readings:[...choices.values()],alternatives,evidence:[...evidence.values()]};
+  const syntax=uncertain.has(start)?'uncertain':row?.syntaxConflict?'conflict':links.has(start)?'linked':roots.has(start)?'root':outside.has(start)?'outside':partial.has(start)?'partial':'unresolved';
+  return {word,syntax,boundary:syntax==='root'?roots.get(start):syntax==='outside'?outside.get(start):syntax==='partial'?partial.get(start):null,chain:ancestry(start),dependents:dependents.get(start)||[],supplement:candidate?.word===word?{...candidate,school:schoolCitation(candidate.lemma,candidate.postag)}:null,uncertainAgent:uncertain.has(start),syntaxConflict:!!row?.syntaxConflict,links:uncertain.has(start)?[]:links.get(start)||[],status:row?morphologyStatus(row):'pending',readings:[...choices.values()],alternatives,evidence:[...evidence.values()]};
  };
 }
 export async function readBankWords(store,texts,t,overlay){
@@ -1045,6 +1416,7 @@ export function readerProposals(data,inventory){
 export function privateReaderStore(storage,path){
  const key='kibotos:reader:v1:'+path;
  return {
+  present(){return storage.getItem(key)!==null;},
   load(inventory){
    const raw=storage.getItem(key);
    return raw===null?new Map():readerProposals(JSON.parse(raw),inventory);
@@ -1057,4 +1429,150 @@ export function privateReaderStore(storage,path){
   },
   clear(){storage.removeItem(key);}
  };
+}
+
+// Historic teacher inventory. Surface forms are searchable, never a POS or lemma selector.
+const sourcePOS=new Map(Object.entries({'sust':'n','sust p':'n',vb:'v',adj:'a',pron:'p',adv:'d',prep:'r',det:'map'}));
+export function historicalVocabulary(data){
+ const fail=()=>{throw Error('Archivo de vocabulario PAU 2020–2021 incompatible.');};
+ if(data?.schema!=='kibotos/vocabulary-2020-21/v1'||!Array.isArray(data.items)||!data.items.length||data.items.length>3000)fail();
+ const index=new Map(),rows=new Set(),items=[];
+ const field=x=>typeof x==='string'&&x.length<=1000;
+ for(const x of data.items){
+  if(!x||!Number.isSafeInteger(x.row)||x.row<2||rows.has(x.row)||!sourcePOS.has(x.category)||!field(x.entry)||!x.entry.trim()||!field(x.forms)||!Array.isArray(x.refs)||x.refs.length!==3||!x.refs.every(field)||!(x.frequency===null||Number.isSafeInteger(x.frequency)&&x.frequency>=0))fail();
+  rows.add(x.row);
+  const {row,entry,category,forms,refs,frequency}=x,item={row,entry,category,forms,refs,frequency};
+  if(x.gloss!==undefined){
+   if(!['es','va'].every(lang=>field(x.gloss?.[lang])&&x.gloss[lang].trim()))fail();
+   item.gloss={es:x.gloss.es,va:x.gloss.va};
+  }
+  items.push(item);
+  for(const lemma of entry.split(',')[0].replace(/ \(ε[ἰἶ]μι\)$/u,'').split('/').map(l=>l.trim().normalize('NFC'))){
+   if(!lemma)fail();
+   for(const pos of sourcePOS.get(category)){
+    const k=pos+lemma;
+    if(!index.has(k))index.set(k,[]);
+    index.get(k).push(item);
+   }
+  }
+ }
+ const extras=new Map(),supplement=[];
+ if(data.supplement!==undefined){
+  if(!Array.isArray(data.supplement)||data.supplement.length>3000)fail();
+  for(const x of data.supplement){
+   if(!field(x?.lemma)||!x.lemma.trim()||x.lemma.length>250||typeof x.tag!=='string'||!/^(?:n[mfnc]|[alrvpgdibcm])$/u.test(x.tag)||
+      !['es','va'].every(lang=>field(x.gloss?.[lang])&&x.gloss[lang].trim()))fail();
+   const lemma=x.lemma.normalize('NFC'),key=x.tag+':'+lemma;
+   if(extras.has(key))fail();
+   const tag=x.tag[0]+'-----'+(x.tag[1]||'-')+'--';
+   const entry=schoolCitation(lemma,tag)||supplementForms.get(x.tag+':'+lemma)||lemma;
+   const item={entry,lemma,tag:x.tag,row:key,category:x.tag,forms:'',refs:[],frequency:null,supplement:true,gloss:{es:x.gloss.es,va:x.gloss.va}};
+   extras.set(key,item);supplement.push(item);
+  }
+ }
+ return {items,supplement,all:[...items,...supplement],lookup(lemma,tag){
+  const extra=extras.get((tag[0]==='n'?'n'+tag[6]:tag[0])+':'+lemma.normalize('NFC'));
+  if(extra)return [extra];
+  const found=index.get(tag[0]+lemma.normalize('NFC'))||[];
+  if(tag[0]!=='n')return found;
+  const article=new Map([['m','ὁ'],['f','ἡ'],['n','τό']]).get(tag[6]);
+  return found.filter(x=>article&&x.entry.normalize('NFC').replace(/,\s*$/u,'').split(',').at(-1).split('/').some(s=>s.trim()===article));
+ }};
+}
+
+// Validate all layers before opening the import dialog. Counts refer to the
+// package only, never to other teacher documents already on the device.
+export async function inspectCVPackage(data,inventory){
+ const backup=await validateAnalysisBackup(data.analysis);
+ const proposals=readerProposals(data.proposals,inventory);
+ const vocabulary=historicalVocabulary(data.vocabulary);
+ const units=new Set(inventory.records.map(r=>r.unitId));
+ if(backup.reviews.length||backup.units.length!==units.size||backup.units.some(u=>!units.has(u.id))||
+    backup.runs.some(r=>r.kind!=='external-morphology'||r.status!=='automatic'))throw Error('Análisis ajenos al corpus.');
+ const rows=morphologyCoverage(inventory,backup.runs).rows.filter(r=>r.translation);
+ let external=0;
+ for(const r of rows){
+  const status=morphologyStatus(r);
+  if(status==='divergent'||(status==='pending')!==proposals.has(r.id))throw Error('Hay lecturas ausentes, duplicadas o incompatibles.');
+  if(status==='documented')external++;
+ }
+ return {external,privateCount:proposals.size,total:rows.length,vocabularyCount:vocabulary.items.length};
+}
+export async function verifyCVPackage(data){
+ const hash=new Map([['kibotos/cv-2027/v2','4a4cf287b5b33f4114ef069dd6c21746582c0e59dd30fdff5313b3313c108f54'],['kibotos/cv-2027/v1','dce0ab394d3333eb263132a713383996cf5d9054b4c5d7245d82a89a28d13f81']]);
+ if(!hash.has(data?.schema)||await sha256Text(JSON.stringify(data))!==hash.get(data.schema))
+  throw Error('Se necesita el paquete completo Kibotos_CV_2027.json sin modificaciones. Para otros archivos usa las importaciones individuales.');
+ return data.readings;
+}
+
+// A school display never replaces the literal source entry.
+const supplementForms=new Map([
+ ['l:ὁ','ὁ, ἡ, τό'],['p:ὅς','ὅς, ἥ, ὅ'],['p:τίς','τίς, τί'],['p:τις','τις, τι'],
+ ['p:πᾶς','πᾶς, πᾶσα, πᾶν'],['p:ἄλλος','ἄλλος, ἄλλη, ἄλλο'],['p:μηδείς','μηδείς, μηδεμία, μηδέν'],
+ ['p:οὐδείς','οὐδείς, οὐδεμία, οὐδέν'],['p:ὅδε','ὅδε, ἥδε, τόδε'],['p:ὅστις','ὅστις, ἥτις, ὅ τι'],
+ ['p:τοιοῦτος','τοιοῦτος, τοιαύτη, τοιοῦτο'],['p:ὅσος','ὅσος, ὅση, ὅσον'],['nc:παῖς','παῖς, παιδός (ὁ / ἡ)'],
+ ['p:οἷος','οἷος, οἵα, οἷον'],['a:χρήσιμος','χρήσιμος, χρήσιμον'],['a:θεῖος','θεῖος, θεία, θεῖον'],
+ ['d:ἀκριβής','ἀκριβῶς'],['d:ἔσχατος','ἐσχάτως'],['d:ἠλίθιος','ἠλιθίως'],['d:καλός','καλῶς'],
+ ['d:ἐμμελής','ἐμμελῶς'],['d:ἀπροσδόκητος','ἀπροσδοκήτως'],['d:πρότερος','πρότερον'],['d:μόνος','μόνον'],
+ ['d:ὕστερος','ὕστερον'],['p:καί+ἐγώ','κἀγώ'],['a:ὁ+ἀληθής','τἀληθῆ'],['v:χράω','χράομαι'],
+ ['nf:δαίς','δᾴς, δᾳδός (ἡ)']
+]);
+const schoolCorrections=new Map([
+ ['γαστήρ, τρός, ὁ','γαστήρ, γαστρός (ἡ)'],['ἀριθμός, οῦ, τό','ἀριθμός, ἀριθμοῦ (ὁ)'],
+ ['μέλι, ιτος, ἡ','μέλι, μέλιτος (τό)'],['ῥάβδος, οῦ, ὁ','ῥάβδος, ῥάβδου (ἡ)'],
+ ['φῶς, φωτός, ὁ','φῶς, φωτός (τό)'],['καύμα, ματος, τό','καῦμα, καύματος (τό)'],
+ ['κλίμαξ, ακος, ἡ','κλῖμαξ, κλίμακος (ἡ)'],['προθύρον, ου, τό','πρόθυρον, προθύρου (τό)'],
+ ['ἀλφίτον, ου, τό','ἄλφιτον, ἀλφίτου (τό)'],['ἧκω','ἥκω'],['βοηθόος, ον','βοηθός, βοηθόν'],
+ ['Λωτοφάγοι, ων, οἱ','Λωτοφάγοι, Λωτοφάγων (οἱ)'],['Θεσμοφόρια, ων τὰ','Θεσμοφόρια, Θεσμοφορίων (τά)'],
+ ['παῖς, ιδός, ὁ / ἡ','παῖς, παιδός (ὁ / ἡ)'],
+ ['οἴνος, ου, ὁ','οἶνος, οἴνου (ὁ)'],
+ ['μέγας, μεγάλη, μέγαν','μέγας, μεγάλη, μέγα'],['πολύ, πολλή, πολύ','πολύς, πολλή, πολύ'],
+ ['χρησίμος, η, ον','χρήσιμος, χρήσιμον'],['ἀπροσδοκήτος, ον','ἀπροσδόκητος, ἀπροσδόκητον'],
+ ['Ὀδυσσεύς, έως','Ὀδυσσεύς, Ὀδυσσέως (ὁ)'],['ὀφθαλμός, οῦ','ὀφθαλμός, ὀφθαλμοῦ (ὁ)'],
+ ['σῦς, συός','σῦς, συός (ὁ / ἡ)'],['ἀκρόπολις, εως, ἡ,','ἀκρόπολις, ἀκροπόλεως (ἡ)'],
+ ['γή, ῆς, ἡ','γῆ, γῆς (ἡ)'],['ἐλάττων','ἐλάττων, ἔλαττον']
+]);
+export function schoolEntry(item){
+ if(item.supplement)return item.entry;
+ const raw=item.entry.normalize('NFC').trim();
+ if(schoolCorrections.has(raw))return schoolCorrections.get(raw);
+ const pos=sourcePOS.get(item.category),lemma=raw.split(',')[0].trim();
+ const article=raw.split(',').at(-1).trim();
+ const gender=({ὁ:'m',ἡ:'f',τό:'n'})[article];
+ const citation=pos?.length===1&&schoolCitation(lemma,pos+'-----'+(gender||'-')+'--');
+ if(citation)return citation;
+ if(pos==='n'&&gender)return raw.slice(0,raw.lastIndexOf(',')).trim()+' ('+article+')';
+ return raw;
+}
+export function lookupGlosses(book,query='',lang='es'){
+ const key=searchKey(query.trim());
+ return book.all.filter(x=>!key||searchKey([x.entry,x.lemma,schoolEntry(x),x.forms,x.gloss?.es,x.gloss?.va].join(' ')).includes(key))
+  .map(x=>({row:x.row,entry:schoolEntry(x),meaning:x.gloss?.[lang]||''}));
+}
+export function addGlossaryRows(passage,rows){
+ const seen=new Set(passage.glossary.map(x=>JSON.stringify([x.entry.normalize('NFC').trim(),x.meaning.normalize('NFC').trim()])));
+ for(const {entry,meaning} of rows){
+  if(!entry?.trim()||!meaning?.trim())continue;
+  const key=JSON.stringify([entry.normalize('NFC').trim(),meaning.normalize('NFC').trim()]);
+  if(seen.has(key))continue;
+  passage.glossary.push({entry:entry.trim(),meaning:meaning.trim()});seen.add(key);
+ }
+}
+export function filterTeacherEvidence(evidence,concepts,filters,byOccurrence){
+ const lemma=filters.lemma?.trim().normalize('NFC');
+ let rows=evidence;
+ if(lemma)rows=rows.filter(e=>{
+  const r=byOccurrence.get(e.originalOccurrenceId);
+  return r&&morphologyStatus(r)==='documented'&&r.proposals[0].node.lemma.normalize('NFC')===lemma;
+ });
+ if(!filters.sameWord)return rows;
+ const groups=new Map();
+ for(const e of rows){
+  const key=e.primary||(e.ranges.length===1?e.ranges[0]:null);
+  if(!key)continue;
+  const id=key.start+'-'+key.end;
+  if(!groups.has(id))groups.set(id,[]);
+  groups.get(id).push(e);
+ }
+ return [...groups.values()].filter(group=>matchGrammarConcepts(group,concepts,filters.mode)).flat();
 }

@@ -12,7 +12,7 @@ El inventario data/pau/cv-archive-inventory.json distingue 35 plazas documentale
 | 2022 | Junio y julio (julio requiere confirmación) |
 | 2021 | Junio |
 
-El inventario es accesible en Banco > Archivo PAU > Inventario histórico CV. Reconoce los dos originales 2026 por sus huellas cuando se importen los paquetes privados; otras plazas siguen sin identificar hasta cotejar PDF y hash. No usa nombres de sesión aproximados para certificar documentos.
+El acceso vigente se detalla en la sección de cotejo. Reconoce los dos originales 2026 por sus huellas cuando se importen los paquetes privados; otras plazas siguen sin identificar hasta cotejar PDF y hash. No usa nombres de sesión aproximados para certificar documentos.
 
 ## Criterios de incorporación
 
@@ -20,3 +20,11 @@ El inventario es accesible en Banco > Archivo PAU > Inventario histórico CV. Re
 2. Inspección visual página a página, transcripción exacta de griego y texto bilingüe; distinguir títulos, referencias, preguntas, optatividad, puntuación, subrayados y notas. Conservar anomalías y variantes; no rellenar huecos desde Perseus.
 3. Preparar paquete privado compatible con kibotos/pau-archive/v1. Mantener exámenes auténticos inmutables y sus copias docentes independientes. No convertir el baremo histórico en el modelo de 2027/2028.
 4. Vincular el hash cotejado al inventario. Conservar duplicados documentales y variantes de edición separados; importar de modo idempotente. El catálogo no otorga por sí solo exigibilidad ni acredita que la transcripción esté ratificada.
+
+## Cotejo de diciembre de 2026
+
+Con lecturas docentes instaladas, abre **Banco → Más opciones del banco → Cotejar convocatorias**. El selector de PDF calcula la huella SHA-256 en el dispositivo. Reconoce únicamente copias idénticas a los originales registrados. Un PDF recompuesto o escaneado puede corresponder al mismo examen y tener una huella distinta.
+
+Se han comprobado las cabeceras, las parejas de textos, las secciones y los baremos de las convocatorias ordinaria y extraordinaria valencianas de 2026. La ordinaria reúne Platón y Apolodoro. La extraordinaria reúne Lisias y Platón. Ambas reservan 5 puntos a traducción, 2 a morfosintaxis, 1 a etimología y 2 a cultura. La extraordinaria incluye una instrucción general de elección en morfosintaxis que no figura en la ordinaria. Se conserva la diferencia documental y se mantiene aparte la configuración del curso 2026–2027.
+
+La comprobación no incorpora el examen al banco, no implica revisión literal de cada subrayado y no modifica las otras 33 convocatorias.
