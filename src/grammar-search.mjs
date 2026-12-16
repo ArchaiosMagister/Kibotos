@@ -1021,7 +1021,9 @@ export function makeWordReader(texts,t,inventory,runs,overlay=new Map()){
 export async function readBankWords(store,texts,t,overlay){
  const inventory=await buildTeacherInventory(texts);
  const runs=await readTeacherGrammarRuns(store,inventory);
- return makeWordReader(texts,t,inventory,runs,overlay);
+ let saved;
+ try{saved=overlay?.load(inventory);}catch{saved=new Map();}
+ return makeWordReader(texts,t,inventory,runs,saved);
 }
 
 // Private review overlay. Never enters academic state, syntax graphs or GLAUx.
@@ -1037,4 +1039,22 @@ export function readerProposals(data,inventory){
   out.set(x.id,{lemma:x.lemma,postag:x.postag,note:x.note,word:x.word});
  }
  return out;
+}
+
+// Store only validated proposals, outside the bank and exam exports.
+export function privateReaderStore(storage,path){
+ const key='kibotos:reader:v1:'+path;
+ return {
+  load(inventory){
+   const raw=storage.getItem(key);
+   return raw===null?new Map():readerProposals(JSON.parse(raw),inventory);
+  },
+  save(data,inventory){
+   const checked=readerProposals(data,inventory);
+   const items=Array.from(checked,([id,x])=>({id,...x}));
+   storage.setItem(key,JSON.stringify({schema:data.schema,items}));
+   return checked.size;
+  },
+  clear(){storage.removeItem(key);}
+ };
 }

@@ -680,3 +680,21 @@ test('private proposals fill only matching gaps and reject duplicate or stale an
  const b=await makeTeacherMorphologyBackup(await buildTeacherMorphology(f.inventory,f.parsed,f.source,f.tree),1);
  assert.equal(read(b.runs).supplement,null);
 });
+
+test('private reader survives reopening, isolates app paths and rejects stale or failed replacements',async()=>{
+ const {privateReaderStore}=await import('../src/grammar-search.mjs');
+ const {inventory}=await fixture(),rows=new Map();
+ const storage={getItem:k=>rows.get(k)??null,setItem:(k,v)=>rows.set(k,v),removeItem:k=>rows.delete(k)};
+ const open=()=>privateReaderStore(storage,'/Kibotos/');
+ const {occurrenceId:id,word}=inventory.projections.find(p=>p.translation).tokens[0];
+ const data={schema:'kibotos/reader-proposals/v1',items:[{id,word,lemma:'ὁ',postag:'l-s---fn-',note:'prueba'}]};
+ assert.equal(open().save(data,inventory),1);
+ assert.equal(open().load(inventory).get(id).note,'prueba');
+ assert.equal(privateReaderStore(storage,'/otra/').load(inventory).size,0);
+ assert.throws(()=>open().load({projections:[]}));
+ assert.throws(()=>open().save({...data,items:[]},inventory));
+ storage.setItem=()=>{throw Error('quota');};
+ assert.throws(()=>open().save(data,inventory));
+ assert.equal(open().load(inventory).size,1);
+ open().clear();assert.equal(open().load(inventory).size,0);
+});

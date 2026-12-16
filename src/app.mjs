@@ -10,7 +10,7 @@ import {prepareTeacherMorphology,morphologyCoverage,morphologyStatus,filterMorph
 import {describeExternalPostag} from './teacher-morphology-record.mjs';
 import {unitVersionKey} from './analysis-records.mjs';
 import {sha256Text} from './corpus-units.mjs';
-import {readerProposals,readBankWords,validateTaxonomy,filterConcepts,stateLabel,searchBankGrammar,searchExternalGrammar,searchTeacherGrammar,readTeacherGrammarAudit,ratifiedTag} from './grammar-search.mjs';
+import {privateReaderStore,readBankWords,validateTaxonomy,filterConcepts,stateLabel,searchBankGrammar,searchExternalGrammar,searchTeacherGrammar,readTeacherGrammarAudit,ratifiedTag} from './grammar-search.mjs';
 import {teacherScopeLabel,verifyTeacherBundle,teacherCorpusGroups,teacherCorpusKey} from './teacher-readings.mjs';
 import {clearCvSlot,cvProfileErrors,cultureChoices,cvQuestionLocked,setCvQuestionLock,PROFILES} from './pau-cv.mjs';
 import {cvQuestionCandidates,regenerateCvQuestion,availableCvQuestionCandidates,selectCvQuestion,rankExamPassages,examPassageComparison,examPassageOverlap} from './exam-selection.mjs';
@@ -402,7 +402,7 @@ async function showTeacherDocx(parsed){
  d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);drawParagraphs();drawStaged();refresh();d.showModal();say('Word leído; revisa los pasajes antes de incorporarlos.');
 }
 function newCollection(){const title=prompt('Nombre de la colección');if(title===null)return;const normalized=normalizeCollectionTitle(title);if(state.collections.some(c=>M.searchKey(c.title)===M.searchKey(normalized)))throw Error('Ya existe una colección con ese nombre.');mutate(s=>s.collections.push({id:M.id(),title:normalized,members:[],recordedAt:new Date().toISOString()}));}
-let readerOverlay=new Map();
+const readerOverlay=privateReaderStore(localStorage,new URL('.',location.href).pathname);
 function bankGreek(t){
  const node=el('p',{lang:'grc',class:'greek bank-greek'}),tokens=corpusTokens(t.text);
  let end=0;
@@ -1191,10 +1191,15 @@ async function showTeacherMorphology(inventory,refreshRegistration){
  const reviewByAuthor=div('stack');
  const close=btn('Cerrar',()=>{if(!busy)d.close();});
  const report=p('','muted');
- const reportOverlay=()=>{report.textContent=readerOverlay.size+' propuestas cargadas para esta sesión. Solo se muestran en el lector si falta la anotación externa. No cambian el recuento de fuentes.';};
+ const reportOverlay=()=>{
+  try{
+   const count=readerOverlay.load(inventory).size;
+   report.textContent=count?count+' propuestas guardadas en este navegador. Solo se muestran si falta la anotación externa.':'Sin propuestas privadas guardadas en este navegador.';
+  }catch{report.textContent='No se pueden leer las propuestas guardadas con este corpus. Se conservan sin aplicar.';}
+ };
  reportOverlay();
  const overlayPanel=disclosure('Propuestas privadas del lector',report,row(btn('Cargar propuestas JSON',()=>pickFile(data=>{
-  try{readerOverlay=readerProposals(data,inventory);reportOverlay();}catch(e){report.textContent=e.message+' Se conserva la selección anterior.';}
+  try{readerOverlay.save(data,inventory);reportOverlay();}catch(e){report.textContent='No se guardaron las propuestas. Se conserva la selección anterior. '+e.message;}
  })),btn('Retirar propuestas',()=>{readerOverlay.clear();reportOverlay();})));
  d.append(row(h(2,'Morfología del corpus docente'),close),p('Propuestas de corpus anotados. No son una selección de Lexicon Classicum ni análisis ratificados por el profesor. No se modifican los textos, exámenes o glosarios.','notice'),summary,overlayPanel,disclosure('Cobertura por autor',reviewByAuthor),disclosure('Importar anotaciones externas',importArea,preview,progress),div('split',list,detail));
  d.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
