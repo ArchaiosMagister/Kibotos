@@ -1,4 +1,5 @@
 // Grammar search is an evidence projection, not a morphology engine.
+import {corpusTokens} from './corpus-units.mjs';
 import {TAGS,searchKey,grammarTagState,grammarTagRanges,isTranslationEligible} from './model.mjs';
 import {ALIGNMENT_REVISION} from './annotation-alignment.mjs';
 import {SEMANTIC_REVISION} from './external-annotations.mjs';
@@ -430,7 +431,7 @@ export function ratifiedTag(text,proposal){
 }
 
 export const TEACHER_GRAMMAR_REVISION='teacher-postag-projection-1';
-export const TEACHER_SYNTAX_REVISION='teacher-dependency-projection-4';
+export const TEACHER_SYNTAX_REVISION='teacher-dependency-projection-5';
 export const TEACHER_ADDITIONAL_RULE_REVISION='teacher-explicit-3';
 export const TEACHER_ADDITIONAL_PAIR_CONCEPTS=Object.freeze(['Genitivo regido','Construcción con ἄν']);
 export const TEACHER_ADDITIONAL_CLOSED_CONCEPTS=Object.freeze(['Coordinación copulativa','Coordinación adversativa','Infinitivo complementario','Infinitivo concertado','Dativo de objeto indirecto','Doble acusativo','Predicativo','Artículo sustantivador','Posición atributiva','Posición predicativa','Optativo potencial','Condicional eventual','Condicional potencial']);
@@ -689,6 +690,34 @@ export const TEACHER_PAIR_CONCEPTS=Object.freeze(['Nominativo sujeto','Nominativ
 // Never combine nodes from different runs. Positive two-node constructions
 // need both endpoints; rules relying on complete child sets are only evaluated
 // on a closed source sentence, before clipping to a selectable extract.
+// Compare source edges by original offsets, never by source-local node ids.
+// Retain morphology when sources agree on the tag but disagree on syntax.
+function syntaxIndex(inventory,runs,coverage){
+ const rows=new Map(coverage.rows.map(r=>[r.id,r]));
+ const units=new Map(inventory.units.map(u=>[JSON.stringify([u.key,u.textSha256,u.tokenizer]),u]));
+ const seen=new Map(),edges=new Map();
+ for(const run of runs){
+  const unit=units.get(run.unitId);
+  if(!unit)continue;
+  if(seen.has(run.unitId))seen.set(run.unitId,true);
+  else seen.set(run.unitId,false);
+ }
+ for(const run of runs){
+  if(!seen.get(run.unitId))continue;
+  const graph=teacherSyntaxGraph(units.get(run.unitId),run,rows);
+  if(!graph)continue;
+  const id=a=>JSON.stringify([run.unitId,a.start,a.end]);
+  for(const n of graph.nodes){
+   const head=graph.heads.get(n.source.id);
+   if(!n.source.relation||(!head&&n.source.head!=='0'))continue;
+   const key=id(n.anchor),edge=JSON.stringify([n.source.relation,head?id(head.anchor):null]);
+   if(!edges.has(key))edges.set(key,new Set());
+   edges.get(key).add(edge);
+  }
+ }
+ for(const [key,values] of edges)if(values.size>1)rows.set(key,{...rows.get(key),syntaxConflict:true});
+ return rows;
+}
 function teacherSyntaxGraph(unit,run,byOccurrence){
  const p=run.payload;
  if(run.status!=='automatic'||run.kind!=='external-morphology'||p?.rules!==TEACHER_MORPHOLOGY_RULES||!Array.isArray(p.closedSentences))return null;
@@ -697,7 +726,7 @@ function teacherSyntaxGraph(unit,run,byOccurrence){
  const originalTokens=new Map(unit.tokens.map(t=>[t.start,t]));
  const nodes=p.occurrences.filter(o=>{
   const a=o.anchor,n=o.node,r=byOccurrence.get(idOf(a)),t=originalTokens.get(a.start);
-  return a.unitId===unitId&&t?.end===a.end&&t.word===a.word&&o.status==='external-proposal'&&r&&morphologyStatus(r)==='documented'&&n.analysis===source.annotationLayer&&n.lexical===true&&!n.artificial&&validDependencyFields(n)&&validTag(n.postag)&&typeof n.form==='string'&&literalComparisonKey(n.form)===literalComparisonKey(a.word);
+  return a.unitId===unitId&&t?.end===a.end&&t.word===a.word&&o.status==='external-proposal'&&r&&!r.syntaxConflict&&morphologyStatus(r)==='documented'&&n.analysis===source.annotationLayer&&n.lexical===true&&!n.artificial&&validDependencyFields(n)&&validTag(n.postag)&&typeof n.form==='string'&&literalComparisonKey(n.form)===literalComparisonKey(a.word);
  }).map(o=>({anchor:o.anchor,source:o.node}));
  const byNode=new Map(nodes.map(n=>[n.source.id,n]));
  if(byNode.size!==nodes.length)return null;
@@ -787,7 +816,7 @@ export function projectTeacherGrammar(texts,inventory,runs,concepts,filters={}){
  const wanted=new Set(concepts.filter(c=>KNOWN.has(c)));
  if(!wanted.size)return [];
  const coverage=morphologyCoverage(inventory,runs);
- const byOccurrence=new Map(coverage.rows.map(r=>[r.id,r]));
+ const byOccurrence=syntaxIndex(inventory,runs,coverage);
  const units=new Map(inventory.units.map(u=>[JSON.stringify([u.key,u.textSha256,u.tokenizer]),u]));
  const byId=new Map(texts.map(t=>[t.id,t])),results=[],runsByUnit=new Map();
  const ratified=teacherRatifiedIndex(inventory,units,byId,wanted);
@@ -853,7 +882,7 @@ export function teacherGrammarCapability(concept){
 export function auditTeacherGrammar(texts,inventory,runs,taxonomy){
  const concepts=validateTaxonomy(taxonomy).categories.flatMap(g=>g.concepts.map(concept=>({concept,category:g.group,rule:teacherGrammarCapability(concept)})));
  const names=concepts.map(c=>c.concept),authors=[...new Set(inventory.records.map(r=>r.author))];
- const coverage=morphologyCoverage(inventory,runs),byOccurrence=new Map(coverage.rows.map(r=>[r.id,r]));
+ const coverage=morphologyCoverage(inventory,runs),byOccurrence=syntaxIndex(inventory,runs,coverage);
  const units=new Map(inventory.units.map(u=>[JSON.stringify([u.key,u.textSha256,u.tokenizer]),u]));
  const records=new Map(inventory.records.map(r=>[r.unitId,r]));
  const projected=new Map();
@@ -919,9 +948,11 @@ export async function readTeacherGrammarAudit(store,texts,taxonomy){
 export function makeWordReader(texts,t,inventory,runs){
  const projection=inventory.projections.find(p=>p.textId===t.id);
  const coverage=morphologyCoverage(inventory,runs);
- const byId=new Map(coverage.rows.map(r=>[r.id,r]));
+ const byId=syntaxIndex(inventory,runs,coverage);
  const links=new Map();
  const unit=projection&&inventory.units.find(u=>JSON.stringify([u.key,u.textSha256,u.tokenizer])===projection.unitId);
+ const passage=t.text,positions=new Map(corpusTokens(passage).map(t=>[t.start,t]));
+ if(projection&&(!unit||t.origin!=='teacher'||unit.text.slice(projection.start,projection.end)!==passage))throw Error('La ficha no coincide con el original.');
  if(unit){
   const visible=new Map(projection.tokens.map(t=>[t.occurrenceId,t]));
   const locate=a=>visible.get(JSON.stringify([projection.unitId,a.start,a.end]));
@@ -934,7 +965,10 @@ export function makeWordReader(texts,t,inventory,runs){
     const target=head&&locate(head.anchor);
     if(!from||!target||!node.source.relation)continue;
     if(!links.has(from.start))links.set(from.start,[]);
-    links.get(from.start).push({relation:node.source.relation,target,source:run.payload.source.id});
+    const list=links.get(from.start);
+    let link=list.find(l=>l.relation===node.source.relation&&l.target.start===target.start);
+    if(!link){link={relation:node.source.relation,target,sources:[]};list.push(link);}
+    if(!link.sources.includes(run.payload.source.id))link.sources.push(run.payload.source.id);
    }
   }
  }
@@ -950,7 +984,7 @@ export function makeWordReader(texts,t,inventory,runs){
   if(/^n.s...[mfn]g./.test(n.postag)){
    const k=JSON.stringify([n.lemma.normalize('NFC'),n.postag[6]]);
    if(!genitives.has(k))genitives.set(k,new Set());
-   genitives.get(k).add(form);
+   genitives.get(k).add(lemmaKey(form));
   }
  }
  const projected=projection?projectTeacherGrammar(texts,inventory,runs,TAGS,{includePending:true,mode:'any',translationOnly:projection.kind==='extract'}).find(x=>x.id===t.id)?.evidence||[]:[];
@@ -960,7 +994,7 @@ export function makeWordReader(texts,t,inventory,runs){
  });
  return token=>{
   const {word,start,end}=token;
-  if(!word||t.text.slice(start,end)!==word)throw Error('La selección ya no coincide con el pasaje.');
+  if(t.text!==passage||!word||positions.get(start)?.word!==word||positions.get(start)?.end!==end)throw Error('La selección ya no coincide con el pasaje.');
   const point=projection?.tokens.find(x=>x.start===start&&x.end===end&&x.word===word);
   const row=byId.get(point?.occurrenceId),choices=new Map();
   for(const p of row?.proposals||[]){
@@ -980,7 +1014,7 @@ export function makeWordReader(texts,t,inventory,runs){
    const key=JSON.stringify([e.concept,e.status,e.ranges.map(r=>[r.start,r.end])]);
    if(!evidence.has(key))evidence.set(key,e);
   }
-  return {word,links:links.get(start)||[],status:row?morphologyStatus(row):'pending',readings:[...choices.values()],alternatives,evidence:[...evidence.values()]};
+  return {word,syntaxConflict:!!row?.syntaxConflict,links:links.get(start)||[],status:row?morphologyStatus(row):'pending',readings:[...choices.values()],alternatives,evidence:[...evidence.values()]};
  };
 }
 export async function readBankWords(store,texts,t){

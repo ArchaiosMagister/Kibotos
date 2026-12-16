@@ -629,3 +629,41 @@ test('word reader distinguishes repeated literals and only cites documented geni
  const conflict=makeWordReader(f.s.texts,t,f.inventory,[...b.runs,...other])(tokens[0]);
  assert.equal(conflict.status,'divergent');assert.equal(conflict.readings.length,2);
 });
+
+test('source disagreement on syntax suspends dependent rules while preserving morphology',async()=>{
+ const {makeWordReader}=await import('../src/grammar-search.mjs');
+ const f=await additionalFixture('συγγνώμης ἔτυχεν πάλιν.',[['n-s---fg-','OBJ',2,'συγγνώμη'],['v3saia---','PRED',0,'τυγχάνω'],['d--------','ADV',2,'πάλιν']]);
+ const first=await makeTeacherMorphologyBackup(await buildTeacherMorphology(f.inventory,f.parsed,f.source,f.tree),1);
+ const t=f.s.texts[0],tokens=M.words(t.text);
+ for(const variant of ['agree','relation','head','root']){
+  const tree=M.clone(f.tree);
+  for(const n of tree.tokens){n.analysis='auto';n.id='x'+n.id;if(n.headId)n.head=n.headId='x'+n.head;}
+  const n=tree.tokens[0];
+  if(variant==='relation')n.relation='ATR';
+  if(variant==='head')n.head=n.headId='x3';
+  if(variant==='root'){n.head='0';n.headId=null;n.relation='PRED';}
+  const source={...f.source,id:'fixture-auto',annotationLayer:'auto',blob:'e'.repeat(40),sha256:'f'.repeat(64)};
+  const second=await makeTeacherMorphologyBackup(await buildTeacherMorphology(f.inventory,f.parsed,source,tree),2);
+  for(const runs of [[...first.runs,...second.runs],[...second.runs,...first.runs]]){
+   const read=makeWordReader(f.s.texts,t,f.inventory,runs),r=read(tokens[0]);
+   assert.equal(r.status,'documented');assert.equal(r.readings.length,1);
+   assert.equal(r.syntaxConflict,variant!=='agree');assert.equal(r.links.length,variant==='agree'?1:0);
+   if(variant==='agree')assert.equal(r.links[0].sources.length,2);
+   assert.equal(read(tokens[2]).links.length,1);
+   const found=projectTeacherGrammar(f.s.texts,f.inventory,runs,['Genitivo regido'],{includePending:true,mode:'any'});
+   assert.equal(found.length,variant==='agree'?1:0);
+  }
+ }
+});
+test('citation normalizes contextual grave without changing the source and rejects stale or partial selections',async()=>{
+ const {makeWordReader}=await import('../src/grammar-search.mjs');
+ const f=await additionalFixture('παιδὸς παιδός.',[['n-s---mg-','ATR',2,'παῖς'],['n-s---mg-','PRED',0,'παῖς']]);
+ const b=await makeTeacherMorphologyBackup(await buildTeacherMorphology(f.inventory,f.parsed,f.source,f.tree),1);
+ const t=f.s.texts[0],read=makeWordReader(f.s.texts,t,f.inventory,b.runs),token=M.words(t.text)[0];
+ assert.equal(read(token).readings[0].citation,'παῖς, παιδός (ὁ)');
+ assert.equal(read(token).word,'παιδὸς');
+ assert.throws(()=>read({word:'παι',start:0,end:3}));
+ t.text+=' ἐστίν.';
+ assert.throws(()=>read(token));
+ assert.throws(()=>makeWordReader(f.s.texts,t,f.inventory,b.runs));
+});

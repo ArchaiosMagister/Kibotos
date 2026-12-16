@@ -428,13 +428,15 @@ async function openWordReader(t,tokens,index){
   const label={ratified:'Ratificada',audited:'Auditada',registered:'Registrada',pending:'Pendiente',external:'Propuesta'};
   body.replaceChildren(context,h(3,result.status==='documented'?'Lectura en este pasaje':result.status==='divergent'?'Lecturas en conflicto':'Sin lectura contextual'),
    ...result.readings.map(x=>div('item',el('strong',{lang:'grc',class:'greek'},x.citation||x.lemma),
-    p(x.citation?'Enunciado orientativo con genitivo atestiguado':'Lema de origen','muted'),p(traits(x)),
+    p(x.citation?'Enunciado orientativo · genitivo documentado con acento de cita':'Lema de origen','muted'),p(traits(x)),
+    chip(x.sources.every(s=>s.annotationLayer==='auto')?'Propuesta automática':x.sources.every(s=>s.annotationLayer==='manual')?'Anotación manual de origen':'Anotaciones de origen mixtas'),
     disclosure('Fuentes · '+x.postag,...x.sources.map(s=>div('stack',el('a',{href:s.url,target:'_blank',rel:'noopener noreferrer'},s.id),p((s.annotationLayer==='manual'?'Anotación manual · ':s.annotationLayer==='auto'?'Anotación automática · ':'')+s.attribution+' · '+s.license,'muted')))))),
    ...(!result.readings.length?[p('Falta una anotación para esta aparición. Puedes importar fuentes desde Léxico → Morfología del corpus.','muted')]:[]),
+   ...(result.syntaxConflict?[p('Las fuentes discrepan sobre la función o el núcleo de esta palabra. La dependencia queda pendiente de revisión.','notice')]:[]),
    ...result.links.length?[h(3,'Dependencia sintáctica'),...result.links.map(link=>{
     const pos=tokens.findIndex(t=>t.start===link.target.start&&t.end===link.target.end);
     const relation=({SBJ:'Sujeto',OBJ:'Objeto',ATR:'Atributivo',ADV:'Modificador adverbial',PNOM:'Predicado nominal',APOS:'Aposición'})[link.relation]||link.relation;
-    return row(chip(relation),btn('Ir al núcleo · '+link.target.word,()=>{if(pos>=0){index=pos;draw();next.focus();}}),p(link.source+' · '+link.relation,'muted'));
+    return row(chip(relation),btn('Ir al núcleo · '+link.target.word,()=>{if(pos>=0){index=pos;draw();next.focus();}}),p(link.sources.join(', ')+' · '+link.relation,'muted'));
    })]:[],
    ...result.evidence.length?[h(3,'Morfosintaxis'),...result.evidence.map(e=>div('item',row(el('strong',{},e.concept),chip(label[e.status]||e.status)),el('span',{lang:'grc'},e.ranges.map(r=>r.text).join(' … '))))]:[],
    ...result.alternatives.length?[h(3,'Otras lecturas de la misma forma'),p('Atestiguadas en otros contextos. La frecuencia no mide la probabilidad aquí.','muted'),...result.alternatives.map(x=>div('item',row(el('strong',{lang:'grc'},x.lemma),chip(x.count+(x.count===1?' aparición':' apariciones'))),p(traits(x)),p(x.example.author+' · '+x.example.reference,'muted')))]:[]);
