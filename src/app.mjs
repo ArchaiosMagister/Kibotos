@@ -426,14 +426,16 @@ async function openWordReader(t,tokens,index){
   const result=read(token),first=tokens[Math.max(0,index-5)],last=tokens[Math.min(tokens.length-1,index+5)];
   const context=el('p',{class:'greek word-context',lang:'grc'},t.text.slice(first.start,token.start),el('mark',{},token.word),t.text.slice(token.end,last.end));
   const traits=x=>describeExternalPostag(x.postag).join(' · ')||x.postag;
+  const school=x=>x.school?[disclosure(x.postag[0]==='v'?'Presente · futuro · aoristo · perfecto':'Enunciado escolar',el('p',{lang:'grc',class:'greek'},x.school))]:[];
   const label={ratified:'Ratificada',audited:'Auditada',registered:'Registrada',pending:'Pendiente',external:'Propuesta'};
   body.replaceChildren(context,h(3,result.supplement?'Propuesta contextual pendiente':result.status==='documented'?'Lectura en este pasaje':result.status==='divergent'?'Lecturas en conflicto':'Sin lectura contextual'),
-   ...result.readings.map(x=>div('item',el('strong',{lang:'grc',class:'greek'},x.citation||x.lemma),
-    p(x.citation?'Enunciado orientativo · genitivo documentado con acento de cita':'Lema de origen','muted'),p(traits(x)),
+   ...result.readings.map(x=>div('item',el('strong',{lang:'grc',class:'greek'},x.school?x.lemma:x.citation||x.lemma),
+    ...school(x),p(!x.school&&x.citation?'Enunciado orientativo · genitivo documentado con acento de cita':'Lema de origen','muted'),p(traits(x)),
     chip(x.sources.every(s=>s.annotationLayer==='auto')?'Propuesta automática':x.sources.every(s=>s.annotationLayer==='manual')?'Anotación manual de origen':'Anotaciones de origen mixtas'),
     disclosure('Fuentes · '+x.postag,...x.sources.map(s=>div('stack',el('a',{href:s.url,target:'_blank',rel:'noopener noreferrer'},s.id),p((s.annotationLayer==='manual'?'Anotación manual · ':s.annotationLayer==='auto'?'Anotación automática · ':'')+s.attribution+' · '+s.license,'muted')))))),
-   ...(result.supplement?[div('item',el('strong',{lang:'grc',class:'greek'},result.supplement.lemma),p(traits(result.supplement)),chip('IA · Sin ratificar'),p(result.supplement.note,'muted'))]:[]),
+   ...(result.supplement?[div('item',el('strong',{lang:'grc',class:'greek'},result.supplement.lemma),...school(result.supplement),p(traits(result.supplement)),chip('IA · Sin ratificar'),p(result.supplement.note,'muted'))]:[]),
    ...(!result.supplement&&!result.readings.length?[p('Falta una anotación para esta aparición. Puedes importar fuentes desde Léxico → Morfología del corpus.','muted')]:[]),
+   ...(result.uncertainAgent?[p('Dos grupos con ὑπό y dos posibles núcleos. Conviene revisar a qué verbo se refiere este grupo.','notice')]:[]),
    ...(result.syntaxConflict?[p('Las fuentes discrepan sobre la función o el núcleo de esta palabra. La dependencia queda pendiente de revisión.','notice')]:[]),
    ...result.links.length?[h(3,'Dependencia sintáctica'),...result.links.map(link=>{
     const pos=tokens.findIndex(t=>t.start===link.target.start&&t.end===link.target.end);
