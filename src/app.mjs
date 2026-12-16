@@ -126,6 +126,70 @@ function selectBank(id){
 }
 function bankInput(value,fn,attrs={}){return input(value,fn,{...attrs,oninput:e=>fn(e.target.value)});}
 function bankArea(value,fn,attrs={}){return textarea(value,fn,{...attrs,oninput:e=>fn(e.target.value)});}
+const relations={root:'Núcleo de la oración',det:'Determinante',nsubj:'Sujeto',obj:'Objeto directo',iobj:'Objeto indirecto',case:'Marca de caso',obl:'Complemento oblicuo',nmod:'Modificador nominal',advmod:'Modificador adverbial',advcl:'Subordinada adverbial',conj:'Miembro coordinado',cc:'Nexo coordinante',mark:'Nexo subordinante',xcomp:'Complemento predicativo o no personal',cop:'Cópula',nummod:'Modificador numeral',discourse:'Partícula discursiva',dep:'Dependencia sin clasificar',vocative:'Vocativo',acl:'Subordinada adjetiva',amod:'Adjetivo',appos:'Aposición',ccomp:'Subordinada completiva',csubj:'Sujeto oracional',aux:'Auxiliar',parataxis:'Yuxtaposición'};
+let publicReadings;
+async function openGreekCorpus(source=null,position=0){
+ if(!publicReadings){
+  const res=await fetch('data/greek-corpus.json');
+  if(!res.ok)throw Error('No se pudo cargar el corpus griego.');
+  const data=await res.json();
+  if(data.length!==43)throw Error('Corpus incompleto.');
+  publicReadings=data.map(({analysis,...values},i)=>({text:M.makeText({...values,id:'kibotos-grc-'+i}),analysis}));
+ }
+ const all=publicReadings;
+ let index=source?all.findIndex(x=>x.text.text===source.text):-1;
+ if(source&&index<0)return openWordReader(source,corpusTokens(source.text),position);
+ if(index<0)index=0;
+ const dialog=el('dialog',{class:'panel corpus-view','aria-label':'Corpus griego'}),body=div('stack');
+ const menu=select(all.map(({text:t},i)=>[String(i),(i+1)+' · '+t.title]),String(index),v=>draw(Number(v),0));
+ dialog.append(row(h(2,'Corpus griego · 43 pasajes'),btn('Cerrar',()=>dialog.close())),field('Pasaje',menu),body);
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ function draw(i,start){
+  index=i;menu.value=String(i);
+  const {text:t,analysis:a}=all[i],tokens=M.words(t.text),detail=div('stack'),line=el('p',{lang:'grc',class:'greek bank-greek corpus-line'});
+  const renderWeight=n=>n<.005?'<1 %':Math.round(n*100)+' %';
+  const jump=j=>btn(tokens[j].word+' · '+(j+1),()=>focus(j),'', {lang:'grc'});
+  const buttons=tokens.map((w,j)=>btn(w.word,()=>focus(j),'word',{'aria-label':w.word+' · '+(j+1)}));
+  let end=0;
+  tokens.forEach((w,j)=>{line.append(t.text.slice(end,w.start),buttons[j]);end=w.end;});
+  line.append(t.text.slice(end));
+  function focus(j){
+   const r=a[j],children=[];
+   buttons.forEach((b,k)=>{
+    b.setAttribute('aria-pressed',String(k===j));
+    b.classList.toggle('governor',k===r.h);
+    if(a[k].h===j)children.push(row(jump(k),relations[a[k].r]||a[k].r));
+   });
+   const reading=([lemma,tag,weight])=>div('item',row(el('strong',{lang:'grc',class:'greek'},lemma),r.m.length>1?chip(renderWeight(weight)):null),p(describeExternalPostag(tag).join(' · ')));
+   detail.replaceChildren(row(btn('Anterior',()=>focus(j-1),'',{disabled:!j}),el('strong',{class:'greek',lang:'grc'},tokens[j].word),chip((j+1)+' / '+a.length),btn('Siguiente',()=>focus(j+1),'',{disabled:j===a.length-1})),
+    h(3,r.editorial?'Morfología · propuesta editorial':'Morfología · Eulexis'),reading(r.m[0]),
+    ...(r.m.length>1?[disclosure('Otras lecturas ('+(r.m.length-1)+')',...r.m.slice(1).map(reading))]:[]),
+    h(3,'Sintaxis probable'),row(relations[r.r]||r.r,chip(renderWeight(r.p)),r.h>=0?['Depende de',jump(r.h)]:null),
+    ...(children.length?[disclosure('Dependientes ('+children.length+')',...children)]:[]),
+    p('Pesos relativos del modelo, sin calibrar. Las propuestas requieren revisión.','muted'));
+   const node=buttons[j];
+   if(node.offsetTop<line.scrollTop||node.offsetTop+node.offsetHeight>line.scrollTop+line.clientHeight)line.scrollTop=node.offsetTop-line.clientHeight/3;
+  }
+  const action=fn=>async()=>{if(bankDraftDirty())throw Error('Guarda primero los cambios de la ficha.');dialog.close();await fn();};
+  const save=items=>action(()=>{
+   requireSavedAcademic();
+   let id;
+   mutate(s=>{for(const entry of items){
+    const x=entry.text,prior=M.findImportDuplicate(s.texts,x);
+    const item=prior||M.addText(s,M.makeText({...x,id:M.id()}));
+    if(x===t)id=item.id;
+   }},false);
+   for(const k of Object.keys(filters))filters[k]='';
+   bankDraft=null;selected=id;bankReveal=true;render();
+  });
+  body.replaceChildren(row(btn('Pasaje anterior',()=>draw(i-1,0),'',{disabled:i===0}),btn('Pasaje siguiente',()=>draw(i+1,0),'',{disabled:i===all.length-1})),
+   line,detail,row(btn('Usar como A',action(()=>toExam(t,'a')),'primary'),btn('Usar como B',action(()=>toExam(t,'b'))),btn('Añadir a cuaderno',action(()=>addToNotebook(t))),btn('Abrir en mi banco',save([all[i]]))),
+   disclosure('Corpus y fuentes',btn('Añadir los 43 a mi banco',save(all)),p(t.source.edition+' · '+t.source.attribution),row(el('a',{href:t.source.url,target:'_blank',rel:'noopener'},'Edición TEI'),el('a',{href:t.source.license,target:'_blank',rel:'noopener'},'CC BY-SA 4.0')),p('Análisis precalculado con Eulexis y estadísticas de UD Ancient Greek Perseus (CC BY-NC-SA 2.5).'),el('a',{href:'docs/FUENTES-Y-PRIVACIDAD.md',target:'_blank',rel:'noopener'},'Método y atribuciones')));
+  focus(start);dialog.scrollTop=0;
+ }
+ document.body.append(dialog);dialog.showModal();draw(index,position);
+}
+
 function renderBank(){
  const search=field('Buscar',el('input',{type:'search',placeholder:'Autor, griego, título…',value:filters.query,oninput:e=>{filters.query=e.target.value;bankOffset=0;bankReveal=false;renderBankList();}}));
  const fields=[field('Autor',select([['','Todos'],...unique(state.texts.map(t=>t.author)).map(x=>[x,x])],filters.author,v=>setFilter('author',v))),field('Procedencia',select([['','Todas'],...Object.entries(tagLabel).filter(([k])=>state.texts.some(t=>t.origin===k))],filters.origin,v=>{filters.origin=v;if(v!=='teacher'){filters.teacherCorpus='';filters.teacherScope='';}bankOffset=0;bankReveal=false;render();})),field('Gramática',select([['','Todas'],...M.TAGS.map(t=>[t,t])],filters.tag,v=>setFilter('tag',v)),'wide-select'),field('Dificultad',select([['','Todas'],['?','Sin revisar'],['B','Básica'],['M','Media'],['A','Alta']],filters.difficulty,v=>setFilter('difficulty',v))),field('Colección',select([['','Todas'],...state.collections.map(c=>[c.id,c.title])],filters.collection,v=>setFilter('collection',v)))];
@@ -137,7 +201,7 @@ function renderBank(){
  }
  const loadCV=btn('Cargar lecturas CV 2027',()=>pickFile(async data=>showTeacherCorpusImport(await verifyCVPackage(data),data)));
  const more=disclosure('Más opciones del banco',row(...(state.texts.length?[loadCV]:[]),...(groups.length?[btn('Cotejar convocatorias',showPauInventory)]:[]),btn('Crear colección',newCollection),btn('Copias parciales',showBankPartial),btn('Importar Word',pickTeacherDocx),btn('Importar lecturas docentes',()=>pickFile(showTeacherCorpusImport)),state.texts.some(t=>t.origin==='library'&&!t.tags.length&&t.difficulty==='?')?btn('Retirar fichas iniciales',showLegacyExamples):null));
- app.append(div('section-heading',h(1,'Banco de textos'),row(btn('Nuevo texto',()=>{if(selectBank('new'))render();},'primary'),btn('Buscador gramatical',()=>showGrammarSearch()))),
+ app.append(div('section-heading',h(1,'Banco de textos'),row(btn('Corpus griego · 43',()=>openGreekCorpus(),'primary'),btn('Nuevo texto',()=>{if(selectBank('new'))render();},'primary'),btn('Buscador gramatical',()=>showGrammarSearch()))),
   div('split bank-layout'+(!state.texts.length?(selected==='new'?' bank-empty-new':' bank-empty'):''),panel(groups.length?teacherCorpusPanel(groups):null,state.texts.length?search:loadCV,state.texts.length?disclosure('Filtros',div('filters',fields),btn('Limpiar filtros',()=>{for(const k of Object.keys(filters))filters[k]='';bankOffset=0;bankReveal=false;render();})):null,bankList,more),bankDetail));
  renderBankList();renderBankDetail();
 }
@@ -244,7 +308,7 @@ function renderBankList(){
  bankList.replaceChildren(p(found.length+' de '+state.texts.length+' fichas','muted'));
  if(found.length>BANK_PAGE_SIZE)bankList.append(row(btn('Página anterior',()=>{bankOffset=Math.max(0,bankOffset-BANK_PAGE_SIZE);renderBankList();},'',{disabled:bankOffset===0}),chip((bankOffset+1)+'–'+Math.min(bankOffset+BANK_PAGE_SIZE,found.length)+' de '+found.length),btn('Página siguiente',()=>{bankOffset+=BANK_PAGE_SIZE;renderBankList();},'',{disabled:bankOffset+BANK_PAGE_SIZE>=found.length})));
  for(const t of found.slice(bankOffset,bankOffset+BANK_PAGE_SIZE)){const related=bankWitnesses.related(t);const n=div('item'+(selected===t.id?' selected':''),btn(t.title,()=>{if(selectBank(t.id)){renderBankList();renderBankDetail();}}),div('meta',chip(tagLabel[t.origin]),t.author,t.reference,chip(t.difficulty==='?'?'Sin revisar':t.difficulty),t.teacherReading?chip(teacherScopeLabel(t.teacherReading.scope)):null,related.literal.length?chip('Coincidencia literal'):null,related.variants.length?chip('Variante posible'):null,academicUseCount(t)?chip('Utilizado'):null),p(t.text,'greek'));bankList.append(n);}
- if(!found.length)bankList.append(state.texts.length?p('No hay coincidencias.','muted'):div('empty-state',h(2,'Tu banco está vacío'),p('Añade un texto propio o elige un pasaje en Biblioteca. Nada se incorpora automáticamente.','muted'),btn('Abrir Biblioteca',()=>nav('library'),'primary')));
+ if(!found.length)bankList.append(state.texts.length?p('No hay coincidencias.','muted'):div('empty-state',h(2,'Tu banco está vacío'),p('Los 43 pasajes del corpus griego están disponibles sin importarlos.','muted'),btn('Abrir Biblioteca',()=>nav('library'),'primary')));
 }
 async function exportBankPartial(scope,ids,exchange=false){
  requireSavedAcademic();const snapshot=await workspace.flush();await workspace.assertSnapshot(snapshot.revision);
@@ -446,7 +510,7 @@ function bankGreek(t){
  const node=el('p',{lang:'grc',class:'greek bank-greek'}),tokens=corpusTokens(t.text);
  let end=0;
  tokens.forEach((token,i)=>{
-  node.append(t.text.slice(end,token.start),btn(token.word,()=>openWordReader(t,tokens,i),'word',{'aria-haspopup':'dialog',title:'Consultar morfosintaxis'}));
+  node.append(t.text.slice(end,token.start),btn(token.word,()=>t.source?.attribution?.includes('Selección y cortes de Kibōtos')?openGreekCorpus(t,i):openWordReader(t,tokens,i),'word',{'aria-haspopup':'dialog',title:'Consultar morfosintaxis'}));
   end=token.end;
  });
  node.append(t.text.slice(end));

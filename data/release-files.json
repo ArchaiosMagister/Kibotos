@@ -4,6 +4,7 @@
     "data/annotated-source-inventory.json",
     "data/catalog.json",
     "data/grammar-taxonomy.json",
+    "data/greek-corpus.json",
     "data/pau/cv-archive-inventory.json",
     "data/pau/cv-profiles.json",
     "docs/FUENTES-Y-PRIVACIDAD.md",
