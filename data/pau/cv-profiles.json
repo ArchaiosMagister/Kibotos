@@ -148,57 +148,115 @@
         {
           "title": "El legado griego",
           "subtopics": [
-            "Transmisión: concepto, fuentes e historia",
-            "Herencia en filosofía, ciencia, literatura, arte y etimología",
-            "Herencia sociocultural: mito, religión, política y vida cotidiana"
+            "La transmisión del legado griego: concepto, fuentes e historia.",
+            "Herencia en el campo de conocimiento: filosofía, ciencia, literatura, arte, etimología.",
+            "Herencia socio-cultural: mito y pensamiento religioso, política, vida cotidiana…"
           ]
         },
         {
           "title": "Espacios y monumentos de la Atenas clásica",
           "subtopics": [
-            "Pireo y largos muros",
-            "Murallas y puertas",
-            "Pnix, Areópago, Cerámico, Ágora y Acrópolis"
+            "Del Pireo a la astý: los largos muros.",
+            "Las murallas y sus puertas.",
+            "Interior de los muros: ladera de la Pnix, colina del Areópago, barrio del Cerámico, Ágora, Acrópolis."
           ]
         },
         {
           "title": "La situación de la mujer",
           "subtopics": [
-            "Infancia, matrimonio y maternidad",
-            "La mujer en la familia",
-            "La mujer en el espacio público"
+            "Etapas de la vida: infancia, matrimonio, maternidad.",
+            "La mujer en el espacio privado: la familia.",
+            "La mujer en el espacio público: sacerdotisas, profesionales, prostitutas."
           ]
         },
         {
           "title": "Homero",
           "subtopics": [
-            "Épica y cuestión homérica",
-            "Ilíada y Odisea",
-            "Hombres y dioses"
+            "La épica: características. La cuestión homérica.",
+            "La Ilíada y la Odisea.",
+            "Hombres y dioses en Homero."
           ]
         },
         {
           "title": "El teatro: tragedia y comedia",
           "subtopics": [
-            "Condiciones de representación",
-            "Estructura y características de los géneros",
-            "Esquilo, Sófocles, Eurípides, Aristófanes y Menandro"
+            "Condiciones de representación.",
+            "Estructura de las obras: características de la tragedia y la comedia.",
+            "Autores y obras: Esquilo, Sófocles, Eurípides, Aristófanes y Menandro."
           ]
         },
         {
           "title": "La prosa ática: la historiografía",
           "subtopics": [
-            "Orígenes de la prosa y logógrafos",
-            "Heródoto y las guerras médicas",
-            "Tucídides y Jenofonte: guerra del Peloponeso y Anábasis"
+            "El surgimiento de la prosa y los logógrafos.",
+            "Heródoto y su obra: las guerras médicas.",
+            "Tucídides y Jenofonte: la guerra del Peloponeso y la Anábasis."
           ]
         },
         {
           "title": "La oratoria ática",
           "subtopics": [
-            "Democracia, oratoria y sistema judicial",
-            "Discursos públicos y privados",
-            "Lisias, Demóstenes e Isócrates"
+            "Democracia y oratoria. El sistema judicial.",
+            "Tipos de discursos: discursos públicos y privados.",
+            "La oratoria en la democracia ateniense: Lisias, Demóstenes e Isócrates."
+          ]
+        }
+      ],
+      "cultureTopicsVA": [
+        {
+          "title": "El llegat grec",
+          "subtopics": [
+            "La transmissió del llegat grec: concepte, fonts i història.",
+            "Herència en el camp de coneixement: filosofia, ciència, literatura, art, etimologia.",
+            "Herència sòcio-cultural: mite i pensament religiós, política, vida quotidiana…"
+          ]
+        },
+        {
+          "title": "Espais i monuments de l’Atenes clàssica",
+          "subtopics": [
+            "Del Pireu a la astý: la muralla llarga.",
+            "Les muralles i les seues portes.",
+            "Interior de la muralla: la Pnix, l’Areòpag, barri del Ceràmic, Àgora, Acròpolis."
+          ]
+        },
+        {
+          "title": "La situació de la dona",
+          "subtopics": [
+            "Etapes de la vida: infància, matrimoni, maternitat.",
+            "La dona en l’espai privat: la família.",
+            "La dona en l’espai públic: sacerdotesses, professionals, prostitutes."
+          ]
+        },
+        {
+          "title": "Homer",
+          "subtopics": [
+            "L’èpica: característiques. La qüestió homèrica.",
+            "La Ilíada i l’Odissea.",
+            "Homes i déus en Homer."
+          ]
+        },
+        {
+          "title": "El teatre: tragèdia i comèdia",
+          "subtopics": [
+            "Condicions de representació.",
+            "Estructura de les obres: característiques de la tragèdia i la comèdia.",
+            "Autors i obres: Èsquil, Sòfocles, Eurípides, Aristòfanes i Menandre."
+          ]
+        },
+        {
+          "title": "La prosa àtica: la historiografia",
+          "subtopics": [
+            "El sorgiment de la prosa i els logògrafs.",
+            "Heròdot i la seua obra: les guerres mèdiques.",
+            "Tucídides i Xenofont: la guerra del Peloponès i l’Anàbasi."
+          ]
+        },
+        {
+          "title": "L’oratòria àtica",
+          "subtopics": [
+            "Democràcia i oratòria. El sistema judicial.",
+            "Tipus de discursos: discursos públics i privats.",
+            "L’oratòria en la democràcia atenesa: Lísias, Demòstenes i Isòcrates."
           ]
         }
       ]

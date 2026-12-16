@@ -12,7 +12,7 @@ import {unitVersionKey} from './analysis-records.mjs';
 import {sha256Text} from './corpus-units.mjs';
 import {validateTaxonomy,filterConcepts,stateLabel,searchBankGrammar,searchExternalGrammar,searchTeacherGrammar,readTeacherGrammarAudit,ratifiedTag} from './grammar-search.mjs';
 import {teacherScopeLabel,verifyTeacherBundle,teacherCorpusGroups,teacherCorpusKey} from './teacher-readings.mjs';
-import {clearCvSlot,cvProfileErrors,TOPICS,cvQuestionLocked,setCvQuestionLock,PROFILES} from './pau-cv.mjs';
+import {clearCvSlot,cvProfileErrors,cultureChoices,cvQuestionLocked,setCvQuestionLock,PROFILES} from './pau-cv.mjs';
 import {cvQuestionCandidates,regenerateCvQuestion,availableCvQuestionCandidates,selectCvQuestion,rankExamPassages,examPassageComparison,examPassageOverlap} from './exam-selection.mjs';
 import {planPassageBankUpdate,planExamBankUpdate,approveExamBankUpdate} from './editorial-update.mjs';
 import {createEditorWorkspace} from './workspace-editor.mjs';
@@ -793,16 +793,36 @@ function showCvQuestionPicker(slot,key,label){
 function cvEditor(e){
  const p0=e.cvProfile,c=p0.common,slot=activePass,q=p0[slot];
  const edit=(key,v)=>changeExam(x=>x.cvProfile[slot][key]=v);
- const common=(key,v)=>changeExam(x=>x.cvProfile.common[key]=v);
+ const menus=new Map();
+ const common=(key,v)=>{
+  changeExam(x=>x.cvProfile.common[key]=v);
+  for(const [k,refresh] of menus)refresh(state.exam.cvProfile.common);
+ };
  const linked=(label,key)=>field(label,input(q[key],v=>edit(key,v),{lang:'grc',class:'greek'}));
  const assisted=(label,key,control)=>{
   const locked=cvQuestionLocked(e,slot,key),candidates=availableCvQuestionCandidates(e,slot,key),count=candidates.length,hasOther=candidates.some(c=>M.exactKey(c.value)!==M.exactKey(q[key]));
   return div('stack',control,row(btn('Otra',()=>changeExam(x=>regenerateCvQuestion(x,slot,key),true),'',{'aria-label':'Otra · '+label,disabled:locked||!hasOther}),btn('Elegir',()=>showCvQuestionPicker(slot,key,label),'',{'aria-label':'Elegir · '+label,disabled:locked||!hasOther}),btn(locked?'Desbloquear':'Bloquear',()=>changeExam(x=>setCvQuestionLock(x,slot,key,!locked),true),'',{'aria-label':'Bloqueo · '+label,'aria-pressed':locked,disabled:!e[slot]}),chip(count+' candidatas revisadas')));
  };
  const free=(label,key)=>field(label,textarea(c[key],v=>common(key,v),{rows:2}));
- const choose=(label,key,values)=>field(label,select([['','Elegir del temario'],...values.map(v=>[v,v])],'',v=>{if(v)changeExam(x=>x.cvProfile.common[key]=v,true);}));
+ const choose=(label,key)=>{
+  const choices=cultureChoices(e.lang,key);
+  const sibling=key==='short1'?'short2':key==='short2'?'short1':null;
+  const control=select([['','Elegir del temario'],...choices.map(x=>[x.value,x.code+' · '+x.value])],choices.some(x=>x.value===c[key])?c[key]:'',v=>{
+   if(!v)return;
+   changeExam(x=>{const target=x.cvProfile.common;
+    if(sibling&&M.exactKey(target[sibling])===M.exactKey(v))throw Error('Elige dos cuestiones breves distintas.');
+    target[key]=v;
+   },true);
+  });
+  const sync=values=>{
+   control.value=choices.some(x=>x.value===values[key])?values[key]:'';
+   if(sibling)for(const option of control.options)option.disabled=!!option.value&&option.value===values[sibling];
+  };
+  menus.set(key,sync);sync(c);
+  return field(label,control);
+ };
  const issues=div('notice');issues.id='profile-issues';
- return panel(div('section-heading',h(2,'Preguntas · '+(p0.mode==='cv-2027'?'PAU CV 2027':'modelo docente')),examTotal),h(3,'Preguntas vinculadas al texto '+slot.toUpperCase()),p('Dos alternativas de morfología (1 p.) y dos de sintaxis (1 p.). Se responde una de cada bloque.','muted'),p('Otra selecciona sólo evidencias auditadas o ratificadas de la copia exacta. El bloqueo afecta a la regeneración; la edición manual sigue disponible.','muted'),row(assisted('Forma para análisis','analysis',linked('Forma para análisis','analysis')),assisted('Forma para declinación','decline',linked('Forma para declinación','decline'))),assisted('Sintaxis · alternativa 1','syntax1',field('Sintaxis · alternativa 1',textarea(q.syntax1,v=>edit('syntax1',v),{rows:2}))),assisted('Sintaxis · alternativa 2','syntax2',field('Sintaxis · alternativa 2',textarea(q.syntax2,v=>edit('syntax2',v),{rows:2}))),h(3,'Etimología · 1 p.'),row(linked('Étimo 1 del texto','etym1'),linked('Étimo 2 del texto','etym2')),p(p0.derivationFormat==='two-roots'?'Selecciona exactamente dos étimos en total entre A y B. La alternativa inversa es común.':'Perfil histórico: dos étimos de al menos un texto. La alternativa inversa es común.','muted'),free('Helenismos: enunciado y oraciones','reverse'),free('Lista de étimos (si procede)','rootList'),h(3,'Cultura · 2 p.'),choose('Temario general','topic',TOPICS.map(t=>t[0])),free('Tema de desarrollo (1,5 p.)','topic'),choose('Subtema 1','short1',TOPICS.flatMap(t=>t.slice(1))),free('Cuestión breve 1','short1'),choose('Subtema 2','short2',TOPICS.flatMap(t=>t.slice(1))),free('Cuestión breve 2','short2'),p0.mode==='cv-2027'?div('stack',h(3,'Alternativa de comentario (2 p.)'),free('Fragmento literario','commentary'),free('Referencia docente (no se exporta)','commentaryRef')):null,field('Instrucciones generales',textarea(e.common,v=>changeExam(x=>x.common=v),{rows:2})),issues);
+ return panel(div('section-heading',h(2,'Preguntas · '+(p0.mode==='cv-2027'?'PAU CV 2027':'modelo docente')),examTotal),h(3,'Preguntas vinculadas al texto '+slot.toUpperCase()),p('Dos alternativas de morfología (1 p.) y dos de sintaxis (1 p.). Se responde una de cada bloque.','muted'),p('Otra selecciona sólo evidencias auditadas o ratificadas de la copia exacta. El bloqueo afecta a la regeneración; la edición manual sigue disponible.','muted'),row(assisted('Forma para análisis','analysis',linked('Forma para análisis','analysis')),assisted('Forma para declinación','decline',linked('Forma para declinación','decline'))),assisted('Sintaxis · alternativa 1','syntax1',field('Sintaxis · alternativa 1',textarea(q.syntax1,v=>edit('syntax1',v),{rows:2}))),assisted('Sintaxis · alternativa 2','syntax2',field('Sintaxis · alternativa 2',textarea(q.syntax2,v=>edit('syntax2',v),{rows:2}))),h(3,'Etimología · 1 p.'),row(linked('Étimo 1 del texto','etym1'),linked('Étimo 2 del texto','etym2')),p(p0.derivationFormat==='two-roots'?'Selecciona exactamente dos étimos en total entre A y B. La alternativa inversa es común.':'Perfil histórico: dos étimos de al menos un texto. La alternativa inversa es común.','muted'),free('Helenismos: enunciado y oraciones','reverse'),free('Lista de étimos (si procede)','rootList'),h(3,'Cultura · 2 p.'),choose('Temario general','topic'),free('Tema de desarrollo (1,5 p.)','topic'),choose('Subtema 1','short1'),free('Cuestión breve 1','short1'),choose('Subtema 2','short2'),free('Cuestión breve 2','short2'),p0.mode==='cv-2027'?div('stack',h(3,'Alternativa de comentario (2 p.)'),free('Fragmento literario','commentary'),free('Referencia docente (no se exporta)','commentaryRef')):null,field('Instrucciones generales',textarea(e.common,v=>changeExam(x=>x.common=v),{rows:2})),issues);
 }
 function wordEditor(pass){const node=div('greek');let offset=0;M.words(pass.text).forEach((w,i)=>{node.append(pass.text.slice(offset,w.start));const b=el('button',{type:'button',class:'word','aria-pressed':pass.marks.includes(i),'aria-label':w.word,onclick:()=>safe(()=>{changePass(x=>{x.marks=x.marks.includes(i)?x.marks.filter(a=>a!==i):[...x.marks,i].sort((a,b)=>a-b);});b.setAttribute('aria-pressed',String(state.exam[activePass].marks.includes(i)));})},w.word);node.append(b);offset=w.end;});node.append(pass.text.slice(offset));return node;}
 function glossEditor(pass){let entry='',meaning='';const list=div('stack',pass.glossary.map((x,i)=>div('gloss-row',el('span',{lang:'grc'},x.entry+' — '+x.meaning),btn('Quitar',()=>changePass(z=>z.glossary.splice(i,1),true),'danger'))));const en=el('input',{lang:'grc',placeholder:'Enunciado',oninput:e=>entry=e.target.value});const me=el('input',{placeholder:'Traducción',oninput:e=>meaning=e.target.value});

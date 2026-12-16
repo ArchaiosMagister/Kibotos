@@ -2,7 +2,109 @@
 export const PROFILES=[['','Libre · Griego II'],['teacher-gr2','Docente estructurado · 5/1/1/1/2'],['cv-2027','PAU CV 2027 · simulación']];
 export const CV_MODEL_URL="https://universitats.gva.es/documents/389338055/389339991/GRIE+Modelo+de+Examen+PAU+2026.pdf/1293ec2e-d0cb-61cb-9c42-c82eb9e4012c?t=1781007396706";
 export const CV_MINUTES_URL="https://universitats.gva.es/documents/389338055/389340468/GRIE+Acta+octubre+2026+PAU+2027.pdf/cb8950c9-f6ba-3a6f-848f-dbe76996db89?t=1793971313814";
-export const TOPICS=[["El legado griego","Transmisión: concepto, fuentes e historia","Herencia en filosofía, ciencia, literatura, arte y etimología","Herencia sociocultural: mito, religión, política y vida cotidiana"],["Espacios y monumentos de la Atenas clásica","Pireo y largos muros","Murallas y puertas","Pnix, Areópago, Cerámico, Ágora y Acrópolis"],["La situación de la mujer","Infancia, matrimonio y maternidad","La mujer en la familia","La mujer en el espacio público"],["Homero","Épica y cuestión homérica","Ilíada y Odisea","Hombres y dioses"],["El teatro: tragedia y comedia","Condiciones de representación","Estructura y características de los géneros","Esquilo, Sófocles, Eurípides, Aristófanes y Menandro"],["La prosa ática: la historiografía","Orígenes de la prosa y logógrafos","Heródoto y las guerras médicas","Tucídides y Jenofonte: guerra del Peloponeso y Anábasis"],["La oratoria ática","Democracia, oratoria y sistema judicial","Discursos públicos y privados","Lisias, Demóstenes e Isócrates"]];
+// Model supplied by the teacher, section II. Headings only.
+export const TOPICS=[
+ [
+  "El legado griego",
+  "La transmisión del legado griego: concepto, fuentes e historia.",
+  "Herencia en el campo de conocimiento: filosofía, ciencia, literatura, arte, etimología.",
+  "Herencia socio-cultural: mito y pensamiento religioso, política, vida cotidiana…"
+ ],
+ [
+  "Espacios y monumentos de la Atenas clásica",
+  "Del Pireo a la astý: los largos muros.",
+  "Las murallas y sus puertas.",
+  "Interior de los muros: ladera de la Pnix, colina del Areópago, barrio del Cerámico, Ágora, Acrópolis."
+ ],
+ [
+  "La situación de la mujer",
+  "Etapas de la vida: infancia, matrimonio, maternidad.",
+  "La mujer en el espacio privado: la familia.",
+  "La mujer en el espacio público: sacerdotisas, profesionales, prostitutas."
+ ],
+ [
+  "Homero",
+  "La épica: características. La cuestión homérica.",
+  "La Ilíada y la Odisea.",
+  "Hombres y dioses en Homero."
+ ],
+ [
+  "El teatro: tragedia y comedia",
+  "Condiciones de representación.",
+  "Estructura de las obras: características de la tragedia y la comedia.",
+  "Autores y obras: Esquilo, Sófocles, Eurípides, Aristófanes y Menandro."
+ ],
+ [
+  "La prosa ática: la historiografía",
+  "El surgimiento de la prosa y los logógrafos.",
+  "Heródoto y su obra: las guerras médicas.",
+  "Tucídides y Jenofonte: la guerra del Peloponeso y la Anábasis."
+ ],
+ [
+  "La oratoria ática",
+  "Democracia y oratoria. El sistema judicial.",
+  "Tipos de discursos: discursos públicos y privados.",
+  "La oratoria en la democracia ateniense: Lisias, Demóstenes e Isócrates."
+ ]
+];
+export const TOPICS_VA=[
+ [
+  "El llegat grec",
+  "La transmissió del llegat grec: concepte, fonts i història.",
+  "Herència en el camp de coneixement: filosofia, ciència, literatura, art, etimologia.",
+  "Herència sòcio-cultural: mite i pensament religiós, política, vida quotidiana…"
+ ],
+ [
+  "Espais i monuments de l’Atenes clàssica",
+  "Del Pireu a la astý: la muralla llarga.",
+  "Les muralles i les seues portes.",
+  "Interior de la muralla: la Pnix, l’Areòpag, barri del Ceràmic, Àgora, Acròpolis."
+ ],
+ [
+  "La situació de la dona",
+  "Etapes de la vida: infància, matrimoni, maternitat.",
+  "La dona en l’espai privat: la família.",
+  "La dona en l’espai públic: sacerdotesses, professionals, prostitutes."
+ ],
+ [
+  "Homer",
+  "L’èpica: característiques. La qüestió homèrica.",
+  "La Ilíada i l’Odissea.",
+  "Homes i déus en Homer."
+ ],
+ [
+  "El teatre: tragèdia i comèdia",
+  "Condicions de representació.",
+  "Estructura de les obres: característiques de la tragèdia i la comèdia.",
+  "Autors i obres: Èsquil, Sòfocles, Eurípides, Aristòfanes i Menandre."
+ ],
+ [
+  "La prosa àtica: la historiografia",
+  "El sorgiment de la prosa i els logògrafs.",
+  "Heròdot i la seua obra: les guerres mèdiques.",
+  "Tucídides i Xenofont: la guerra del Peloponès i l’Anàbasi."
+ ],
+ [
+  "L’oratòria àtica",
+  "Democràcia i oratòria. El sistema judicial.",
+  "Tipus de discursos: discursos públics i privats.",
+  "L’oratòria en la democràcia atenesa: Lísias, Demòstenes i Isòcrates."
+ ]
+];
+export function cultureChoices(lang,key){
+ const topics=lang==='va'?TOPICS_VA:TOPICS;
+ if(key==='topic')return topics.map(([title],i)=>({code:String(i+1),value:title}));
+ if(!['short1','short2'].includes(key))throw Error('Campo de cultura inválido.');
+ return topics.flatMap(([title,...parts],i)=>parts.map((part,j)=>({
+  code:(i+1)+'.'+(j+1),value:title+' — '+part
+ })));
+}
+export function localizeCulture(common,from,to){
+ for(const key of ['topic','short1','short2']){
+  const match=cultureChoices(from,key).find(x=>x.value===common[key]);
+  if(match)common[key]=cultureChoices(to,key).find(x=>x.code===match.code).value;
+ }
+}
 const slot=()=>({analysis:'',decline:'',syntax1:'',syntax2:'',etym1:'',etym2:''});
 export const SELECTABLE_CV_FIELDS=Object.freeze(['analysis','decline','syntax1','syntax2']);
 const common=()=>({reverse:'',rootList:'',topic:'',short1:'',short2:'',commentary:'',commentaryRef:''});

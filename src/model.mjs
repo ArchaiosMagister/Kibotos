@@ -1,7 +1,7 @@
 import {validateTeacherReading,validateTeacherBundle,teacherMetadata} from './teacher-readings.mjs';
 import {sourceProvider} from './library-source.mjs';
 import {validateArchiveDocument,validateArchiveBundle} from './pau-archive.mjs';
-import {validateCvProfile,cvQuestions,cvProfileErrors,makeCvProfile} from './pau-cv.mjs';
+import {localizeCulture,validateCvProfile,cvQuestions,cvProfileErrors,makeCvProfile} from './pau-cv.mjs';
 // Kibotos K01: domain model; no DOM and no dependency on the Latin bank.
 export const SCHEMA='kibotos/v1';
 export const KEY='kibotos:v1:workspace';
@@ -232,6 +232,7 @@ export function setLanguage(e,lang){
  const old=blankExam(e.course,e.lang),next=blankExam(e.course,lang);
  if(e.title===old.title)e.title=next.title;
  for(const q of e.questions){const a=old.questions.find(x=>x.kind===q.kind),b=next.questions.find(x=>x.kind===q.kind);if(a&&b&&q.prompt===a.prompt)q.prompt=b.prompt;}
+ if(e.cvProfile)localizeCulture(e.cvProfile.common,e.lang,lang);
  e.lang=lang;return e;
 }
 export function etymologyCandidates(units,limit){

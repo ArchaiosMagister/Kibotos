@@ -48,3 +48,18 @@ test('regenerate and lock one CV question; preview and replace only B from filte
  await page.getByRole('button',{name:'A',exact:true}).click();await expect(page.getByRole('button',{name:'Otra · Forma para análisis',exact:true})).toBeDisabled();
 });
 
+test('K12 culture prompts follow document language, preserve custom edits and exclude duplicate choices',async({page})=>{
+ await page.goto('/');await page.getByRole('button',{name:'Δοκιμαστής',exact:true}).click();
+ page.once('dialog',d=>d.accept());
+ await page.getByLabel('Modelo de examen',{exact:true}).selectOption('cv-2027');
+ const menu=name=>page.getByLabel(name,{exact:true});
+ await menu('Temario general').selectOption('La oratoria ática');
+ await expect(menu('Subtema 1').locator('option')).toHaveCount(22);
+ await menu('Subtema 1').selectOption({index:13});
+ await expect(menu('Subtema 2').locator('option').nth(13)).toBeDisabled();
+ await menu('Cuestión breve 2').fill('Mi pregunta');await menu('Cuestión breve 2').blur();
+ await menu('Lengua del documento').selectOption('va');
+ await expect(menu('Tema de desarrollo (1,5 p.)')).toHaveValue('L’oratòria àtica');
+ await expect(menu('Cuestión breve 1')).toHaveValue('El teatre: tragèdia i comèdia — Condicions de representació.');
+ await expect(menu('Cuestión breve 2')).toHaveValue('Mi pregunta');
+});
