@@ -1092,3 +1092,32 @@ export function privateReaderStore(storage,path){
   clear(){storage.removeItem(key);}
  };
 }
+
+// Historic teacher inventory. Surface forms are searchable, never a POS or lemma selector.
+const sourcePOS=new Map(Object.entries({'sust':'n','sust p':'n',vb:'v',adj:'a',pron:'p',adv:'d',prep:'r',det:'map'}));
+export function historicalVocabulary(data){
+ const fail=()=>{throw Error('Archivo de vocabulario PAU 2020–2021 incompatible.');};
+ if(data?.schema!=='kibotos/vocabulary-2020-21/v1'||!Array.isArray(data.items)||!data.items.length||data.items.length>3000)fail();
+ const index=new Map(),rows=new Set(),items=[];
+ const field=x=>typeof x==='string'&&x.length<=1000;
+ for(const x of data.items){
+  if(!x||!Number.isSafeInteger(x.row)||x.row<2||rows.has(x.row)||!sourcePOS.has(x.category)||!field(x.entry)||!x.entry.trim()||!field(x.forms)||!Array.isArray(x.refs)||x.refs.length!==3||!x.refs.every(field)||!(x.frequency===null||Number.isSafeInteger(x.frequency)&&x.frequency>=0))fail();
+  rows.add(x.row);
+  const {row,entry,category,forms,refs,frequency}=x,item={row,entry,category,forms,refs,frequency};
+  items.push(item);
+  for(const lemma of entry.split(',')[0].split('/').map(l=>l.trim().normalize('NFC'))){
+   if(!lemma)fail();
+   for(const pos of sourcePOS.get(category)){
+    const k=pos+lemma;
+    if(!index.has(k))index.set(k,[]);
+    index.get(k).push(item);
+   }
+  }
+ }
+ return {items,lookup(lemma,tag){
+  const found=index.get(tag[0]+lemma.normalize('NFC'))||[];
+  if(tag[0]!=='n')return found;
+  const article=new Map([['m','ὁ'],['f','ἡ'],['n','τό']]).get(tag[6]);
+  return found.filter(x=>article&&x.entry.normalize('NFC').split(',').at(-1).split('/').some(s=>s.trim()===article));
+ }};
+}
