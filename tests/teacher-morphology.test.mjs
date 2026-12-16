@@ -740,3 +740,18 @@ test('nested modal infinitive requires a real OBJ and paired agents flag uncerta
  assert.equal(found[0].evidence.length,1);
  assert(found[0].evidence[0].ranges.some(x=>x.text==='Ὀδυσσέως'));
 });
+
+test('historic vocabulary preserves variants and distinguishes accents, gender, POS and missing frequencies',async()=>{
+ const {historicalVocabulary}=await import('../src/grammar-search.mjs');
+ const item={row:2,entry:'παῖς, ιδός, ὁ / ἡ',refs:['4','',''],forms:'παιδός',category:'sust',frequency:null};
+ const parse=items=>historicalVocabulary({schema:'kibotos/vocabulary-2020-21/v1',items});
+ const book=parse([item,{...item,row:3,category:'prep',entry:'ἐκ / ἐξ'},{...item,row:4,category:'pron',entry:'τίς'}]);
+ for(const g of ['m','f'])assert.equal(book.lookup('παῖς'.normalize('NFD'),'n-s---'+g+'n-')[0].frequency,null);
+ assert.deepEqual(book.lookup('παῖς','n-s---nn-'),[]);
+ assert.deepEqual(book.lookup('παῖς','a-s---mn-'),[]);
+ assert.deepEqual(book.lookup('παιδός','n-s---mg-'),[]);
+ assert.equal(book.lookup('ἐξ','r--------')[0].row,3);
+ assert.deepEqual(book.lookup('τις','p-s---mn-'),[]);
+ assert.throws(()=>parse([item,item]));
+ assert.throws(()=>parse([{...item,refs:[]}]));
+});
