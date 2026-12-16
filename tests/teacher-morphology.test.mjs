@@ -712,3 +712,31 @@ test('nonfinite recipients require explicit dependencies and stay distinct from 
  assert.deepEqual(await additionalResults(active,concept,a=>a[0].relation='OBJ_CO'),[]);
  assert.deepEqual(await additionalResults(passive,concept,a=>a[1].postag='v-sapama-'),[]);
 });
+
+test('school citations respect source POS and gender and remain separate from the selected form',async()=>{
+ const {makeWordReader}=await import('../src/grammar-search.mjs');
+ const f=await additionalFixture('γυναῖκα ἔλαβον μέγα.',[['n-s---fa-','OBJ',2,'γυνή'],['v1saia---','PRED',0,'λαμβάνω'],['a-s---na-','ADV',2,'μέγας']]);
+ const b=await makeTeacherMorphologyBackup(await buildTeacherMorphology(f.inventory,f.parsed,f.source,f.tree),1);
+ const t=f.s.texts[0],read=makeWordReader(f.s.texts,t,f.inventory,b.runs),tokens=M.words(t.text);
+ assert.equal(read(tokens[0]).readings[0].school,'γυνή, γυναικός (ἡ)');
+ assert.equal(read(tokens[1]).readings[0].school,'λαμβάνω, λήψομαι, ἔλαβον, εἴληφα');
+ assert.equal(read(tokens[2]).readings[0].school,'μέγας, μεγάλη, μέγα');
+ const other=M.clone(b.runs);
+ other[0].payload.occurrences[0].node.postag='n-s---ma-';
+ other[0].payload.occurrences[1].node.postag='a-s---ma-';
+ for(const token of tokens.slice(0,2))assert.equal(makeWordReader(f.s.texts,t,f.inventory,other)(token).readings[0].school,null);
+});
+test('nested modal infinitive requires a real OBJ and paired agents flag uncertain attachment',async()=>{
+ const {makeWordReader}=await import('../src/grammar-search.mjs');
+ const f=await additionalFixture('δύνασθαι σώζειν.',[['v--pnm---','PRED',0,'δύναμαι'],['v--pna---','OBJ',1,'σῴζω']]);
+ assert.equal((await additionalResults(f,['Infinitivo complementario'])).length,1);
+ assert.deepEqual(await additionalResults(f,['Infinitivo complementario'],a=>a[1].relation='ADV'),[]);
+ const g=await additionalFixture('εἰρημένον ὑπὸ ἀνδρὸς τυφλωθῆναι ὑπὸ Ὀδυσσέως.',[['v-srpmnn-','ATR',4,'λέγω'],['r--------','AuxP',4,'ὑπό'],['n-s---mg-','OBJ',2,'ἀνήρ'],['v--anp---','PRED',0,'τυφλόω'],['r--------','AuxP',4,'ὑπό'],['n-s---mg-','OBJ',5,'Ὀδυσσεύς']]);
+ const b=await makeTeacherMorphologyBackup(await buildTeacherMorphology(g.inventory,g.parsed,g.source,g.tree),1);
+ const t=g.s.texts[0],read=makeWordReader(g.s.texts,t,g.inventory,b.runs),tokens=M.words(t.text);
+ assert(read(tokens[1]).uncertainAgent);assert.equal(read(tokens[1]).links.length,0);
+ assert.equal(read(tokens[4]).links[0].target.word,'τυφλωθῆναι');
+ const found=projectTeacherGrammar(g.s.texts,g.inventory,b.runs,['Complemento agente'],{includePending:true,mode:'any'});
+ assert.equal(found[0].evidence.length,1);
+ assert(found[0].evidence[0].ranges.some(x=>x.text==='Ὀδυσσέως'));
+});
