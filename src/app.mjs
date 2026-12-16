@@ -10,7 +10,7 @@ import {prepareTeacherMorphology,morphologyCoverage,morphologyStatus,filterMorph
 import {describeExternalPostag} from './teacher-morphology-record.mjs';
 import {unitVersionKey} from './analysis-records.mjs';
 import {sha256Text} from './corpus-units.mjs';
-import {readBankWords,validateTaxonomy,filterConcepts,stateLabel,searchBankGrammar,searchExternalGrammar,searchTeacherGrammar,readTeacherGrammarAudit,ratifiedTag} from './grammar-search.mjs';
+import {readerProposals,readBankWords,validateTaxonomy,filterConcepts,stateLabel,searchBankGrammar,searchExternalGrammar,searchTeacherGrammar,readTeacherGrammarAudit,ratifiedTag} from './grammar-search.mjs';
 import {teacherScopeLabel,verifyTeacherBundle,teacherCorpusGroups,teacherCorpusKey} from './teacher-readings.mjs';
 import {clearCvSlot,cvProfileErrors,cultureChoices,cvQuestionLocked,setCvQuestionLock,PROFILES} from './pau-cv.mjs';
 import {cvQuestionCandidates,regenerateCvQuestion,availableCvQuestionCandidates,selectCvQuestion,rankExamPassages,examPassageComparison,examPassageOverlap} from './exam-selection.mjs';
@@ -402,6 +402,7 @@ async function showTeacherDocx(parsed){
  d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);drawParagraphs();drawStaged();refresh();d.showModal();say('Word leído; revisa los pasajes antes de incorporarlos.');
 }
 function newCollection(){const title=prompt('Nombre de la colección');if(title===null)return;const normalized=normalizeCollectionTitle(title);if(state.collections.some(c=>M.searchKey(c.title)===M.searchKey(normalized)))throw Error('Ya existe una colección con ese nombre.');mutate(s=>s.collections.push({id:M.id(),title:normalized,members:[],recordedAt:new Date().toISOString()}));}
+let readerOverlay=new Map();
 function bankGreek(t){
  const node=el('p',{lang:'grc',class:'greek bank-greek'}),tokens=corpusTokens(t.text);
  let end=0;
@@ -426,12 +427,13 @@ async function openWordReader(t,tokens,index){
   const context=el('p',{class:'greek word-context',lang:'grc'},t.text.slice(first.start,token.start),el('mark',{},token.word),t.text.slice(token.end,last.end));
   const traits=x=>describeExternalPostag(x.postag).join(' · ')||x.postag;
   const label={ratified:'Ratificada',audited:'Auditada',registered:'Registrada',pending:'Pendiente',external:'Propuesta'};
-  body.replaceChildren(context,h(3,result.status==='documented'?'Lectura en este pasaje':result.status==='divergent'?'Lecturas en conflicto':'Sin lectura contextual'),
+  body.replaceChildren(context,h(3,result.supplement?'Propuesta contextual pendiente':result.status==='documented'?'Lectura en este pasaje':result.status==='divergent'?'Lecturas en conflicto':'Sin lectura contextual'),
    ...result.readings.map(x=>div('item',el('strong',{lang:'grc',class:'greek'},x.citation||x.lemma),
     p(x.citation?'Enunciado orientativo · genitivo documentado con acento de cita':'Lema de origen','muted'),p(traits(x)),
     chip(x.sources.every(s=>s.annotationLayer==='auto')?'Propuesta automática':x.sources.every(s=>s.annotationLayer==='manual')?'Anotación manual de origen':'Anotaciones de origen mixtas'),
     disclosure('Fuentes · '+x.postag,...x.sources.map(s=>div('stack',el('a',{href:s.url,target:'_blank',rel:'noopener noreferrer'},s.id),p((s.annotationLayer==='manual'?'Anotación manual · ':s.annotationLayer==='auto'?'Anotación automática · ':'')+s.attribution+' · '+s.license,'muted')))))),
-   ...(!result.readings.length?[p('Falta una anotación para esta aparición. Puedes importar fuentes desde Léxico → Morfología del corpus.','muted')]:[]),
+   ...(result.supplement?[div('item',el('strong',{lang:'grc',class:'greek'},result.supplement.lemma),p(traits(result.supplement)),chip('IA · Sin ratificar'),p(result.supplement.note,'muted'))]:[]),
+   ...(!result.supplement&&!result.readings.length?[p('Falta una anotación para esta aparición. Puedes importar fuentes desde Léxico → Morfología del corpus.','muted')]:[]),
    ...(result.syntaxConflict?[p('Las fuentes discrepan sobre la función o el núcleo de esta palabra. La dependencia queda pendiente de revisión.','notice')]:[]),
    ...result.links.length?[h(3,'Dependencia sintáctica'),...result.links.map(link=>{
     const pos=tokens.findIndex(t=>t.start===link.target.start&&t.end===link.target.end);
@@ -447,7 +449,7 @@ async function openWordReader(t,tokens,index){
  d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);draw();d.showModal();
  try{
   const db=await openAnalysisStore();
-  try{read=await readBankWords(db,state.texts,t);}finally{db.close();}
+  try{read=await readBankWords(db,state.texts,t,readerOverlay);}finally{db.close();}
   if(d.open)draw();
  }catch(err){if(d.open)body.replaceChildren(p(err.message,'notice'));}
 }
@@ -1188,7 +1190,13 @@ async function showTeacherMorphology(inventory,refreshRegistration){
  let busy=false,pending=null,coverage=null,query='',onlyTranslation=true,status='all',author='',offset=0;
  const reviewByAuthor=div('stack');
  const close=btn('Cerrar',()=>{if(!busy)d.close();});
- d.append(row(h(2,'Morfología del corpus docente'),close),p('Propuestas de corpus anotados. No son una selección de Lexicon Classicum ni análisis ratificados por el profesor. No se modifican los textos, exámenes o glosarios.','notice'),summary,disclosure('Cobertura por autor',reviewByAuthor),disclosure('Importar anotaciones externas',importArea,preview,progress),div('split',list,detail));
+ const report=p('','muted');
+ const reportOverlay=()=>{report.textContent=readerOverlay.size+' propuestas cargadas para esta sesión. Solo se muestran en el lector si falta la anotación externa. No cambian el recuento de fuentes.';};
+ reportOverlay();
+ const overlayPanel=disclosure('Propuestas privadas del lector',report,row(btn('Cargar propuestas JSON',()=>pickFile(data=>{
+  try{readerOverlay=readerProposals(data,inventory);reportOverlay();}catch(e){report.textContent=e.message+' Se conserva la selección anterior.';}
+ })),btn('Retirar propuestas',()=>{readerOverlay.clear();reportOverlay();})));
+ d.append(row(h(2,'Morfología del corpus docente'),close),p('Propuestas de corpus anotados. No son una selección de Lexicon Classicum ni análisis ratificados por el profesor. No se modifican los textos, exámenes o glosarios.','notice'),summary,overlayPanel,disclosure('Cobertura por autor',reviewByAuthor),disclosure('Importar anotaciones externas',importArea,preview,progress),div('split',list,detail));
  d.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
  d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();
  const units=new Map(inventory.units.map(u=>[unitVersionKey(u),u]));

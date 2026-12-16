@@ -667,3 +667,16 @@ test('citation normalizes contextual grave without changing the source and rejec
  assert.throws(()=>read(token));
  assert.throws(()=>makeWordReader(f.s.texts,t,f.inventory,b.runs));
 });
+
+test('private proposals fill only matching gaps and reject duplicate or stale anchors',async()=>{
+ const {makeWordReader,readerProposals}=await import('../src/grammar-search.mjs');
+ const f=await fixture(),t=f.s.texts.find(t=>t.title==='Extracto'),token=M.words(t.text)[0];
+ const id=f.inventory.projections.find(p=>p.textId===t.id).tokens[0].occurrenceId;
+ const x={id,word:token.word,lemma:'ὁ',postag:'l-s---fn-',note:''};
+ const load=items=>readerProposals({schema:'kibotos/reader-proposals/v1',items},f.inventory);
+ const overlay=load([x]),read=runs=>makeWordReader(f.s.texts,t,f.inventory,runs,overlay)(token);
+ assert.equal(read([]).supplement.lemma,'ὁ');assert.equal(read([]).status,'pending');
+ for(const bad of [[x,x],[{...x,id:id+'1'}],[{...x,word:'ἥ'}],[{...x,postag:'x'}]])assert.throws(()=>load(bad));
+ const b=await makeTeacherMorphologyBackup(await buildTeacherMorphology(f.inventory,f.parsed,f.source,f.tree),1);
+ assert.equal(read(b.runs).supplement,null);
+});

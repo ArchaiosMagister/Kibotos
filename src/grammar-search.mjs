@@ -945,7 +945,7 @@ export async function readTeacherGrammarAudit(store,texts,taxonomy){
 }
 
 // A surface match outside the selected occurrence supplies comparanda only.
-export function makeWordReader(texts,t,inventory,runs){
+export function makeWordReader(texts,t,inventory,runs,overlay=new Map()){
  const projection=inventory.projections.find(p=>p.textId===t.id);
  const coverage=morphologyCoverage(inventory,runs);
  const byId=syntaxIndex(inventory,runs,coverage);
@@ -1014,11 +1014,27 @@ export function makeWordReader(texts,t,inventory,runs){
    const key=JSON.stringify([e.concept,e.status,e.ranges.map(r=>[r.start,r.end])]);
    if(!evidence.has(key))evidence.set(key,e);
   }
-  return {word,syntaxConflict:!!row?.syntaxConflict,links:links.get(start)||[],status:row?morphologyStatus(row):'pending',readings:[...choices.values()],alternatives,evidence:[...evidence.values()]};
+  const candidate=row&&!choices.size&&row.word===word?overlay.get(row.id):null;
+  return {word,supplement:candidate?.word===word?candidate:null,syntaxConflict:!!row?.syntaxConflict,links:links.get(start)||[],status:row?morphologyStatus(row):'pending',readings:[...choices.values()],alternatives,evidence:[...evidence.values()]};
  };
 }
-export async function readBankWords(store,texts,t){
+export async function readBankWords(store,texts,t,overlay){
  const inventory=await buildTeacherInventory(texts);
  const runs=await readTeacherGrammarRuns(store,inventory);
- return makeWordReader(texts,t,inventory,runs);
+ return makeWordReader(texts,t,inventory,runs,overlay);
+}
+
+// Private review overlay. Never enters academic state, syntax graphs or GLAUx.
+export function readerProposals(data,inventory){
+ const invalid=()=>{throw Error('Propuestas incompatibles con el corpus o con su versión.');};
+ if(data?.schema!=='kibotos/reader-proposals/v1'||!Array.isArray(data.items)||!data.items.length||data.items.length>20000)invalid();
+ const eligible=new Map(inventory.projections.filter(p=>p.translation).flatMap(p=>p.tokens.map(t=>[t.occurrenceId,t.word])));
+ const out=new Map();
+ for(const x of data.items){
+  if(!x||!eligible.has(x.id)||eligible.get(x.id)!==x.word||out.has(x.id)||
+    typeof x.lemma!=='string'||!x.lemma.trim()||x.lemma.length>140||
+    !validTag(x.postag)||typeof x.note!=='string'||x.note.length>600)invalid();
+  out.set(x.id,{lemma:x.lemma,postag:x.postag,note:x.note,word:x.word});
+ }
+ return out;
 }
