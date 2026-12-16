@@ -4,7 +4,7 @@ test('academic restore explicitly preserves prior ZIP and imports verified works
  await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
  const fixture=await page.evaluate(async()=>{
   const M=await import('/src/model.mjs'),N=await import('/src/notebooks-model.mjs'),{makeAcademicArchive}=await import('/src/academic-backup.mjs');
-  const current=JSON.parse(localStorage.getItem(M.KEY)),incoming=M.clone(current);incoming.exam.title='Examen recuperado';
+  const current=(await (await import('/browser-tests/workspace-fixtures.mjs')).readFixture()),incoming=M.clone(current);incoming.exam.title='Examen recuperado';
   const t=M.makeText({title:'Ficha recuperada',text:'ὁ λόγος ἐστὶ καλός.'});M.addText(incoming,t);const n=N.newNotebook('Cuaderno recuperado');N.addNotebookEntry(n,t);
   const r=N.newRevision(n),b={schema:N.NOTEBOOK_BACKUP,notebookId:n.id,headId:r.id,revisions:[r],uses:[]};
   const archive=await makeAcademicArchive(incoming,[b],1700000000000);
@@ -21,6 +21,6 @@ test('academic restore explicitly preserves prior ZIP and imports verified works
  expect(original).toEqual(fixture.original);
  await d.getByLabel('He guardado la copia previa y autorizo sustituir el banco y los exámenes.').check();
  await d.getByRole('button',{name:'Restaurar copia verificada',exact:true}).click();await expect(d).toHaveCount(0);
- const after=await page.evaluate(async(id)=>{const {openNotebooks}=await import('/src/notebooks-store.mjs'),db=await openNotebooks();try{return {workspace:JSON.parse(localStorage.getItem('kibotos:v1:workspace')),title:(await db.get(id)).content.title};}finally{db.close();}},fixture.id);
+ const after=await page.evaluate(async(id)=>{const {openNotebooks}=await import('/src/notebooks-store.mjs'),db=await openNotebooks();try{return {workspace:(await (await import('/browser-tests/workspace-fixtures.mjs')).readFixture()),title:(await db.get(id)).content.title};}finally{db.close();}},fixture.id);
  expect(after.workspace).toEqual(fixture.incoming);expect(after.title).toBe('Cuaderno recuperado');
 });

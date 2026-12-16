@@ -3,7 +3,7 @@ test('academic ZIP includes exact workspace and every notebook diary; all-diary 
  await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
  const report=await page.evaluate(async()=>{
   const M=await import('/src/model.mjs'),N=await import('/src/notebooks-model.mjs'),{openNotebooks}=await import('/src/notebooks-store.mjs'),{makeAcademicArchive,inspectAcademicArchive}=await import('/src/academic-backup.mjs'),{getZip}=await import('/src/export-docx.mjs');
-  const workspace=JSON.parse(localStorage.getItem(M.KEY)),a=N.newNotebook('A'),b=N.newNotebook('B'),t=M.makeText({title:'Ficha de prueba',text:'ὁ λόγος ἐστὶ καλός.'});M.addText(workspace,t);
+  const workspace=(await (await import('/browser-tests/workspace-fixtures.mjs')).readFixture()),a=N.newNotebook('A'),b=N.newNotebook('B'),t=M.makeText({title:'Ficha de prueba',text:'ὁ λόγος ἐστὶ καλός.'});M.addText(workspace,t);
   N.addNotebookEntry(a,t);N.addNotebookEntry(b,t);
   const db=await openNotebooks();
   try{

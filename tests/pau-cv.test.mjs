@@ -24,3 +24,43 @@ test('CV literal forms are not accepted as partial words or accent-folded matche
  p.a.analysis='λέγει';p.a.decline='λόγος'.normalize('NFD');p.a.etym2='λέγει';
  errors=cvProfileErrors(e);assert(!errors.some(x=>/^(Análisis|Declinación|Etimología) [AB]:/.test(x)));
 });
+
+test('new CV profile accepts two total roots from A and B, not four; legacy rendering is unchanged',async()=>{
+ const {createExamForModel,makeText,passage}=await import('../src/model.mjs');
+ const e=createExamForModel('cv-2027');e.a=passage(makeText({title:'A',text:'ὁ λόγος λέγει.'}));e.b=passage(makeText({title:'B',text:'ἡ γυνή.'}));
+ const p=e.cvProfile;
+ p.a.etym1='λόγος';p.b.etym1='γυνή';
+ assert(!cvProfileErrors(e).some(x=>/^(Etimología|Derivación)/.test(x)));
+ const body=cvQuestions(e).find(q=>q.kind==='lex').body;
+ assert.match(body,/λόγος \(A\) · γυνή \(B\)/);assert(!body.includes('de uno de los textos indicados'));
+ p.a.etym2='λέγει';assert(cvProfileErrors(e).some(x=>x.startsWith('Derivación:')));
+ p.a.etym2='';p.b.etym1='λόγος';assert(cvProfileErrors(e).some(x=>x.startsWith('Etimología B:')));
+ p.b.etym1='';p.a.etym2='λέγει';assert(!cvProfileErrors(e).some(x=>/^(Etimología|Derivación)/.test(x)));
+ const legacy=structuredClone(e);delete legacy.cvProfile.derivationFormat;
+ assert.match(cvQuestions(legacy).find(q=>q.kind==='lex').body,/de uno de los textos indicados/);
+ assert.equal(createExamForModel('').course,'greek2');assert.equal(createExamForModel('teacher-gr2').cvProfile.mode,'teacher-gr2');assert.throws(()=>createExamForModel('cv-2028-proposed'));
+});
+
+test('K12 section II has seven topics and 21 contextual short prompts in both languages',async()=>{
+ const {cultureChoices}=await import('../src/pau-cv.mjs');
+ const {createExamForModel,setLanguage}=await import('../src/model.mjs');
+ for(const lang of ['es','va']){
+  const topics=cultureChoices(lang,'topic'),short=cultureChoices(lang,'short1');
+  assert.equal(topics.length,7);assert.equal(short.length,21);
+  assert.deepEqual(short,cultureChoices(lang,'short2'));
+  assert.equal(new Set(short.map(x=>x.code)).size,21);
+  for(const t of topics)assert.equal(short.filter(s=>s.code.startsWith(t.code+'.')&&s.value.startsWith(t.value+' — ')).length,3);
+ }
+ const e=createExamForModel('cv-2027'),c=e.cvProfile.common;
+ c.topic='La oratoria ática';c.short1=cultureChoices('es','short1').find(x=>x.code==='6.2').value;
+ c.short2='Pregunta personalizada';c.commentaryRef='Privada';
+ const before=JSON.stringify(c);setLanguage(e,'va');
+ assert.equal(c.topic,'L’oratòria àtica');assert.match(c.short1,/Heròdot i la seua obra/);assert.equal(c.short2,'Pregunta personalizada');
+ const body=cvQuestions(e).at(-1).body;assert(body.includes(c.short1));assert(!body.includes('Privada'));assert(!body.includes('6.2'));
+ setLanguage(e,'es');assert.equal(JSON.stringify(c),before);
+});
+test('K12 both catalogues match the PAU profile',async()=>{
+ const {TOPICS,TOPICS_VA}=await import('../src/pau-cv.mjs');
+ const profile=JSON.parse(await readFile(new URL('../data/pau/cv-profiles.json',import.meta.url))).profiles[0];
+ for(const [key,expected] of [['cultureTopics',TOPICS],['cultureTopicsVA',TOPICS_VA]])assert.deepEqual(profile[key].map(t=>[t.title,...t.subtopics]),expected);
+});

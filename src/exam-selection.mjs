@@ -57,3 +57,51 @@ export function regenerateCvQuestion(e,s,key){
  q[key]=next.value;
  return next;
 }
+
+
+// Compare copies without editing, merging or rating the source passages.
+// Containment is checked on whole Greek tokens, preserving accents and
+// punctuation inside tokens. Anchors allow overlap in the same private source.
+export function examPassageOverlap(t,other){
+ if(!other)return false;
+ if(t.id===other.source.id)return true;
+ const sequence=text=>' '+words(text).map(w=>exactKey(w.word)).join(' ')+' ';
+ const a=sequence(t.text);
+ if(words(t.text).length===0)return false;
+ for(const text of [other.text,other.source.text]){
+  if(!words(text).length)continue;
+  const b=sequence(text);
+  if(a.includes(b)||b.includes(a))return true;
+ }
+ const ta=t.teacherReading,oa=other.source.teacherReading,x=ta?.sourceAnchor,y=oa?.sourceAnchor;
+ return !!(x&&y&&ta.document.id===oa.document.id&&x.paragraphNumber===y.paragraphNumber&&
+  x.sourceSha256===y.sourceSha256&&x.start<y.end&&y.start<x.end);
+}
+export function examPassageComparison(t,other){
+ const length=words(t.text).length,otherLength=other?words(other.text).length:null;
+ const grades=['B','M','A'],a=grades.indexOf(t.difficulty),b=grades.indexOf(other?.source.difficulty);
+ return {length,otherLength,lengthDelta:other?Math.abs(length-otherLength):null,
+  difficultyDelta:a>=0&&b>=0?Math.abs(a-b):null,overlap:examPassageOverlap(t,other)};
+}
+export function rankExamPassages(texts,other,{excludeOverlap=false,balanced=false}={}){
+ const candidates=texts.filter(isTranslationEligible).map((text,index)=>({text,index,...examPassageComparison(text,other)}))
+  .filter(x=>!excludeOverlap||!x.overlap);
+ if(balanced&&other)candidates.sort((a,b)=>Number(a.overlap)-Number(b.overlap)||
+  (a.difficultyDelta??3)-(b.difficultyDelta??3)||a.lengthDelta-b.lengthDelta||a.index-b.index);
+ return candidates;
+}
+
+// A deliberate selection must still be a literal candidate on the exact
+// editorial copy. A stale selection or one duplicating its paired task fails.
+export function availableCvQuestionCandidates(e,s,key){
+ const paired=({analysis:'decline',decline:'analysis',syntax1:'syntax2',syntax2:'syntax1'})[key];
+ return cvQuestionCandidates(e,s,key).filter(x=>exactKey(x.value)!==exactKey(e.cvProfile?.[s]?.[paired]));
+}
+export function selectCvQuestion(e,s,key,candidate){
+ validateCvProfile(e.cvProfile);
+ check(['a','b'].includes(s)&&SELECTABLE_CV_FIELDS.includes(key),'Pregunta vinculada inválida.');
+ check(!cvQuestionLocked(e,s,key),'Pregunta bloqueada. Desbloquéala antes de cambiarla.');
+ const match=availableCvQuestionCandidates(e,s,key).find(x=>x.value===candidate?.value&&x.start===candidate?.start&&x.end===candidate?.end&&x.fragment===candidate?.fragment);
+ check(match,'La evidencia seleccionada ya no está disponible.');
+ e.cvProfile[s][key]=match.value;return match;
+}

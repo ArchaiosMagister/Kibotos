@@ -54,5 +54,12 @@
     "separate-vocabulary-scopes",
     "offline-and-export-parity",
     "independent-annotated-corpus-audit"
-  ]
+  ],
+  "currentCheck": {
+    "date": "2026-12-15",
+    "publicRef": "1b675d14d7f633f537ee0174e5fd812d15330d7f",
+    "status": "blocked-until-private-convergence-parity",
+    "reason": "The public portable version does not certify native contextual selection parity. K08 external-morphology is documentary evidence, not an active engine, selector, dictionary or substitute for Eulexis.",
+    "privatePackage": "Current consolidated private package not accessible in this project; do not activate the older public engine or manufacture a compatibility claim."
+  }
 }

@@ -5,7 +5,7 @@ test('notebook journal, conflict protection, recovery and independent editorial 
   const N=await import('/src/notebooks-model.mjs'),M=await import('/src/model.mjs'),{openNotebooks}=await import('/src/notebooks-store.mjs');
   const s=await openNotebooks();try{
    const t=M.makeText({title:'Fixture',text:'ὁ λόγος.',tags:[{concept:'Artículo',evidence:'ὁ',start:0,end:1,reviewStatus:'teacher-ratified'}]}),n=N.newNotebook('Cuaderno de prueba');N.addNotebookEntry(n,t);
-   const bank=JSON.parse(localStorage.getItem(M.KEY));M.addText(bank,t);localStorage.setItem(M.KEY,JSON.stringify(bank));
+   const bank=(await (await import('/browser-tests/workspace-fixtures.mjs')).readFixture());M.addText(bank,t);await (await import('/browser-tests/workspace-fixtures.mjs')).saveFixture(bank);
    const r1=await s.save(n);n.title='Versión posterior';const r2=await s.save(n,r1.id);
    let conflict=false;try{await s.save({...n,title:'Otra pestaña'},r1.id);}catch{conflict=true;}
    const r3=await s.restore(n.id,r1.id,r2.id),use=await s.registerUse(n.id,r3.id);
@@ -46,11 +46,11 @@ test('cumulative selection keeps unreviewed cards out and invalidates exact scop
  await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
  const id=await page.evaluate(async()=>{
   const N=await import('/src/notebooks-model.mjs'),M=await import('/src/model.mjs'),{openNotebooks}=await import('/src/notebooks-store.mjs');
-  const bank=JSON.parse(localStorage.getItem(M.KEY));
+  const bank=(await (await import('/browser-tests/workspace-fixtures.mjs')).readFixture());
   for(const [title,text,concept] of [['Candidato presente','λύει.','Presente'],['Candidato aoristo','ἔλυσε.','Aoristo']]){
    const word=text.slice(0,-1);M.addText(bank,M.makeText({title,text,tags:[{concept,evidence:word,start:0,end:word.length,reviewStatus:'teacher-ratified'}]}));
   }
-  localStorage.setItem(M.KEY,JSON.stringify(bank));
+  await (await import('/browser-tests/workspace-fixtures.mjs')).saveFixture(bank);
   const n=N.newNotebook('Prueba acumulativa');N.setNotebookPlanningYear(n,'2026-2027');n.program=[{concept:'Presente',role:'progressive',target:1},{concept:'Aoristo',role:'progressive',target:1}];
   const s=await openNotebooks();try{await s.save(n);return n.id;}finally{s.close();}
  });
@@ -69,4 +69,25 @@ test('cumulative selection keeps unreviewed cards out and invalidates exact scop
  await expect(page.getByText('Sin revisar: 0 · Revisión desactualizada: 2 · Fuera de orden: 0',{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:'Selección acumulativa',exact:true})).toBeDisabled();
  await page.getByRole('button',{name:'Guardar cuaderno',exact:true}).click();await expect(page.locator('#notebook-save-state')).toHaveText('Guardado');
+});
+
+test('K05: legacy notebook imported intact, read-only even at storage boundary',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
+ const fixture=await page.evaluate(async()=>{
+  const N=await import('/src/notebooks-model.mjs'),M=await import('/src/model.mjs'),{openNotebooks}=await import('/src/notebooks-store.mjs');
+  const db=await openNotebooks();
+  try{
+   const n=N.newNotebook('Cuaderno antiguo');N.addNotebookEntry(n,M.makeText({title:'Ficha antigua',text:'ὁ λόγος.'}));n.course='greek1';
+   const r=N.newRevision(n),bundle={schema:N.NOTEBOOK_BACKUP,notebookId:n.id,headId:r.id,revisions:[r],uses:[]};
+   await db.import(bundle);
+   let blocked=0;for(const f of [()=>db.save({...n,title:'Cambio'},r.id),()=>db.save({...n,course:'greek2'},r.id),()=>db.registerUse(n.id,r.id),()=>db.restore(n.id,r.id,r.id)])try{await f()}catch{blocked++}
+   return {id:n.id,blocked,exact:JSON.stringify(await db.export(n.id))===JSON.stringify(bundle)};
+  }finally{db.close()}
+ });
+ expect(fixture.blocked).toBe(4);expect(fixture.exact).toBe(true);
+ await page.getByRole('button',{name:'Cuadernos',exact:true}).click();
+ await page.getByLabel('Mis cuadernos').selectOption(fixture.id);
+ await expect(page.getByRole('heading',{name:'Cuaderno histórico de Griego I'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Guardar cuaderno',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Exportar cuaderno JSON',exact:true})).toBeVisible();
 });

@@ -1,7 +1,7 @@
 import {validateTeacherReading,validateTeacherBundle,teacherMetadata} from './teacher-readings.mjs';
 import {sourceProvider} from './library-source.mjs';
 import {validateArchiveDocument,validateArchiveBundle} from './pau-archive.mjs';
-import {validateCvProfile,cvQuestions,cvProfileErrors} from './pau-cv.mjs';
+import {cultureChoices,localizeCulture,validateCvProfile,cvQuestions,cvProfileErrors,makeCvProfile} from './pau-cv.mjs';
 // Kibotos K01: domain model; no DOM and no dependency on the Latin bank.
 export const SCHEMA='kibotos/v1';
 export const KEY='kibotos:v1:workspace';
@@ -41,6 +41,35 @@ export function grammarTagRanges(text,tag){
 }
 export const isLiterary=t=>t.genre==='poetry'||t.pau?.purpose==='commentary';
 export const isTranslationEligible=t=>!isLiterary(t)&&(t.origin!=='teacher'||t.teacherReading?.scope==='translation-candidate');
+// Imported Word witnesses retain literal underlines even when only part of
+// a Greek token was underlined. Only whole tokens become exam marks.
+export function docxMarks(text,ranges){
+ const ordered=[...ranges].sort((a,b)=>a.start-b.start||a.end-b.end),merged=[];
+ for(const r of ordered){const last=merged.at(-1);if(last&&r.start<=last.end)last.end=Math.max(last.end,r.end);else merged.push({start:r.start,end:r.end});}
+ const result=[];let j=0;
+ for(const [i,w] of words(text).entries()){
+  while(j<merged.length&&merged[j].end<=w.start)j++;
+  if(merged[j]&&merged[j].start<=w.start&&merged[j].end>=w.end)result.push(i);
+ }
+ return result;
+}
+export function validateDocxImport(t){
+ const m=t.docxImport,d=m?.document;
+ ensure(t.origin==='own'&&m?.schema==='kibotos/docx-reading/v1'&&d&&str(d.filename,500)&&/\.docx$/iu.test(d.filename)&&Number.isSafeInteger(d.bytes)&&d.bytes>0&&d.bytes<=16*1024*1024&&/^[a-f0-9]{64}$/.test(d.sha256)&&d.redistribution==='local-only'&&/^[a-f0-9]{64}$/.test(m.textSha256),'Procedencia Word inválida.');
+ const number=n=>Number.isSafeInteger(n)&&n>=1&&n<=10000;
+ ensure(Array.isArray(m.paragraphs)&&m.paragraphs.length>=1&&m.paragraphs.length<=5000&&m.paragraphs.every((n,i)=>number(n)&&(i===0||n===m.paragraphs[i-1]+1)),'Párrafos de origen Word inválidos.');
+ let last=0;
+ ensure(Array.isArray(m.underlines)&&m.underlines.length<=20000&&m.underlines.every(r=>{const ok=r&&Number.isSafeInteger(r.start)&&Number.isSafeInteger(r.end)&&r.start>=last&&r.end>r.start&&r.end<=t.text.length&&r.text===t.text.slice(r.start,r.end);if(ok)last=r.end;return ok;}),'Subrayados Word sin ancla literal.');
+ ensure(Array.isArray(m.marks)&&JSON.stringify(m.marks)===JSON.stringify(docxMarks(t.text,m.underlines)),'Marcas Word incongruentes.');
+ ensure(Array.isArray(m.glossary)&&m.glossary.length<=5000&&m.glossary.every(x=>x&&str(x.entry,500)&&x.entry.trim()&&words(x.entry).length&&str(x.meaning,4000)&&x.meaning.trim()),'Glosas Word inválidas.');
+ const selected=new Set(m.paragraphs);
+ for(const rows of [m.glossaryParagraphs,m.questionParagraphs]){
+  ensure(Array.isArray(rows)&&rows.length<=5000&&rows.every(r=>{const ok=r&&number(r.number)&&!selected.has(r.number)&&str(r.text)&&r.text.trim();if(ok)selected.add(r.number);return ok;}),'Párrafos docentes Word incongruentes.');
+ }
+ ensure(Array.isArray(m.ignoredGlosses)&&m.ignoredGlosses.length<=20000&&m.ignoredGlosses.every(r=>r&&number(r.number)&&str(r.text)&&r.text.trim()&&m.glossaryParagraphs.some(p=>p.number===r.number&&p.text.includes(r.text))),'Líneas de glosa pendientes inválidas.');
+ ensure(str(m.syntax,10000)&&(!m.syntax||t.text.includes(m.syntax)),'Fragmento sintáctico Word no literal.');
+ return m;
+}
 export function validateText(t){
  ensure(t&&str(t.id,400)&&t.id&&str(t.title,400)&&t.title.trim()&&str(t.text)&&words(t.text).length>0,'Ficha griega inválida.');
  ensure(['own','library','pau','teacher'].includes(t.origin)&&str(t.author,400)&&str(t.work,400)&&str(t.reference,600),'Procedencia inválida.');
@@ -50,14 +79,27 @@ export function validateText(t){
  if(t.origin==='library')ensure(t.source&&str(t.source.urn,600)&&t.source.urn.startsWith('urn:cts:greekLit:')&&str(t.source.url,2000)&&sourceProvider(t.source)!==null&&str(t.source.license,300)&&t.source.license&&str(t.source.edition,600),'Fuente bibliográfica incompleta.');
  if(t.origin==='pau')ensure(t.pau&&str(t.pau.region,100)&&t.pau.region.trim()&&Number.isInteger(t.pau.year)&&t.pau.year>=1990&&t.pau.year<=2100&&str(t.pau.session,100)&&t.pau.session.trim()&&str(t.pau.source,2000)&&t.pau.source.trim(),'Convocatoria PAU incompleta.');
  if(t.origin==='teacher')validateTeacherReading(t.teacherReading,t);
+ if(t.docxImport!==undefined)validateDocxImport(t);
  return t;
 }
 export function makeText(values){return validateText({id:id(),title:'',text:'',author:'',work:'',reference:'',origin:'own',difficulty:'?',tags:[],createdAt:new Date().toISOString(),...clone(values)});}
+// The original schemas remain readable; only Greek II can be created or edited.
+export function assertActiveGreek2(document){
+ ensure(document?.course==='greek2','Documento histórico de Griego I: sólo consulta y exportación.');
+ return document;
+}
 export function blankExam(course='greek2',lang='es'){
- const questions=course==='greek1'?[['translation','Traducción del texto',6],['morph','Comprensión morfosintáctica (elige tres de las preguntas propuestas)',3],['lex','Plurilingüismo (elige una de las preguntas propuestas)',1]]:[['translation','Traducción del texto',5],['morph','Análisis morfológico de las palabras subrayadas',1],['syntax','Análisis sintáctico',1],['lex','Etimología',1],['literature','Cultura',2]];
- const va={translation:'Traducció del text',morph:course==='greek1'?'Comprensió morfosintàctica (tria tres de les preguntes proposades)':'Anàlisi morfològica de les paraules subratllades',lex:course==='greek1'?'Plurilingüisme (tria una de les preguntes proposades)':'Etimologia',syntax:'Anàlisi sintàctica',literature:'Cultura'};
+ assertActiveGreek2({course});
+ const questions=[['translation','Traducción del texto',5],['morph','Análisis morfológico de las palabras subrayadas',1],['syntax','Análisis sintáctico',1],['lex','Etimología',1],['literature','Cultura',2]];
+ const va={translation:'Traducció del text',morph:'Anàlisi morfològica de les paraules subratllades',lex:'Etimologia',syntax:'Anàlisi sintàctica',literature:'Cultura'};
  if(lang==='va')for(const q of questions)q[1]=va[q[0]];
- return {id:id(),course,title:(lang==='va'?'Examen de '+(course==='greek1'?'Grec I':'Grec II'):'Examen de '+(course==='greek1'?'Griego I':'Griego II')),lang,type:'partial',date:'',unit:'',a:null,b:null,questions:questions.map(([kind,prompt,points])=>({kind,prompt,points,body:''})),common:'',createdAt:new Date().toISOString()};
+ return {id:id(),course,title:lang==='va'?'Examen de Grec II':'Examen de Griego II',lang,type:'partial',date:'',unit:'',a:null,b:null,questions:questions.map(([kind,prompt,points])=>({kind,prompt,points,body:''})),common:'',createdAt:new Date().toISOString()};
+}
+// Model selection starts a new independent document, never rewrites another.
+export function createExamForModel(mode='',lang='es'){
+ const e=blankExam('greek2',lang);
+ if(mode!=='')e.cvProfile=makeCvProfile(mode);
+ return validateExam(e);
 }
 export const passageTitle=p=>p.editorialTitle||p.source.title;
 export function validatePassage(p){
@@ -73,7 +115,7 @@ export function validateExam(e){
  ensure(e.questions.every(q=>q&&str(q.kind,60)&&str(q.prompt,2000)&&str(q.body,20000)&&typeof q.points==='number'&&Number.isFinite(q.points)&&q.points>=0&&q.points<=10),'Preguntas inválidas.');
  validatePassage(e.a);validatePassage(e.b);if(e.cvProfile){ensure(e.course==='greek2','Perfil exclusivo de Griego II.');validateCvProfile(e.cvProfile);}return e;
 }
-export function passage(t){validateText(t);return {source:clone(t),text:t.text,marks:[],glossary:[],syntax:''};}
+export function passage(t){validateText(t);const d=t.docxImport;return {source:clone(t),text:t.text,marks:d?[...d.marks]:[],glossary:d?clone(d.glossary):[],syntax:d?.syntax||''};}
 export function replacePassageText(p,text){
  ensure(words(text).length>0,'El texto debe contener griego.');
  if(p.text!==text){p.text=text;p.marks=[];p.syntax='';p.glossary=[];}
@@ -98,6 +140,7 @@ export function findDuplicate(texts,t){return texts.find(x=>x.id!==t.id&&exactKe
 // Documentary identity is not textual identity. Keep independent editions,
 // references, exam sessions and options, even when their Greek is identical.
 export function documentaryIdentity(t){
+ if(t.docxImport)return JSON.stringify(['docx',t.docxImport.document.sha256,t.docxImport.paragraphs]);
  if(t.origin==='teacher')return JSON.stringify(['teacher',t.teacherReading.document.id,t.teacherReading.key]);
  if(t.origin==='library')return JSON.stringify(['library',t.source.urn,t.source.url,t.reference,exactKey(t.text)]);
  if(t.origin==='pau')return JSON.stringify(['pau',t.pau.region,t.pau.year,t.pau.session,t.pau.documentId||t.pau.source,t.pau.option||t.reference,t.pau.purpose||'translation',t.pau.option?'':exactKey(t.text)]);
@@ -125,7 +168,7 @@ export function importLibraryReferences(s,items){
 // JS UTF-16 offsets preserve the exact polytonic source; no accent folding.
 export function evidenceLocations(text,evidence){const found=[];if(typeof evidence!=='string'||!evidence.trim())return found;for(let from=0;;){const start=text.indexOf(evidence,from);if(start<0)break;found.push({start,end:start+evidence.length});from=start+1;}return found;}
 export function anchorEvidence(text,concept,evidence,occurrence){const locations=evidenceLocations(text,evidence);ensure(TAGS.includes(concept)&&locations.length,'Evidencia literal no encontrada.');ensure(Number.isInteger(occurrence)&&occurrence>=0&&occurrence<locations.length,'Selecciona una ocurrencia concreta.');return {concept,evidence,...locations[occurrence]};}
-export function updateText(s,t){validateText(t);const i=s.texts.findIndex(x=>x.id===t.id);ensure(i>=0,'Ficha no encontrada.');const old=s.texts[i];ensure(old.origin===t.origin,'No puede cambiarse la procedencia.');if(old.origin!=='own')for(const k of ['text','author','work','reference','source','pau','genre','teacherReading'])ensure(JSON.stringify(old[k])===JSON.stringify(t[k]),'El testimonio original es inmutable; crea una adaptación propia.');if(t.origin==='own'&&old.text!==t.text)ensure(!findDuplicate(s.texts,t),'Texto idéntico ya presente.');s.texts[i]=clone(t);}
+export function updateText(s,t){validateText(t);const i=s.texts.findIndex(x=>x.id===t.id);ensure(i>=0,'Ficha no encontrada.');const old=s.texts[i];ensure(old.origin===t.origin&&JSON.stringify(old.docxImport)===JSON.stringify(t.docxImport),'No puede cambiarse la procedencia.');if(old.origin!=='own'||old.docxImport)for(const k of ['text','author','work','reference','source','pau','genre','teacherReading'])ensure(JSON.stringify(old[k])===JSON.stringify(t[k]),'El testimonio original es inmutable; crea una adaptación propia.');if(t.origin==='own'&&old.text!==t.text)ensure(!findDuplicate(s.texts,t),'Texto idéntico ya presente.');s.texts[i]=clone(t);}
 export function queryTexts(texts,{query='',author='',origin='',tag='',difficulty='',includePending=false}={}){
  const q=searchKey(query);return texts.filter(t=>(!author||t.author===author)&&(!origin||t.origin===origin)&&(!tag||t.tags.some(x=>x.concept===tag&&(includePending||grammarTagState(x)!=='pending')))&&(!difficulty||t.difficulty===difficulty)&&(!q||searchKey([t.title,t.author,t.work,t.reference,t.text,...t.tags.map(a=>a.concept)].join(' ')).includes(q)));
 }
@@ -137,13 +180,18 @@ export function examDocumentKey(e){
  return JSON.stringify([e.course,e.title,e.lang,e.type,e.date,e.unit,e.common,visiblePass(e.a),visiblePass(e.b),!!e.cvProfile,examQuestions(e).map(q=>[q.prompt,q.points,q.body])]);
 }
 const draftKey=e=>{const {id,createdAt,...content}=e;return JSON.stringify(content);};
-export function saveVersion(s){
- validateExam(s.exam);
- const previous=s.versions.find(v=>draftKey(v.exam)===draftKey(s.exam));
+export function archiveExam(s,exam){
+ validateExam(exam);
+ const previous=s.versions.find(v=>draftKey(v.exam)===draftKey(exam));
  if(previous)return previous;
- const a={id:id(),date:new Date().toISOString(),exam:clone(s.exam)};s.versions.unshift(a);return a;
+ const a={id:id(),date:new Date().toISOString(),exam:clone(exam)};s.versions.unshift(a);return a;
 }
-export function restoreVersion(s,versionId){const a=s.versions.find(x=>x.id===versionId);ensure(a,'Versión no encontrada.');saveVersion(s);s.exam={...clone(a.exam),id:id()};return s.exam;}
+export function saveVersion(s){return archiveExam(s,s.exam);}
+export function archiveLegacyDraft(s){
+ ensure(s.exam.course==='greek1','No hay borrador histórico de Griego I.');
+ const original=s.exam;archiveExam(s,original);s.exam=blankExam('greek2',original.lang);return s.exam;
+}
+export function restoreVersion(s,versionId){const a=s.versions.find(x=>x.id===versionId);ensure(a,'Versión no encontrada.');assertActiveGreek2(a.exam);saveVersion(s);s.exam={...clone(a.exam),id:id()};return s.exam;}
 function validAcademicDate(v){
  if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;
  const d=new Date(v+'T00:00:00Z');return !Number.isNaN(d.getTime())&&d.toISOString().slice(0,10)===v;
@@ -158,7 +206,7 @@ export function updateUseMetadata(s,useId,metadata){
  a.academic=clone(validateUseMetadata(metadata));return a;
 }
 export function markUsed(s,now=new Date().toISOString()){
- assertExportReady(s.exam);ensure(typeof now==='string'&&!Number.isNaN(Date.parse(now)),'Fecha de registro inválida.');
+ assertActiveGreek2(s.exam);assertExportReady(s.exam);ensure(typeof now==='string'&&!Number.isNaN(Date.parse(now)),'Fecha de registro inválida.');
  const a={id:id(),date:now,exam:clone(s.exam)},key=examDocumentKey(a.exam),meta=useMetadata(a);
  const existing=s.uses.find(u=>examDocumentKey(u.exam)===key&&useMetadata(u).date===meta.date&&useMetadata(u).type===meta.type);
  if(existing)return existing;
@@ -180,10 +228,11 @@ export function requiredAt(rows,unit){const n=requiredStart(unit);return Number.
 export function lookupLexicon(rows,query){const q=searchKey(query);if(!q)return [];const found=rows.filter(r=>searchKey(r.entry).includes(q)||searchKey(r.meaning).includes(q));const seen=new Set();return found.filter(r=>{const k=exactKey(r.entry)+'\u0000'+exactKey(r.meaning);if(seen.has(k))return false;seen.add(k);return true;}).sort((a,b)=>Number(head(b.entry)===q)-Number(head(a.entry)===q));}
 
 export function setLanguage(e,lang){
- if(e.lang===lang)return e;
+ assertActiveGreek2(e);if(e.lang===lang)return e;
  const old=blankExam(e.course,e.lang),next=blankExam(e.course,lang);
  if(e.title===old.title)e.title=next.title;
  for(const q of e.questions){const a=old.questions.find(x=>x.kind===q.kind),b=next.questions.find(x=>x.kind===q.kind);if(a&&b&&q.prompt===a.prompt)q.prompt=b.prompt;}
+ if(e.cvProfile)localizeCulture(e.cvProfile.common,e.lang,lang);
  e.lang=lang;return e;
 }
 export function etymologyCandidates(units,limit){
@@ -240,4 +289,39 @@ export function legacyExampleCandidates(state,examples,notebooks=[]){
  for(const c of state.collections)for(const id of c.members)protectedIds.add(id);
  for(const b of notebooks)for(const r of b.revisions)for(const e of [...r.content.entries,...r.content.discarded.map(d=>d.entry)])protect(e.passage);
  return state.texts.filter(t=>t.origin==='library'&&!protectedIds.has(t.id)&&!protectedTexts.has(exactKey(t.text))&&keys.has(key(t)));
+}
+
+// September through August, using the corrected academic date when available.
+export function cultureYear(date){
+ if(!validAcademicDate(date))return '';
+ const start=Number(date.slice(0,4))-(Number(date.slice(5,7))<9?1:0);
+ return start+'-'+(start+1);
+}
+export function cultureCoverage(uses,year){
+ const counts=new Map(),comments=new Map();let total=0,custom=0;
+ const catalogs=['topic','short1'].map(key=>new Map(['es','va'].flatMap(lang=>cultureChoices(lang,key).map(x=>[exactKey(x.value),x.code]))));
+ for(const u of uses){
+  const e=u.exam,c=e.cvProfile?.common;
+  if(!year||!c||e.course!=='greek2'||cultureYear(useMetadata(u).date)!==year)continue;
+  total++;
+  const codes=new Set();
+  for(const key of ['topic','short1','short2']){
+   const value=exactKey(c[key]);if(!value)continue;
+   const code=catalogs[key==='topic'?0:1].get(value);
+   if(code)codes.add(code);else custom++;
+  }
+  for(const code of codes)counts.set(code,(counts.get(code)||0)+1);
+  if(e.cvProfile.mode==='cv-2027'&&c.commentary.trim()){
+   const key=exactKey(c.commentary);
+   comments.set(key,(comments.get(key)||0)+1);
+  }
+ }
+ return {year,total,custom,counts,comments};
+}
+export function setLiteraryPassage(e,t){
+ assertActiveGreek2(e);validateText(t);
+ ensure(e.cvProfile?.mode==='cv-2027'&&isLiterary(t),'Selecciona una ficha literaria para el comentario PAU.');
+ ensure(t.text.length<=20000,'El fragmento supera el límite de la pregunta.');
+ const ref=[t.author,t.work,t.reference].filter(Boolean).join(' · ')||t.title;
+ Object.assign(e.cvProfile.common,{commentary:t.text,commentaryRef:ref});
 }

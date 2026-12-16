@@ -34,6 +34,8 @@ export function parseTreebank(xml,descriptor){
  const doc=new DOMParser().parseFromString(xml,'application/xml');
  if(doc.getElementsByTagName('parsererror').length||doc.documentElement?.localName!=='treebank')throw Error('Treebank XML inválido.');
  if(!['glaux','agdt'].includes(descriptor.format))throw Error('Formato de anotación desconocido.');
+ const referenceAttribute=descriptor.referenceAttribute??'div_section';
+ if(!['div_section','div_stephanus_section'].includes(referenceAttribute)||descriptor.format==='agdt'&&descriptor.referenceAttribute!==undefined)throw Error('Atributo de referencia no admitido.');
  const sentences=[...doc.getElementsByTagName('sentence')],tokens=[],ids=new Set(),sentenceIds=new Set(),analysisCounts={},nodeCounts={};
  for(const s of sentences){
   if(attr(s,'document_id')!==descriptor.document)throw Error('Documento de anotación incongruente.');
@@ -47,7 +49,7 @@ export function parseTreebank(xml,descriptor){
    const tokenId=descriptor.format==='glaux'?id:sentence+':'+id;
    if(!id||ids.has(tokenId))throw Error('Nodo duplicado.');
    ids.add(tokenId);nodeCounts[analysis]=(nodeCounts[analysis]||0)+1;
-   tokens.push({id:tokenId,sentence,ref:descriptor.format==='glaux'?attr(w,'div_section'):attr(s,'subdoc'),form,lemma:attr(w,'lemma'),postag:attr(w,'postag'),relation:attr(w,'relation'),head,headId:head&&head!=='0'?(descriptor.format==='glaux'?head:sentence+':'+head):null,analysis,lexical:isGreekWord(form),artificial:w.hasAttribute('artificial')||w.hasAttribute('insertion_id')});
+   tokens.push({id:tokenId,sentence,ref:descriptor.format==='glaux'?attr(w,referenceAttribute):attr(s,'subdoc'),form,lemma:attr(w,'lemma'),postag:attr(w,'postag'),relation:attr(w,'relation'),head,headId:head&&head!=='0'?(descriptor.format==='glaux'?head:sentence+':'+head):null,analysis,lexical:isGreekWord(form),artificial:w.hasAttribute('artificial')||w.hasAttribute('insertion_id')});
   }
  }
  if(!tokens.length)throw Error('Treebank vacío.');

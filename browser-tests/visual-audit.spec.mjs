@@ -8,9 +8,9 @@ for(const [size,width,height] of cases){
   await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
   const fixture=await page.evaluate(async()=>{
    const M=await import('/src/model.mjs'),N=await import('/src/notebooks-model.mjs'),{makeCvProfile}=await import('/src/pau-cv.mjs'),{openNotebooks}=await import('/src/notebooks-store.mjs');
-   const s=JSON.parse(localStorage.getItem(M.KEY)),a=M.makeText({title:'Pasaje de prueba con un título docente considerablemente largo y referencias completas',text:'ὁ λόγος ἐστὶ καλός. ὁ θεὸς λέγει.',author:'Autor de prueba',reference:'Referencia canónica 7.8.25'}),b=M.makeText({title:'Opción B',text:'ἡ γυνὴ λέγει.'});
+   const s=(await (await import('/browser-tests/workspace-fixtures.mjs')).readFixture()),a=M.makeText({title:'Pasaje de prueba con un título docente considerablemente largo y referencias completas',text:'ὁ λόγος ἐστὶ καλός. ὁ θεὸς λέγει.',author:'Autor de prueba',reference:'Referencia canónica 7.8.25'}),b=M.makeText({title:'Opción B',text:'ἡ γυνὴ λέγει.'});
    M.addText(s,a);M.addText(s,b);s.exam=M.blankExam();s.exam.a=M.passage(a);s.exam.b=M.passage(b);s.exam.a.marks=[1];s.exam.a.glossary=[{entry:'λόγος',meaning:'Discurso, palabra, razonamiento: glosa extensa para verificar el ajuste de los controles y de la vista previa.'}];M.saveVersion(s);M.markUsed(s);s.exam.cvProfile=makeCvProfile();
-   localStorage.setItem(M.KEY,JSON.stringify(s));localStorage.setItem('kibotos:ui:zoom','1.2');
+   await (await import('/browser-tests/workspace-fixtures.mjs')).saveFixture(s);localStorage.setItem('kibotos:ui:zoom','1.2');
    const n=N.newNotebook('Cuaderno de auditoría'),e=N.addNotebookEntry(n,a);e.questions=[{id:'q',prompt:'Analiza el fragmento y traduce las oraciones.'}];e.notes='Nota de prueba';N.setNotebookPlanningYear(n,'2026-2027');n.program=[{concept:'Subordinada de relativo',role:'progressive',target:2}];
    const db=await openNotebooks();try{await db.save(n);return {id:n.id,title:a.title};}finally{db.close();}
   });
@@ -69,7 +69,7 @@ for(const [size,width,height] of cases){
    await page.getByRole('button',{name:'Banco de textos…',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();await audit('picker',theme,{dialog:true,capture:theme==='dark'});await page.getByRole('dialog').getByRole('button',{name:'Cerrar',exact:true}).click();
    await nav('Cuadernos','Cuadernos');await page.getByLabel('Mis cuadernos').selectOption(fixture.id);await expect(page.getByRole('heading',{name:'Editar tarjeta',exact:true})).toBeVisible();await audit('notebooks',theme,{capture:theme!=='oled'});const advanced=page.locator('details.disclosure').filter({has:page.locator('summary').filter({hasText:/^Programación gramatical$/})});if(!await advanced.evaluate(n=>n.open))await advanced.locator('summary').click();await audit('notebook-program',theme,{capture:theme==='light'});await advanced.locator('summary').click();
    await page.getByRole('button',{name:'Diario',exact:true}).click();await expect(page.getByRole('dialog')).toBeVisible();await audit('notebook-diary',theme,{dialog:true,capture:theme==='dark'});await page.getByRole('dialog').getByRole('button',{name:'Cerrar',exact:true}).click();
-   await nav('Léxico','Léxico de GeneradorExamenes');await audit('lexicon',theme,{capture:theme==='oled'});
+   await nav('Léxico','Léxico de Griego II');await audit('lexicon',theme,{capture:theme==='oled'});
    await nav('Historial','Historial académico');await audit('history',theme,{capture:theme==='light'});const historyAdvanced=page.locator('summary').filter({hasText:/^Copias avanzadas$/});await historyAdvanced.click();await audit('history-advanced',theme,{capture:theme==='light'});await historyAdvanced.click();
    if(theme!=='oled')await page.getByRole('button',{name:'Tema',exact:true}).click();
   }

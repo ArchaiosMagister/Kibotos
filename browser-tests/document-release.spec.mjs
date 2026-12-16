@@ -6,7 +6,7 @@ test('Word and print use identical visible content and preserve Greek marks; lon
  await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
  const fixture=await page.evaluate(async()=>{
   const M=await import('/src/model.mjs'),N=await import('/src/notebooks-model.mjs'),{makeCvProfile}=await import('/src/pau-cv.mjs'),{openNotebooks}=await import('/src/notebooks-store.mjs');
-  const s=JSON.parse(localStorage.getItem(M.KEY));
+  const s=(await (await import('/browser-tests/workspace-fixtures.mjs')).readFixture());
   const a=M.makeText({title:'Ficha A · Ἀθήνη',text:'ὁ λόγος ἐστὶ καλός.\nὁ θεὸς λέγει.',author:'Autor de prueba',reference:'1.2.3'});
   M.addText(s,a);const {loadWork,libraryPassage}=await import('/src/library.mjs'),catalog=await(await fetch('/data/catalog.json')).json(),work=catalog.find(w=>w.local&&w.author==='Lisias'),data=await loadWork(work),b=libraryPassage(work,[data.parts[0]],data.license);M.addText(s,b);
   if(!b)throw Error('Missing local source');
@@ -15,7 +15,7 @@ test('Word and print use identical visible content and preserve Greek marks; lon
   Object.assign(e.cvProfile.a,{analysis:'λόγος',decline:'καλός',syntax1:'Analisa «ὁ λόγος».',syntax2:'Analisa «ὁ θεὸς».',etym1:'λόγος',etym2:'θεὸς'});
   const forms=M.words(b.text).map(x=>x.word);Object.assign(e.cvProfile.b,{analysis:forms[0],decline:forms[1],syntax1:'Pregunta de prova B1.',syntax2:'Pregunta de prova B2.'});
   Object.assign(e.cvProfile.common,{reverse:'Hel·lenismes de prova.',topic:'Tema de prova.',short1:'Qüestió primera.',short2:'Qüestió segona.',commentary:'Fragment de prova.',commentaryRef:'REFERENCIA_PRIVADA_COMENTARIO'});
-  M.assertExportReady(e);s.exam=e;localStorage.setItem(M.KEY,JSON.stringify(s));
+  M.assertExportReady(e);s.exam=e;await (await import('/browser-tests/workspace-fixtures.mjs')).saveFixture(s);
   const n=N.newNotebook('Quadern llarg de prova','greek2','va');n.subtitle='2026-2027';n.introduction='Introducció del quadern.';
   for(let i=0;i<12;i++){
    const card=N.addNotebookEntry(n,i===0?b:a);card.title='Targeta de prova '+(i+1);card.notes='NOTA_DOCENT_PRIVADA_'+i;
