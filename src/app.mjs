@@ -843,8 +843,21 @@ function cvEditor(e){
  };
  const linked=(label,key)=>field(label,input(q[key],v=>edit(key,v),{lang:'grc',class:'greek'}));
  const assisted=(label,key,control)=>{
-  const locked=cvQuestionLocked(e,slot,key),candidates=availableCvQuestionCandidates(e,slot,key),count=candidates.length,hasOther=candidates.some(c=>M.exactKey(c.value)!==M.exactKey(q[key]));
-  return div('stack',control,div('question-tools',btn('Otra',()=>changeExam(x=>regenerateCvQuestion(x,slot,key),true),'',{'aria-label':'Otra · '+label,disabled:locked||!hasOther}),btn('Elegir',()=>showCvQuestionPicker(slot,key,label),'',{'aria-label':'Elegir · '+label,disabled:locked||!hasOther}),btn(locked?'Desbloquear':'Bloquear',()=>changeExam(x=>setCvQuestionLock(x,slot,key,!locked),true),'',{'aria-label':'Bloqueo · '+label,'aria-pressed':locked,disabled:!e[slot]}),chip(count+' candidatas revisadas')));
+  const other=btn('Otra',()=>changeExam(x=>regenerateCvQuestion(x,slot,key),true),'',{'aria-label':'Otra · '+label});
+  const pick=btn('Elegir',()=>showCvQuestionPicker(slot,key,label),'',{'aria-label':'Elegir · '+label});
+  const count=chip('');
+  const lock=btn('Bloquear',()=>{
+   changeExam(x=>setCvQuestionLock(x,slot,key,!cvQuestionLocked(x,slot,key)));
+   syncButtons();
+  },'',{'aria-label':'Bloqueo · '+label,disabled:!e[slot]});
+  function syncButtons(){
+   const current=state.exam,locked=cvQuestionLocked(current,slot,key),pool=availableCvQuestionCandidates(current,slot,key);
+   lock.textContent=locked?'Desbloquear':'Bloquear';lock.setAttribute('aria-pressed',String(locked));
+   other.disabled=pick.disabled=locked||!pool.some(c=>M.exactKey(c.value)!==M.exactKey(current.cvProfile[slot][key]));
+   count.textContent=pool.length+' candidatas revisadas';
+  }
+  syncButtons();
+  return div('stack',control,div('question-tools',other,pick,lock,count));
  };
  const free=(label,key)=>field(label,textarea(c[key],v=>common(key,v),{rows:key==='commentary'?5:2,class:'auto-prompt'}));
  const choose=(label,key)=>{

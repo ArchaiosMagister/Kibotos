@@ -78,7 +78,10 @@ test('K12b stable lock layout, prompt height and private literary selection',asy
  const lock=page.getByRole('button',{name:'Bloqueo · Forma para análisis',exact:true});
  const bounds=()=>lock.evaluate(n=>[...n.parentElement.children].map(c=>[c.offsetLeft,c.offsetTop,c.offsetWidth,c.offsetHeight]));
  for(const width of [360,390,834,1194,1440]){
-  await page.setViewportSize({width,height:900});await page.evaluate(async()=>{await document.fonts.ready;window.dispatchEvent(new Event('resize'));});
+  await page.setViewportSize({width,height:900});
+  await page.waitForFunction(w=>window.innerWidth===w,width);
+  await lock.scrollIntoViewIfNeeded();
+  await page.evaluate(async()=>{await document.fonts.ready;window.dispatchEvent(new Event('resize'));await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));});
   const old=await bounds();await lock.click();expect(await bounds()).toEqual(old);
   expect(await page.locator('.question-tools button').evaluateAll(ns=>ns.every(n=>n.scrollWidth<=n.clientWidth+2))).toBe(true);
   expect(await page.getByLabel('Cuestión breve 1',{exact:true}).evaluate(n=>n.scrollHeight<=n.clientHeight+2)).toBe(true);
