@@ -457,17 +457,32 @@ function eulexisPanel(){
  box.ontoggle=()=>{if(box.open&&!file.disabled)status();};
  return box;
 }
-function eulexisReadings(word,readings){
+function relationLabel(code){
+ const labels={SBJ:'Sujeto',OBJ:'Objeto',ATR:'Atributivo',ADV:'Modificador adverbial',PNOM:'Predicado nominal',APOS:'Aposición',PRED:'Predicado',COORD:'Coordinación',CO:'Miembro coordinado',AuxY:'Conector',AuxZ:'Partícula',AuxP:'Preposición',AuxC:'Subordinante',MWE:'Expresión pluriverbal',ExD:'Dependencia externa',OCOMP:'Complemento del objeto'};
+ const base=code.replace(/_CO$/u,'');
+ return (Object.hasOwn(labels,base)?labels[base]:base)+(base===code?'':' · coordinación');
+}
+function eulexisReadings(word,readings,privateReading,lemmaOnly=false){
+ const verdict={compatible:'Rasgos compatibles',partial:'Comparación parcial',different:'Otros rasgos',other:''};
  const out=div('stack');
- const box=disclosure('Eulexis · Análisis posibles',out);
+ const box=disclosure(lemmaOnly?'Consultar el lema · '+word:'Eulexis · Análisis posibles',out);
  box.ontoggle=async()=>{
   if(!box.open||out.childElementCount)return;
   out.replaceChildren(p('Consultando…','muted'));
   try{
    const candidates=contrast(await consult('analyze',{query:word}),readings);
-   out.replaceChildren(p(candidates.length?'La coincidencia de lema no confirma el análisis en este pasaje.':'Sin análisis para esta forma.','muted'),
-    ...candidates.map(c=>div('item',row(el('strong',{lang:'grc'},c.lemma),chip(c.exact?'Forma exacta':'Variante'),...(c.shared?[chip('Mismo lema')]:[])),
-     ...c.readings.map(r=>p([r.forme,r.morpho||r.tag,r.dial].filter(Boolean).join(' · '))))));
+   const fallback=lemmaOnly?[]:[...new Set(readings.map(x=>x.lemma.normalize('NFC')))]
+    .filter(lemma=>lemma!==word.normalize('NFC')&&!candidates.some(c=>c.shared&&c.lemma.normalize('NFC')===lemma));
+   const note=lemmaOnly?'Resultados para el lema aislado '+word+'.':
+    privateReading?'Contraste con la propuesta de IA pendiente de revisión.':
+    readings.length>1?'Se comparan las distintas lecturas del pasaje. Ninguna queda seleccionada.':
+    readings.length?'Se comparan el lema y los rasgos de cada análisis por separado.':'Sin lectura contextual para contrastar.';
+   out.replaceChildren(p(note,'muted'),
+    ...(!candidates.length?[p('Eulexis no ofrece análisis para «'+word+'».')]:[]),
+    ...fallback.map(lemma=>eulexisReadings(lemma,[],false,true)),
+    ...candidates.map(c=>div('item',row(el('strong',{lang:'grc'},c.lemma),
+     ...(c.homograph?[chip('Homónimo '+c.homograph)]:[]),...(c.shared?[chip('Mismo lema')]:[])),
+     ...c.readings.map(r=>p([!r.exact?'Variante':'',verdict[r.match],r.forme,r.morpho||r.tag,r.dial].filter(Boolean).join(' · '))))));
   }catch(e){out.replaceChildren(p(e.message+' Consulta Léxico → Eulexis.','notice'));}
  };
  return box;
@@ -477,19 +492,48 @@ async function openWordReader(t,tokens,index){
  const body=div('stack'),counter=chip(''),title=el('h2',{lang:'grc'});
  const previous=btn('‹',()=>move(-1),'',{'aria-label':'Palabra anterior'}),next=btn('›',()=>move(1),'',{'aria-label':'Palabra siguiente'});
  let read=null,book=null;
+ const trail=[];
+ const back=btn('Volver',()=>jump(trail.pop(),false));
+ const review=div('stack');
+ function jump(pos,remember=true){
+  if(!Number.isInteger(pos)||pos<0||pos>=tokens.length||pos===index)return;
+  if(remember)trail.push(index);
+  index=pos;draw();(next.disabled?previous:next).focus();
+ }
+ function reviewPassage(){
+  const groups=new Map();
+  tokens.forEach((token,i)=>{
+   const r=read(token);
+   const reason=r.supplement?'Propuesta de IA':r.status==='pending'?'Sin lectura':r.status==='divergent'?'Lecturas en conflicto':
+    r.syntaxConflict?'Discrepancia sintáctica':r.uncertainAgent?'Agente dudoso':r.syntax==='partial'?'Núcleo sin localizar':r.syntax==='unresolved'?'Sin enlace verificable':null;
+   if(!reason)return;
+   if(!groups.has(reason))groups.set(reason,[]);
+   groups.get(reason).push(btn(token.word+' ('+(i+1)+')',()=>jump(i)));
+  });
+  const count=[...groups.values()].reduce((n,g)=>n+g.length,0);
+  if(count)review.append(disclosure('Por revisar en el pasaje · '+count,...[...groups].map(([reason,buttons])=>div('item',p(reason),row(...buttons)))));
+ }
  try{book=savedVocabulary();}catch{say('Revisa el vocabulario guardado en Léxico.',true);}
  function move(delta){if(index+delta>=0&&index+delta<tokens.length){index+=delta;draw();}}
  function draw(){
+  back.hidden=!trail.length;
   const token=tokens[index];title.textContent=token.word;counter.textContent=(index+1)+' / '+tokens.length;
   previous.disabled=index===0;next.disabled=index===tokens.length-1;
   if(!read){body.replaceChildren(p('Consultando el corpus local…','muted'));return;}
-  const result=read(token),first=tokens[Math.max(0,index-5)],last=tokens[Math.min(tokens.length-1,index+5)];
-  const context=el('p',{class:'greek word-context',lang:'grc'},t.text.slice(first.start,token.start),el('mark',{},token.word),t.text.slice(token.end,last.end));
+  const result=read(token),first=tokens[Math.max(0,index-5)];
+  const context=el('p',{class:'greek word-context bank-greek',lang:'grc'});
+  let cursor=first.start;
+  for(let i=Math.max(0,index-5);i<=Math.min(tokens.length-1,index+5);i++){
+   const x=tokens[i];
+   context.append(t.text.slice(cursor,x.start),i===index?el('mark',{},x.word):btn(x.word,()=>jump(i),'word',{'aria-label':x.word+' · '+(i+1)}));
+   cursor=x.end;
+  }
   function navigate(link,head){
     const pos=tokens.findIndex(t=>t.start===link.target.start&&t.end===link.target.end);
-    const relation=({SBJ:'Sujeto',OBJ:'Objeto',ATR:'Atributivo',ADV:'Modificador adverbial',PNOM:'Predicado nominal',APOS:'Aposición'})[link.relation]||link.relation;
-    return row(chip(relation),btn((head?'Ir al núcleo · ':'Ir a · ')+link.target.word,()=>{if(pos>=0){index=pos;draw();next.focus();}}),p(link.sources.join(', ')+' · '+link.relation,'muted'));
+    return row(chip(relationLabel(link.relation)),btn((head?'Ir al núcleo · ':'Ir a · ')+link.target.word,()=>jump(pos)),chip('N.º '+(pos+1)),p(link.sources.join(', ')+' · '+link.relation,'muted'));
   }
+  const boundary=result.boundary;
+  const explanation=boundary&&({root:'Raíz de la oración',outside:'Núcleo fuera del fragmento · '+boundary.word,partial:'Función según la fuente · núcleo sin localizar'})[result.syntax];
   const traits=x=>describeExternalPostag(x.postag).join(' · ')||x.postag;
   const history=x=>{
    const items=book?.lookup(x.lemma,x.postag)||[];
@@ -497,7 +541,7 @@ async function openWordReader(t,tokens,index){
   };
   const school=x=>x.school?[disclosure(x.postag[0]==='v'?'Presente · futuro · aoristo · perfecto':'Enunciado escolar',el('p',{lang:'grc',class:'greek'},x.school))]:[];
   const label={ratified:'Ratificada',audited:'Auditada',registered:'Registrada',pending:'Pendiente',external:'Propuesta'};
-  body.replaceChildren(context,h(3,result.supplement?'Propuesta contextual pendiente':result.status==='documented'?'Lectura en este pasaje':result.status==='divergent'?'Lecturas en conflicto':'Sin lectura contextual'),
+  body.replaceChildren(context,...(review.childElementCount?[review]:[]),h(3,result.supplement?'Propuesta contextual pendiente':result.status==='documented'?'Lectura en este pasaje':result.status==='divergent'?'Lecturas en conflicto':'Sin lectura contextual'),
    ...result.readings.map(x=>div('item',el('strong',{lang:'grc',class:'greek'},x.school?x.lemma:x.citation||x.lemma),
     ...school(x),...history(x),p(!x.school&&x.citation?'Enunciado orientativo · genitivo documentado con acento de cita':'Lema de origen','muted'),p(traits(x)),
     chip(x.sources.every(s=>s.annotationLayer==='auto')?'Propuesta automática':x.sources.every(s=>s.annotationLayer==='manual')?'Anotación manual de origen':'Anotaciones de origen mixtas'),
@@ -507,20 +551,22 @@ async function openWordReader(t,tokens,index){
    ...(result.uncertainAgent?[p('Dos grupos con ὑπό y dos posibles núcleos. Conviene revisar a qué verbo se refiere este grupo.','notice')]:[]),
    ...(result.syntaxConflict?[p('Las fuentes discrepan sobre la función o el núcleo de esta palabra. La dependencia queda pendiente de revisión.','notice')]:[]),
    ...(result.links.length?[h(3,'Dependencia sintáctica')]:[]),
+   ...(boundary?[row(chip(relationLabel(boundary.relation)),p(explanation),p(boundary.sources.join(', ')+' · '+boundary.relation,'muted'))]:[]),
    ...result.links.map(link=>navigate(link,true)),
+   ...(result.chain.length>1?[disclosure('Cadena de dependencias · '+result.chain.length,...result.chain.map(link=>navigate(link,true)))]:[]),
    ...result.dependents.length?[disclosure('Palabras dependientes · '+result.dependents.length,...result.dependents.map(link=>navigate(link,false)))]:[],
    ...result.evidence.length?[h(3,'Morfosintaxis'),...result.evidence.map(e=>div('item',row(el('strong',{},e.concept),chip(label[e.status]||e.status)),el('span',{lang:'grc'},e.ranges.map(r=>r.text).join(' … '))))]:[],
-   eulexisReadings(token.word,result.readings),
+   eulexisReadings(token.word,result.supplement?[result.supplement]:result.readings,!!result.supplement),
    ...result.alternatives.length?[h(3,'Otras lecturas de la misma forma'),p('Atestiguadas en otros contextos. La frecuencia no mide la probabilidad aquí.','muted'),...result.alternatives.map(x=>div('item',row(el('strong',{lang:'grc'},x.lemma),chip(x.count+(x.count===1?' aparición':' apariciones'))),p(traits(x)),p(x.example.author+' · '+x.example.reference,'muted')))]:[]);
   body.scrollTop=0;
  }
- d.append(div('reader-head',row(previous,counter,next,btn('Cerrar',()=>d.close())),title),body);
+ d.append(div('reader-head',row(previous,counter,next,back,btn('Cerrar',()=>d.close())),title),body);
  d.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();move(e.key==='ArrowLeft'?-1:1);}});
  d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);draw();d.showModal();
  try{
   const db=await openAnalysisStore();
   try{read=await readBankWords(db,state.texts,t,readerOverlay);}finally{db.close();}
-  if(d.open)draw();
+  if(d.open){reviewPassage();draw();}
  }catch(err){if(d.open)body.replaceChildren(p(err.message,'notice'));}
 }
 function renderBankDetail(){

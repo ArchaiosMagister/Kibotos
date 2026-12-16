@@ -731,8 +731,9 @@ function syntaxIndex(inventory,runs,coverage){
   const id=a=>JSON.stringify([run.unitId,a.start,a.end]);
   for(const n of graph.nodes){
    const head=graph.heads.get(n.source.id);
-   if(!n.source.relation||(!head&&n.source.head!=='0'))continue;
-   const key=id(n.anchor),edge=JSON.stringify([n.source.relation,head?id(head.anchor):null]);
+   if(!n.source.relation||graph.cyclic.has(n.source.id))continue;
+   if(!head&&n.source.head!=='0'&&!n.source.headId)continue;
+   const key=id(n.anchor),edge=JSON.stringify([n.source.relation,head?id(head.anchor):n.source.head==='0'?null:'unresolved']);
    if(!edges.has(key))edges.set(key,new Set());
    edges.get(key).add(edge);
   }
@@ -772,7 +773,7 @@ function teacherSyntaxGraph(unit,run,byOccurrence){
   const localHeads=new Map(group.filter(n=>heads.has(n.source.id)).map(n=>[n.source.id,heads.get(n.source.id)]));
   closed.push({group,heads:localHeads});
  }
- return {nodes,heads,closed};
+ return {nodes,heads,closed,cyclic};
 }
 function teacherSyntaxEvidence(unit,projection,run,byOccurrence,wanted){
  const graph=teacherSyntaxGraph(unit,run,byOccurrence);
@@ -983,7 +984,7 @@ export function makeWordReader(texts,t,inventory,runs,overlay=new Map()){
  const projection=inventory.projections.find(p=>p.textId===t.id);
  const coverage=morphologyCoverage(inventory,runs);
  const byId=syntaxIndex(inventory,runs,coverage);
- const links=new Map();
+ const links=new Map(),roots=new Map(),outside=new Map(),partial=new Map();
  const unit=projection&&inventory.units.find(u=>JSON.stringify([u.key,u.textSha256,u.tokenizer])===projection.unitId);
  const uncertain=new Set();
  const passage=t.text,positions=new Map(corpusTokens(passage).map(t=>[t.start,t]));
@@ -999,7 +1000,17 @@ export function makeWordReader(texts,t,inventory,runs,overlay=new Map()){
     const from=locate(node.anchor),head=graph.heads.get(node.source.id);
     if(from&&uncertainAgent(node,head,graph.nodes,graph.heads)){uncertain.add(from.start);continue;}
     const target=head&&locate(head.anchor);
-    if(!from||!target||!node.source.relation)continue;
+    if(!from||!node.source.relation)continue;
+    if(!target){
+     if(graph.cyclic.has(node.source.id))continue;
+     const collection=node.source.head==='0'?roots:head?outside:node.source.headId?partial:null;
+     if(collection){
+      if(!collection.has(from.start))collection.set(from.start,{relation:node.source.relation,word:head?.anchor.word,sources:[]});
+      const sources=collection.get(from.start).sources;
+      if(!sources.includes(run.payload.source.id))sources.push(run.payload.source.id);
+     }
+     continue;
+    }
     if(!links.has(from.start))links.set(from.start,[]);
     const list=links.get(from.start);
     let link=list.find(l=>l.relation===node.source.relation&&l.target.start===target.start);
@@ -1016,6 +1027,19 @@ export function makeWordReader(texts,t,inventory,runs,overlay=new Map()){
    if(!dependents.has(key))dependents.set(key,[]);
    dependents.get(key).push({...link,target:from});
   }
+ }
+ // Only follow unambiguous edges within the current selection.
+ function ancestry(start){
+  const chain=[],seen=new Set([start]);
+  while(!uncertain.has(start)){
+   const edges=links.get(start);
+   if(edges?.length!==1)break;
+   const edge=edges[0];
+   start=edge.target.start;
+   if(seen.has(start))return [];
+   seen.add(start);chain.push(edge);
+  }
+  return chain;
  }
  const forms=new Map(),genitives=new Map();
  const readingKey=n=>JSON.stringify([n.lemma.normalize('NFC'),n.postag]);
@@ -1060,7 +1084,8 @@ export function makeWordReader(texts,t,inventory,runs,overlay=new Map()){
    if(!evidence.has(key))evidence.set(key,e);
   }
   const candidate=row&&!choices.size&&row.word===word?overlay.get(row.id):null;
-  return {word,dependents:dependents.get(start)||[],supplement:candidate?.word===word?{...candidate,school:schoolCitation(candidate.lemma,candidate.postag)}:null,uncertainAgent:uncertain.has(start),syntaxConflict:!!row?.syntaxConflict,links:uncertain.has(start)?[]:links.get(start)||[],status:row?morphologyStatus(row):'pending',readings:[...choices.values()],alternatives,evidence:[...evidence.values()]};
+  const syntax=uncertain.has(start)?'uncertain':row?.syntaxConflict?'conflict':links.has(start)?'linked':roots.has(start)?'root':outside.has(start)?'outside':partial.has(start)?'partial':'unresolved';
+  return {word,syntax,boundary:syntax==='root'?roots.get(start):syntax==='outside'?outside.get(start):syntax==='partial'?partial.get(start):null,chain:ancestry(start),dependents:dependents.get(start)||[],supplement:candidate?.word===word?{...candidate,school:schoolCitation(candidate.lemma,candidate.postag)}:null,uncertainAgent:uncertain.has(start),syntaxConflict:!!row?.syntaxConflict,links:uncertain.has(start)?[]:links.get(start)||[],status:row?morphologyStatus(row):'pending',readings:[...choices.values()],alternatives,evidence:[...evidence.values()]};
  };
 }
 export async function readBankWords(store,texts,t,overlay){

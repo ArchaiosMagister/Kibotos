@@ -775,3 +775,25 @@ test('CV installer verifies package integrity and requires complementary private
  data.analysis=await makeTeacherMorphologyBackup(await buildTeacherMorphology(f.inventory,f.parsed,f.source,f.tree),1);
  await assert.rejects(inspectCVPackage(data,f.inventory));
 });
+test('reader distinguishes roots, partial functions, chains and cycles without inventing targets',async()=>{
+ const {makeWordReader}=await import('../src/grammar-search.mjs');
+ const f=await additionalFixture('ὁ παῖς λέγει.',[['l-s---mn-','ATR',2,'ὁ'],['n-s---mn-','SBJ',3,'παῖς'],['v3spia---','PRED',0,'λέγω']]);
+ const b=await makeTeacherMorphologyBackup(await buildTeacherMorphology(f.inventory,f.parsed,f.source,f.tree),1);
+ const t=f.s.texts[0],tokens=M.words(t.text);
+ const get=runs=>tokens.map(makeWordReader(f.s.texts,t,f.inventory,runs));
+ const [article,noun,verb]=get(b.runs);
+ assert.equal(verb.syntax,'root');assert.equal(verb.boundary.relation,'PRED');
+ assert.deepEqual(article.chain.map(e=>e.target.word),['παῖς','λέγει']);
+ assert.equal(noun.dependents[0].target.word,'ὁ');
+ const missing=M.clone(b.runs),n=missing[0].payload.occurrences[1].node;
+ n.head=n.headId='999';
+ const partial=get(missing)[1];
+ assert.equal(partial.syntax,'partial');assert.equal(partial.boundary.relation,'SBJ');
+ assert.equal(partial.links.length,0);assert.equal(partial.chain.length,0);
+ assert.equal(get([...b.runs,...missing])[1].syntax,'conflict');
+ n.head=n.headId='1';
+ for(const item of get(missing).slice(0,2)){
+  assert.equal(item.syntax,'unresolved');assert.equal(item.boundary,null);
+  assert.deepEqual(item.chain,[]);assert.deepEqual(item.dependents,[]);
+ }
+});
