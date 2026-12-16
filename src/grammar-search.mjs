@@ -1,5 +1,6 @@
+import {validateAnalysisBackup} from './analysis-backup.mjs';
 // Grammar search is an evidence projection, not a morphology engine.
-import {corpusTokens} from './corpus-units.mjs';
+import {sha256Text,corpusTokens} from './corpus-units.mjs';
 import {TAGS,searchKey,grammarTagState,grammarTagRanges,isTranslationEligible} from './model.mjs';
 import {ALIGNMENT_REVISION} from './annotation-alignment.mjs';
 import {SEMANTIC_REVISION} from './external-annotations.mjs';
@@ -843,6 +844,7 @@ export function projectTeacherGrammar(texts,inventory,runs,concepts,filters={}){
  const ratified=teacherRatifiedIndex(inventory,units,byId,wanted);
  for(const r of runs){if(!runsByUnit.has(r.unitId))runsByUnit.set(r.unitId,[]);runsByUnit.get(r.unitId).push(r);}
  for(const p of inventory.projections){
+  if(filters.textId&&p.textId!==filters.textId)continue;
   // The full corpus searches originals once. Translation scope searches the
   // literal selectable extracts instead of their containing context paragraphs.
   if(filters.translationOnly?!p.translation:p.kind!=='original')continue;
@@ -1021,7 +1023,7 @@ export function makeWordReader(texts,t,inventory,runs,overlay=new Map()){
    genitives.get(k).add(lemmaKey(form));
   }
  }
- const projected=projection?projectTeacherGrammar(texts,inventory,runs,TAGS,{includePending:true,mode:'any',translationOnly:projection.kind==='extract'}).find(x=>x.id===t.id)?.evidence||[]:[];
+ const projected=projection?projectTeacherGrammar(texts,inventory,runs,TAGS,{textId:t.id,includePending:true,mode:'any',translationOnly:projection.kind==='extract'}).find(x=>x.id===t.id)?.evidence||[]:[];
  const local=t.tags.flatMap(tag=>{
   const ranges=grammarTagRanges(t.text,tag);
   return ranges?[{ranges,concept:tag.concept,status:grammarTagState(tag)}]:[];
@@ -1079,6 +1081,7 @@ export function readerProposals(data,inventory){
 export function privateReaderStore(storage,path){
  const key='kibotos:reader:v1:'+path;
  return {
+  present(){return storage.getItem(key)!==null;},
   load(inventory){
    const raw=storage.getItem(key);
    return raw===null?new Map():readerProposals(JSON.parse(raw),inventory);
@@ -1120,4 +1123,28 @@ export function historicalVocabulary(data){
   const article=new Map([['m','ὁ'],['f','ἡ'],['n','τό']]).get(tag[6]);
   return found.filter(x=>article&&x.entry.normalize('NFC').split(',').at(-1).split('/').some(s=>s.trim()===article));
  }};
+}
+
+// Validate all layers before opening the import dialog. Counts refer to the
+// package only, never to other teacher documents already on the device.
+export async function inspectCVPackage(data,inventory){
+ const backup=await validateAnalysisBackup(data.analysis);
+ const proposals=readerProposals(data.proposals,inventory);
+ const vocabulary=historicalVocabulary(data.vocabulary);
+ const units=new Set(inventory.records.map(r=>r.unitId));
+ if(backup.reviews.length||backup.units.length!==units.size||backup.units.some(u=>!units.has(u.id))||
+    backup.runs.some(r=>r.kind!=='external-morphology'||r.status!=='automatic'))throw Error('Análisis ajenos al corpus.');
+ const rows=morphologyCoverage(inventory,backup.runs).rows.filter(r=>r.translation);
+ let external=0;
+ for(const r of rows){
+  const status=morphologyStatus(r);
+  if(status==='divergent'||(status==='pending')!==proposals.has(r.id))throw Error('Hay lecturas ausentes, duplicadas o incompatibles.');
+  if(status==='documented')external++;
+ }
+ return {external,privateCount:proposals.size,total:rows.length,vocabularyCount:vocabulary.items.length};
+}
+export async function verifyCVPackage(data){
+ if(data?.schema!=='kibotos/cv-2027/v1'||await sha256Text(JSON.stringify(data))!=='dce0ab394d3333eb263132a713383996cf5d9054b4c5d7245d82a89a28d13f81')
+  throw Error('Se necesita el paquete completo Kibotos_CV_2027.json sin modificaciones. Para otros archivos usa las importaciones individuales.');
+ return data.readings;
 }
