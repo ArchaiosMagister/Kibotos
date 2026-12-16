@@ -920,6 +920,24 @@ export function makeWordReader(texts,t,inventory,runs){
  const projection=inventory.projections.find(p=>p.textId===t.id);
  const coverage=morphologyCoverage(inventory,runs);
  const byId=new Map(coverage.rows.map(r=>[r.id,r]));
+ const links=new Map();
+ const unit=projection&&inventory.units.find(u=>JSON.stringify([u.key,u.textSha256,u.tokenizer])===projection.unitId);
+ if(unit){
+  const visible=new Map(projection.tokens.map(t=>[t.occurrenceId,t]));
+  const locate=a=>visible.get(JSON.stringify([projection.unitId,a.start,a.end]));
+  for(const run of runs){
+   if(run.unitId!==projection.unitId)continue;
+   const graph=teacherSyntaxGraph(unit,run,byId);
+   if(!graph)continue;
+   for(const node of graph.nodes){
+    const from=locate(node.anchor),head=graph.heads.get(node.source.id);
+    const target=head&&locate(head.anchor);
+    if(!from||!target||!node.source.relation)continue;
+    if(!links.has(from.start))links.set(from.start,[]);
+    links.get(from.start).push({relation:node.source.relation,target,source:run.payload.source.id});
+   }
+  }
+ }
  const forms=new Map(),genitives=new Map();
  const readingKey=n=>JSON.stringify([n.lemma.normalize('NFC'),n.postag]);
  for(const r of coverage.rows){
@@ -962,7 +980,7 @@ export function makeWordReader(texts,t,inventory,runs){
    const key=JSON.stringify([e.concept,e.status,e.ranges.map(r=>[r.start,r.end])]);
    if(!evidence.has(key))evidence.set(key,e);
   }
-  return {word,status:row?morphologyStatus(row):'pending',readings:[...choices.values()],alternatives,evidence:[...evidence.values()]};
+  return {word,links:links.get(start)||[],status:row?morphologyStatus(row):'pending',readings:[...choices.values()],alternatives,evidence:[...evidence.values()]};
  };
 }
 export async function readBankWords(store,texts,t){

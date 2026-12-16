@@ -619,6 +619,9 @@ test('word reader distinguishes repeated literals and only cites documented geni
  const f=await additionalFixture('παῖς παιδός παῖς.',[['n-s---mn-','SBJ',0,'παῖς'],['n-s---mg-','ATR',1,'παῖς'],['n-s---mv-','ExD',1,'παῖς']]);
  const b=await makeTeacherMorphologyBackup(await buildTeacherMorphology(f.inventory,f.parsed,f.source,f.tree),1);
  const t=f.s.texts[0],read=makeWordReader(f.s.texts,t,f.inventory,b.runs),tokens=M.words(t.text);
+ assert.equal(read(tokens[1]).links[0].target.start,tokens[0].start);
+ assert.equal(read(tokens[1]).links[0].relation,'ATR');
+ assert.equal(read(tokens[0]).links.length,0);
  assert.equal(read(tokens[0]).readings[0].citation,'παῖς, παιδός (ὁ)');
  assert.equal(read(tokens[0]).alternatives[0].postag,'n-s---mv-');
  assert.equal(read(tokens[2]).readings[0].postag,'n-s---mv-');

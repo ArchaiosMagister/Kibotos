@@ -79,6 +79,10 @@ test('K08 imports byte-verified treebank proposals, keeps pending tokens and sur
  await reader.getByRole('button',{name:'Palabra anterior'}).click();
  await expect(reader.locator('mark')).not.toHaveText(fixture.contractWord);
  await reader.getByRole('button',{name:'Cerrar'}).click();
+ await greek.getByRole('button',{name:fixture.word,exact:true}).click();
+ await reader.getByRole('button',{name:'Ir al núcleo · '+fixture.contractWord,exact:true}).click();
+ await expect(reader.locator('mark')).toHaveText(fixture.contractWord);
+ await reader.getByRole('button',{name:'Cerrar'}).click();
  await greek.locator('button').first().click();
  await expect(reader.getByText('Sin lectura contextual',{exact:true})).toBeVisible();
  await reader.getByRole('button',{name:'Cerrar'}).click();
