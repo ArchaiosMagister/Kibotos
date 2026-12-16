@@ -72,3 +72,21 @@ test('K11 explicit question choice validates literal anchors, respects locks, an
  setCvQuestionLock(e,'a','analysis',false);
  M.replacePassageText(e.a,'ὁ λόγος ἐστὶν καλός.');assert.throws(()=>selectCvQuestion(e,'a','analysis',candidate),/ya no está/);
 });
+test('K12b literary copies, private attribution, bilingual counts and academic boundaries',async()=>{
+ const e=fixture(),t=M.makeText({title:'Ficha',author:'Autor privado',text:'ἡ γυνή.\nὁ λόγος.',genre:'poetry'});
+ const original=M.clone(t),before=M.clone(e);
+ M.setLiteraryPassage(e,t);assert.deepEqual(t,original);assert.equal(e.cvProfile.common.commentary,t.text);
+ assert.equal(e.cvProfile.common.commentaryRef,t.author);assert(!JSON.stringify(cvQuestions(e)).includes(t.author));
+ assert.deepEqual(e.a,before.a);assert.deepEqual(e.b,before.b);
+ assert.throws(()=>M.setLiteraryPassage(e,before.a.source));
+ const {cultureChoices}=await import('../src/pau-cv.mjs');
+ const c=e.cvProfile.common;c.topic='Homero';c.short1=c.short2=cultureChoices('es','short1')[0].value;
+ const first={exam:M.clone(e),date:'2026-08-31T12:00:00Z'};
+ M.setLanguage(e,'va');c.short2='Personalizada';
+ const second={exam:e,date:'2026-09-01T12:00:00Z'};
+ const rows=[first,second];const stats=M.cultureCoverage(rows,'2026-2027');
+ assert.equal(stats.total,1);assert.equal(stats.counts.get('4'),1);assert.equal(stats.custom,1);
+ assert.equal(stats.comments.get(M.exactKey(t.text)),1);
+ assert.equal(M.cultureCoverage(rows,'2025-2026').counts.get('1.1'),1);
+ first.academic={date:'2027-08-31'};assert.equal(M.cultureCoverage(rows,'2026-2027').counts.get('4'),2);
+});

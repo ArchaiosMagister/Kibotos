@@ -64,3 +64,29 @@ test('K12 culture prompts follow document language, preserve custom edits and ex
  await expect(menu('Cuestión breve 1')).toHaveValue('El teatre: tragèdia i comèdia — Condicions de representació.');
  await expect(menu('Cuestión breve 2')).toHaveValue('Mi pregunta');
 });
+
+test('K12b stable lock layout, prompt height and private literary selection',async({page})=>{
+ await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
+ await page.evaluate(async()=>{
+  const M=await import('/src/model.mjs'),F=await import('/browser-tests/workspace-fixtures.mjs'),s=await F.readFixture();
+  s.exam=M.createExamForModel('cv-2027');s.exam.a=M.passage(M.makeText({title:'Ficha',text:'ἡ γυνή.'}));
+  s.exam.cvProfile.a.analysis='γυνή';s.exam.cvProfile.common.short1='La prosa ática: la historiografía — Tucídides y Jenofonte: la guerra del Peloponeso y la Anábasis.';
+  M.addText(s,M.makeText({title:'Canto IX',text:'ἄνδρα μοι ἔννεπε.\nμοῦσα.',genre:'poetry',author:'Autor privado',work:'Odisea',reference:'IX'}));
+  await F.saveFixture(s);localStorage.setItem('kibotos:ui:zoom','1.2');
+ });
+ await page.reload();await page.getByRole('button',{name:'Δοκιμαστής',exact:true}).click();
+ const lock=page.getByRole('button',{name:'Bloqueo · Forma para análisis',exact:true});
+ const bounds=()=>lock.evaluate(n=>[...n.parentElement.children].map(c=>[c.offsetLeft,c.offsetTop,c.offsetWidth,c.offsetHeight]));
+ for(const width of [360,390,834,1194,1440]){
+  await page.setViewportSize({width,height:900});await page.evaluate(async()=>{await document.fonts.ready;window.dispatchEvent(new Event('resize'));});
+  const old=await bounds();await lock.click();expect(await bounds()).toEqual(old);
+  expect(await page.locator('.question-tools button').evaluateAll(ns=>ns.every(n=>n.scrollWidth<=n.clientWidth+2))).toBe(true);
+  expect(await page.getByLabel('Cuestión breve 1',{exact:true}).evaluate(n=>n.scrollHeight<=n.clientHeight+2)).toBe(true);
+ }
+ await page.getByRole('button',{name:'Cobertura por curso'}).click();
+ const d=page.getByRole('dialog');await expect(d.getByText('0/7 temas',{exact:true})).toBeVisible();
+ await d.getByRole('button',{name:'Cerrar'}).click();await page.getByRole('button',{name:'Elegir fragmento griego'}).click();
+ await d.locator('summary').filter({hasText:'Canto IX'}).click();await d.getByRole('button',{name:'Usar para el comentario'}).click();
+ await expect(page.getByLabel('Fragmento literario',{exact:true})).toHaveValue('ἄνδρα μοι ἔννεπε.\nμοῦσα.');
+ await expect(page.locator('main .preview').first()).not.toContainText('Autor privado');
+});

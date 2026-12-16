@@ -537,7 +537,41 @@ async function showExternalComparison(work,part,target){
   }
  }finally{s.close();}
 }
-function toCommentary(t){if(state.exam.cvProfile?.mode!=='cv-2027')throw Error('Selecciona antes el perfil PAU CV 2027 en Δοκιμαστής.');if(state.exam.cvProfile.common.commentary&&!confirm('¿Sustituir el comentario literario?'))return;mutate(s=>{s.exam.cvProfile.common.commentary=t.text;s.exam.cvProfile.common.commentaryRef=[t.author,t.work,t.reference].filter(Boolean).join(' · ');},false);nav('exam');}
+function showCultureReview(literature=false){
+ const snapshot=M.clone(state.exam),d=el('dialog',{class:'panel culture-review'}),body=div('stack');
+ const yearOf=u=>M.cultureYear(M.useMetadata(u).date);
+ let year=M.cultureYear(snapshot.date)||M.cultureYear(new Date().toLocaleDateString('sv-SE'));
+ const years=unique([year,...state.uses.map(yearOf).filter(Boolean)]).sort().reverse();
+ let query='';
+ function draw(){
+  const stats=M.cultureCoverage(state.uses,year);
+  if(literature){
+   const rows=M.queryTexts(state.texts.filter(M.isLiterary),{query});
+   body.replaceChildren(...rows.map(t=>disclosure([t.author,t.work,t.reference,t.title].filter(Boolean).join(' · '),
+    el('p',{lang:'grc',class:'greek literal'},t.text),row(chip((stats.comments.get(M.exactKey(t.text))||0)+' usos en el curso'),
+    btn('Usar para el comentario',()=>{
+     const current=state.texts.find(x=>x.id===t.id);
+     if(JSON.stringify(snapshot)!==JSON.stringify(state.exam)||JSON.stringify(current)!==JSON.stringify(t))throw Error('El borrador o la ficha ha cambiado.');
+     const c=snapshot.cvProfile.common;
+     if((c.commentary||c.commentaryRef)&&!confirm('¿Sustituir el fragmento y su referencia docente?'))return;
+     changeExam(e=>M.setLiteraryPassage(e,current),true);d.close();
+    })))));
+   if(!rows.length)body.append(p('No hay coincidencias. Puedes añadir una ficha de poesía en Banco o escribir el fragmento en el examen.','muted'));
+   return;
+  }
+  const topics=cultureChoices(snapshot.lang,'topic'),parts=cultureChoices(snapshot.lang,'short1');
+  const used=items=>items.filter(x=>stats.counts.has(x.code)).length;
+  body.replaceChildren(row(chip(stats.total+' usos registrados'),chip(used(topics)+'/7 temas'),chip(used(parts)+'/21 subapartados'),chip(stats.comments.size+' fragmentos distintos')),
+   p('De septiembre a agosto. Incluye exámenes y repasos estructurados registrados. Cada apartado cuenta una vez por uso.','muted'),
+   ...topics.map(t=>disclosure(t.code+' · '+t.value+' · '+(stats.counts.get(t.code)||0)+' desarrollos',
+    ...parts.filter(x=>x.code.startsWith(t.code+'.')).map(x=>p(x.code+' · '+x.value.slice(t.value.length+3)+' · '+(stats.counts.get(x.code)||0)+' usos')))));
+  if(stats.custom)body.append(p(stats.custom+' enunciados personalizados o antiguos sin asignar.','muted'));
+ }
+ d.append(row(h(2,literature?'Fragmentos del banco':'Cobertura de cultura'),btn('Cerrar',()=>d.close())),field('Curso académico',select(years.map(y=>[y,y]),year,v=>{year=v;draw();})));
+ if(literature)d.append(field('Buscar fragmento',el('input',{type:'search',oninput:e=>{query=e.target.value;draw();}})));
+ d.append(body);d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);draw();d.showModal();
+}
+
 // Shared grammar picker for Banco, Biblioteca and the active exam slot.
 let grammarTaxonomy=null,grammarPrefs={scope:'bank',concepts:[],mode:'all',includePending:false,query:'',author:'',work:'',origin:'',region:'',year:'',session:'',difficulty:''};
 async function getGrammarTaxonomy(){
@@ -763,6 +797,15 @@ function updateNotebookFromBank(entryId){
 let preview,examTotal;
 function changeExam(fn,redraw=false){mutate(s=>{M.assertActiveGreek2(s.exam);fn(s.exam);},redraw);}
 function changePass(fn,redraw=false){changeExam(e=>fn(e[activePass]),redraw);}
+function fitPrompts(){
+ if(page!=='exam')return;
+ for(const node of app.querySelectorAll('.auto-prompt')){
+  node.style.height='auto';
+  node.style.height=(node.scrollHeight+node.offsetHeight-node.clientHeight)+'px';
+ }
+}
+window.addEventListener('resize',fitPrompts);
+app.addEventListener('input',event=>{if(event.target.matches('.auto-prompt'))fitPrompts();});
 function renderExam(){
  if(state.exam.course!=='greek2'){
   const e=state.exam;preview=null;examTotal=null;
@@ -778,7 +821,7 @@ function renderExam(){
  const options=panel(div('section-heading',h(2,'Texto '+activePass.toUpperCase()),row(btn('A',()=>{activePass='a';render();},activePass==='a'?'primary':''),btn('B',()=>{activePass='b';render();},activePass==='b'?'primary':''))),row(btn('Banco de textos…',()=>showExamBankPicker(activePass),'primary'),btn('Buscar gramática',()=>showGrammarSearch({translationOnly:true})),pass?btn('Quitar '+activePass.toUpperCase(),()=>{if(confirm('¿Quitar este texto del examen?'))changeExam(x=>{x[activePass]=null;clearCvSlot(x,activePass);},true);},'danger'):null));
  if(pass){let syntaxValue=pass.syntax;options.append(div('meta',pass.source.author,pass.source.work,pass.source.reference,chip(tagLabel[pass.source.origin])),field('Título del pasaje',input(M.passageTitle(pass),v=>changePass(x=>{if(v.trim())x.editorialTitle=v.trim();else delete x.editorialTitle;},true))),btn('Actualizar desde el banco',()=>updateExamFromBank(activePass),'',{disabled:!state.texts.some(t=>t.id===pass.source.id)}),field('Copia editable del pasaje (el banco no cambia)',textarea(pass.text,v=>{if(v===pass.text)return;if((pass.marks.length||pass.syntax||pass.glossary.length||e.cvProfile)&&!confirm('Al editar el texto se borrarán las marcas, el glosario y las preguntas vinculadas de esta opción. ¿Continuar?')){render();return;}changeExam(x=>{M.replacePassageText(x[activePass],v);clearCvSlot(x,activePass);},true);},{class:'greek',lang:'grc',rows:5})),p('Pulsa las palabras que quieras subrayar para el análisis morfológico.','muted'),wordEditor(pass),field('Fragmento de análisis sintáctico (literal)',input(syntaxValue,v=>{changePass(x=>x.syntax=v,true);},{lang:'grc'})),h(3,'Vocabulario del pasaje'),glossEditor(pass));if(pass.source.docxImport)options.append(docxReadingInfo(pass.source));}
  const qs=e.cvProfile?cvEditor(e):panel(div('section-heading',h(2,'Preguntas comunes'),examTotal),...e.questions.map((q,i)=>div('q',field('Enunciado '+(i+1),input(q.prompt,v=>changeExam(x=>x.questions[i].prompt=v))),field('Puntos',input(q.points,v=>changeExam(x=>x.questions[i].points=Number(v)),{type:'number',step:'0.25',min:'0',max:'10'})),btn('Quitar',()=>changeExam(x=>{if(x.questions.length===1)throw Error('Debe existir alguna pregunta.');x.questions.splice(i,1);},true),'danger'),textarea(q.body,v=>changeExam(x=>x.questions[i].body=v),{rows:2,placeholder:'Subpreguntas o ejercicios concretos (sin soluciones)'}))),btn('Añadir pregunta',()=>changeExam(x=>x.questions.push({kind:'custom',prompt:'Nueva pregunta',points:0,body:''}),true)),field('Instrucciones generales',textarea(e.common,v=>changeExam(x=>x.common=v),{rows:2})));
- app.append(div('section-heading',h(1,'Δοκιμαστής · Creador de exámenes'),buttons),div('split',div('stack',meta,options,qs),div('stack sticky',h(2,'Vista previa'),preview)));refreshPreview();
+ app.append(div('section-heading',h(1,'Δοκιμαστής · Creador de exámenes'),buttons),div('split',div('stack',meta,options,qs),div('stack sticky',h(2,'Vista previa'),preview)));refreshPreview();fitPrompts();
 }
 function showCvQuestionPicker(slot,key,label){
  const snapshot=M.clone(state.exam),pass=snapshot[slot],candidates=availableCvQuestionCandidates(snapshot,slot,key);
@@ -801,9 +844,9 @@ function cvEditor(e){
  const linked=(label,key)=>field(label,input(q[key],v=>edit(key,v),{lang:'grc',class:'greek'}));
  const assisted=(label,key,control)=>{
   const locked=cvQuestionLocked(e,slot,key),candidates=availableCvQuestionCandidates(e,slot,key),count=candidates.length,hasOther=candidates.some(c=>M.exactKey(c.value)!==M.exactKey(q[key]));
-  return div('stack',control,row(btn('Otra',()=>changeExam(x=>regenerateCvQuestion(x,slot,key),true),'',{'aria-label':'Otra · '+label,disabled:locked||!hasOther}),btn('Elegir',()=>showCvQuestionPicker(slot,key,label),'',{'aria-label':'Elegir · '+label,disabled:locked||!hasOther}),btn(locked?'Desbloquear':'Bloquear',()=>changeExam(x=>setCvQuestionLock(x,slot,key,!locked),true),'',{'aria-label':'Bloqueo · '+label,'aria-pressed':locked,disabled:!e[slot]}),chip(count+' candidatas revisadas')));
+  return div('stack',control,div('question-tools',btn('Otra',()=>changeExam(x=>regenerateCvQuestion(x,slot,key),true),'',{'aria-label':'Otra · '+label,disabled:locked||!hasOther}),btn('Elegir',()=>showCvQuestionPicker(slot,key,label),'',{'aria-label':'Elegir · '+label,disabled:locked||!hasOther}),btn(locked?'Desbloquear':'Bloquear',()=>changeExam(x=>setCvQuestionLock(x,slot,key,!locked),true),'',{'aria-label':'Bloqueo · '+label,'aria-pressed':locked,disabled:!e[slot]}),chip(count+' candidatas revisadas')));
  };
- const free=(label,key)=>field(label,textarea(c[key],v=>common(key,v),{rows:2}));
+ const free=(label,key)=>field(label,textarea(c[key],v=>common(key,v),{rows:key==='commentary'?5:2,class:'auto-prompt'}));
  const choose=(label,key)=>{
   const choices=cultureChoices(e.lang,key);
   const sibling=key==='short1'?'short2':key==='short2'?'short1':null;
@@ -819,10 +862,10 @@ function cvEditor(e){
    if(sibling)for(const option of control.options)option.disabled=!!option.value&&option.value===values[sibling];
   };
   menus.set(key,sync);sync(c);
-  return field(label,control);
+  return field(label,control,'wide-select');
  };
  const issues=div('notice');issues.id='profile-issues';
- return panel(div('section-heading',h(2,'Preguntas · '+(p0.mode==='cv-2027'?'PAU CV 2027':'modelo docente')),examTotal),h(3,'Preguntas vinculadas al texto '+slot.toUpperCase()),p('Dos alternativas de morfología (1 p.) y dos de sintaxis (1 p.). Se responde una de cada bloque.','muted'),p('Otra selecciona sólo evidencias auditadas o ratificadas de la copia exacta. El bloqueo afecta a la regeneración; la edición manual sigue disponible.','muted'),row(assisted('Forma para análisis','analysis',linked('Forma para análisis','analysis')),assisted('Forma para declinación','decline',linked('Forma para declinación','decline'))),assisted('Sintaxis · alternativa 1','syntax1',field('Sintaxis · alternativa 1',textarea(q.syntax1,v=>edit('syntax1',v),{rows:2}))),assisted('Sintaxis · alternativa 2','syntax2',field('Sintaxis · alternativa 2',textarea(q.syntax2,v=>edit('syntax2',v),{rows:2}))),h(3,'Etimología · 1 p.'),row(linked('Étimo 1 del texto','etym1'),linked('Étimo 2 del texto','etym2')),p(p0.derivationFormat==='two-roots'?'Selecciona exactamente dos étimos en total entre A y B. La alternativa inversa es común.':'Perfil histórico: dos étimos de al menos un texto. La alternativa inversa es común.','muted'),free('Helenismos: enunciado y oraciones','reverse'),free('Lista de étimos (si procede)','rootList'),h(3,'Cultura · 2 p.'),choose('Temario general','topic'),free('Tema de desarrollo (1,5 p.)','topic'),choose('Subtema 1','short1'),free('Cuestión breve 1','short1'),choose('Subtema 2','short2'),free('Cuestión breve 2','short2'),p0.mode==='cv-2027'?div('stack',h(3,'Alternativa de comentario (2 p.)'),free('Fragmento literario','commentary'),free('Referencia docente (no se exporta)','commentaryRef')):null,field('Instrucciones generales',textarea(e.common,v=>changeExam(x=>x.common=v),{rows:2})),issues);
+ return panel(div('section-heading',h(2,'Preguntas · '+(p0.mode==='cv-2027'?'PAU CV 2027':'modelo docente')),examTotal),h(3,'Preguntas vinculadas al texto '+slot.toUpperCase()),p('Dos alternativas de morfología (1 p.) y dos de sintaxis (1 p.). Se responde una de cada bloque.','muted'),p('Otra selecciona sólo evidencias auditadas o ratificadas de la copia exacta. El bloqueo afecta a la regeneración; la edición manual sigue disponible.','muted'),row(assisted('Forma para análisis','analysis',linked('Forma para análisis','analysis')),assisted('Forma para declinación','decline',linked('Forma para declinación','decline'))),assisted('Sintaxis · alternativa 1','syntax1',field('Sintaxis · alternativa 1',textarea(q.syntax1,v=>edit('syntax1',v),{rows:2}))),assisted('Sintaxis · alternativa 2','syntax2',field('Sintaxis · alternativa 2',textarea(q.syntax2,v=>edit('syntax2',v),{rows:2}))),h(3,'Etimología · 1 p.'),row(linked('Étimo 1 del texto','etym1'),linked('Étimo 2 del texto','etym2')),p(p0.derivationFormat==='two-roots'?'Selecciona exactamente dos étimos en total entre A y B. La alternativa inversa es común.':'Perfil histórico: dos étimos de al menos un texto. La alternativa inversa es común.','muted'),free('Helenismos: enunciado y oraciones','reverse'),free('Lista de étimos (si procede)','rootList'),row(h(3,'Cultura · 2 p.'),btn('Cobertura por curso',()=>showCultureReview())),choose('Temario general','topic'),free('Tema de desarrollo (1,5 p.)','topic'),choose('Subtema 1','short1'),free('Cuestión breve 1','short1'),choose('Subtema 2','short2'),free('Cuestión breve 2','short2'),p0.mode==='cv-2027'?div('stack',h(3,'Alternativa de comentario (2 p.)'),btn('Elegir fragmento griego',()=>showCultureReview(true)),free('Fragmento literario','commentary'),free('Referencia docente (no se exporta)','commentaryRef')):null,field('Instrucciones generales',textarea(e.common,v=>changeExam(x=>x.common=v),{rows:2})),issues);
 }
 function wordEditor(pass){const node=div('greek');let offset=0;M.words(pass.text).forEach((w,i)=>{node.append(pass.text.slice(offset,w.start));const b=el('button',{type:'button',class:'word','aria-pressed':pass.marks.includes(i),'aria-label':w.word,onclick:()=>safe(()=>{changePass(x=>{x.marks=x.marks.includes(i)?x.marks.filter(a=>a!==i):[...x.marks,i].sort((a,b)=>a-b);});b.setAttribute('aria-pressed',String(state.exam[activePass].marks.includes(i)));})},w.word);node.append(b);offset=w.end;});node.append(pass.text.slice(offset));return node;}
 function glossEditor(pass){let entry='',meaning='';const list=div('stack',pass.glossary.map((x,i)=>div('gloss-row',el('span',{lang:'grc'},x.entry+' — '+x.meaning),btn('Quitar',()=>changePass(z=>z.glossary.splice(i,1),true),'danger'))));const en=el('input',{lang:'grc',placeholder:'Enunciado',oninput:e=>entry=e.target.value});const me=el('input',{placeholder:'Traducción',oninput:e=>meaning=e.target.value});
@@ -1600,7 +1643,7 @@ function setPref(key,v){try{localStorage.setItem('kibotos:ui:'+key,v)}catch{}}
 document.documentElement.dataset.theme=preference('theme','light');document.documentElement.style.setProperty('--zoom',preference('zoom','1'));
 if(globalThis.ResizeObserver){const chromeObserver=new ResizeObserver(()=>{for(const [selector,name] of [['.topbar','--topbar-height'],['footer','--footer-height']]){const n=document.querySelector(selector);if(n)document.documentElement.style.setProperty(name,Math.ceil(n.getBoundingClientRect().height)+'px');}});for(const n of document.querySelectorAll('.topbar,footer'))chromeObserver.observe(n);}
 $('theme').onclick=()=>{const a=['light','dark','oled'];let next=a[(a.indexOf(document.documentElement.dataset.theme)+1)%3];document.documentElement.dataset.theme=next;setPref('theme',next);};
-$('zoom').onclick=()=>{const a=['1','1.1','1.2','0.9'];const next=a[(a.indexOf(preference('zoom','1'))+1)%a.length];document.documentElement.style.setProperty('--zoom',next);setPref('zoom',next);};
+$('zoom').onclick=()=>{const a=['1','1.1','1.2','0.9'];const next=a[(a.indexOf(preference('zoom','1'))+1)%a.length];document.documentElement.style.setProperty('--zoom',next);fitPrompts();setPref('zoom',next);};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('install').hidden=false;});
 $('install').onclick=()=>safe(async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;}else say('En iPad o iPhone: menú Compartir → Añadir a pantalla de inicio.');});
 function pendingReload(){

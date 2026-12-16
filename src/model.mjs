@@ -1,7 +1,7 @@
 import {validateTeacherReading,validateTeacherBundle,teacherMetadata} from './teacher-readings.mjs';
 import {sourceProvider} from './library-source.mjs';
 import {validateArchiveDocument,validateArchiveBundle} from './pau-archive.mjs';
-import {localizeCulture,validateCvProfile,cvQuestions,cvProfileErrors,makeCvProfile} from './pau-cv.mjs';
+import {cultureChoices,localizeCulture,validateCvProfile,cvQuestions,cvProfileErrors,makeCvProfile} from './pau-cv.mjs';
 // Kibotos K01: domain model; no DOM and no dependency on the Latin bank.
 export const SCHEMA='kibotos/v1';
 export const KEY='kibotos:v1:workspace';
@@ -289,4 +289,39 @@ export function legacyExampleCandidates(state,examples,notebooks=[]){
  for(const c of state.collections)for(const id of c.members)protectedIds.add(id);
  for(const b of notebooks)for(const r of b.revisions)for(const e of [...r.content.entries,...r.content.discarded.map(d=>d.entry)])protect(e.passage);
  return state.texts.filter(t=>t.origin==='library'&&!protectedIds.has(t.id)&&!protectedTexts.has(exactKey(t.text))&&keys.has(key(t)));
+}
+
+// September through August, using the corrected academic date when available.
+export function cultureYear(date){
+ if(!validAcademicDate(date))return '';
+ const start=Number(date.slice(0,4))-(Number(date.slice(5,7))<9?1:0);
+ return start+'-'+(start+1);
+}
+export function cultureCoverage(uses,year){
+ const counts=new Map(),comments=new Map();let total=0,custom=0;
+ const catalogs=['topic','short1'].map(key=>new Map(['es','va'].flatMap(lang=>cultureChoices(lang,key).map(x=>[exactKey(x.value),x.code]))));
+ for(const u of uses){
+  const e=u.exam,c=e.cvProfile?.common;
+  if(!year||!c||e.course!=='greek2'||cultureYear(useMetadata(u).date)!==year)continue;
+  total++;
+  const codes=new Set();
+  for(const key of ['topic','short1','short2']){
+   const value=exactKey(c[key]);if(!value)continue;
+   const code=catalogs[key==='topic'?0:1].get(value);
+   if(code)codes.add(code);else custom++;
+  }
+  for(const code of codes)counts.set(code,(counts.get(code)||0)+1);
+  if(e.cvProfile.mode==='cv-2027'&&c.commentary.trim()){
+   const key=exactKey(c.commentary);
+   comments.set(key,(comments.get(key)||0)+1);
+  }
+ }
+ return {year,total,custom,counts,comments};
+}
+export function setLiteraryPassage(e,t){
+ assertActiveGreek2(e);validateText(t);
+ ensure(e.cvProfile?.mode==='cv-2027'&&isLiterary(t),'Selecciona una ficha literaria para el comentario PAU.');
+ ensure(t.text.length<=20000,'El fragmento supera el límite de la pregunta.');
+ const ref=[t.author,t.work,t.reference].filter(Boolean).join(' · ')||t.title;
+ Object.assign(e.cvProfile.common,{commentary:t.text,commentaryRef:ref});
 }

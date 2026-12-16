@@ -304,3 +304,20 @@ select{max-width:100%;text-overflow:ellipsis}
   .q>.danger{padding-inline:.4rem}
  }
 }
+
+@media screen {
+ .question-tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;min-width:0}
+ .question-tools>button{width:100%;min-width:0;overflow-wrap:anywhere}
+ .question-tools>button:nth-child(3),.question-tools>.chip{grid-column:1/-1}
+ .question-tools>button:nth-child(3){min-height:2.7rem}
+ .question-tools>.chip{justify-self:start;white-space:normal;overflow-wrap:anywhere}
+ .auto-prompt{max-height:42vh;overflow-y:auto;overflow-wrap:anywhere}
+ .culture-review{width:min(48rem,95vw);max-height:90vh;overflow:auto}
+ .culture-review .literal{white-space:pre-wrap}
+ .culture-review,.preview,.greek,.item,.chip,dialog summary{overflow-wrap:anywhere;min-width:0}
+ .stack:has(>.question-tools){container-type:inline-size}
+ @container (min-width:19rem){
+  .question-tools{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(8rem,1.3fr)}
+  .question-tools>button:nth-child(3){grid-column:auto}
+ }
+}
