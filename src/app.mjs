@@ -10,7 +10,7 @@ import {prepareTeacherMorphology,morphologyCoverage,morphologyStatus,filterMorph
 import {describeExternalPostag} from './teacher-morphology-record.mjs';
 import {unitVersionKey} from './analysis-records.mjs';
 import {sha256Text} from './corpus-units.mjs';
-import {historicalVocabulary,privateReaderStore,readBankWords,validateTaxonomy,filterConcepts,stateLabel,searchBankGrammar,searchExternalGrammar,searchTeacherGrammar,readTeacherGrammarAudit,ratifiedTag} from './grammar-search.mjs';
+import {inspectCVPackage,verifyCVPackage,historicalVocabulary,privateReaderStore,readBankWords,validateTaxonomy,filterConcepts,stateLabel,searchBankGrammar,searchExternalGrammar,searchTeacherGrammar,readTeacherGrammarAudit,ratifiedTag} from './grammar-search.mjs';
 import {teacherScopeLabel,verifyTeacherBundle,teacherCorpusGroups,teacherCorpusKey} from './teacher-readings.mjs';
 import {clearCvSlot,cvProfileErrors,cultureChoices,cvQuestionLocked,setCvQuestionLock,PROFILES} from './pau-cv.mjs';
 import {cvQuestionCandidates,regenerateCvQuestion,availableCvQuestionCandidates,selectCvQuestion,rankExamPassages,examPassageComparison,examPassageOverlap} from './exam-selection.mjs';
@@ -122,9 +122,10 @@ function renderBank(){
   fields.push(field('Corpus docente',select([['','Todos'],...groups.map(g=>[g.key,g.author+' · '+g.work])],filters.teacherCorpus,v=>{filters.teacherCorpus=v;if(v)filters.origin='teacher';else filters.teacherScope='';bankOffset=0;bankReveal=false;render();})));
   fields.push(field('Ámbito docente',select([['','Todos'],['translation-candidate','Traducción'],['context-with-translation','Contexto traducido'],['mixed-context-and-reading','Original mixto']],filters.teacherScope,v=>setFilter('teacherScope',v))));
  }
- const more=disclosure('Más opciones del banco',row(btn('Crear colección',newCollection),btn('Copias parciales',showBankPartial),btn('Importar Word',pickTeacherDocx),btn('Importar lecturas docentes',()=>pickFile(showTeacherCorpusImport)),state.texts.some(t=>t.origin==='library'&&!t.tags.length&&t.difficulty==='?')?btn('Retirar fichas iniciales',showLegacyExamples):null));
+ const loadCV=btn('Cargar corpus PAU CV 2027',()=>pickFile(async data=>showTeacherCorpusImport(await verifyCVPackage(data),data)));
+ const more=disclosure('Más opciones del banco',row(...(state.texts.length?[loadCV]:[]),btn('Crear colección',newCollection),btn('Copias parciales',showBankPartial),btn('Importar Word',pickTeacherDocx),btn('Importar lecturas docentes',()=>pickFile(showTeacherCorpusImport)),state.texts.some(t=>t.origin==='library'&&!t.tags.length&&t.difficulty==='?')?btn('Retirar fichas iniciales',showLegacyExamples):null));
  app.append(div('section-heading',h(1,'Banco de textos'),row(btn('Nuevo texto',()=>{if(selectBank('new'))render();},'primary'),btn('Buscador gramatical',()=>showGrammarSearch()))),
-  div('split bank-layout'+(!state.texts.length?(selected==='new'?' bank-empty-new':' bank-empty'):''),panel(groups.length?teacherCorpusPanel(groups):null,state.texts.length?search:null,state.texts.length?disclosure('Filtros',div('filters',fields),btn('Limpiar filtros',()=>{for(const k of Object.keys(filters))filters[k]='';bankOffset=0;bankReveal=false;render();})):null,bankList,more),bankDetail));
+  div('split bank-layout'+(!state.texts.length?(selected==='new'?' bank-empty-new':' bank-empty'):''),panel(groups.length?teacherCorpusPanel(groups):null,state.texts.length?search:loadCV,state.texts.length?disclosure('Filtros',div('filters',fields),btn('Limpiar filtros',()=>{for(const k of Object.keys(filters))filters[k]='';bankOffset=0;bankReveal=false;render();})):null,bankList,more),bankDetail));
  renderBankList();renderBankDetail();
 }
 function teacherCorpusPanel(groups){
@@ -139,25 +140,50 @@ function teacherCorpusPanel(groups){
   disclosure('Obras del corpus',...groups.map(g=>div('item',row(btn(g.author+' · '+g.work,()=>selectCorpus(g.key,'')),btn('Traducción ('+g.candidates+')',()=>selectCorpus(g.key,'translation-candidate'))),p(g.originals+' originales · '+g.context+' contextos · '+g.mixed+' mixtos · '+g.extracts+' extractos','muted'),g.unanchored?p(g.unanchored+' fichas sin ancla de párrafo; conserva el testimonio de origen.','muted'):null))),
   p('Selección de tu edición docente. No es una certificación independiente del repertorio oficial.','muted'));
 }
-async function showTeacherCorpusImport(raw){
+async function showTeacherCorpusImport(raw,pack=null){
+ if(bankDraftDirty())throw Error('Guarda o descarta los cambios de la ficha antes de importar.');
  requireSavedAcademic();workspace.assertWritable();
  const bundle=await verifyTeacherBundle(raw),snapshot=await workspace.flush();
  requireSavedAcademic();await workspace.assertSnapshot(snapshot.revision);
  const initial=state,draft=M.clone(snapshot.state),report=M.importTeacherReadings(draft,bundle),groups=teacherCorpusGroups(draft.texts.filter(t=>t.teacherReading?.document.id===bundle.document.id));
+ const inventory=pack?await buildTeacherInventory(draft.texts.filter(t=>t.teacherReading?.document.id===bundle.document.id)):null;
+ const stats=pack?await inspectCVPackage(pack,inventory):null;
+ const progress=p('','notice');
+ const replace=pack&&(localStorage.getItem(vocabularyKey)!==null||readerOverlay.present());
+ const include=el('input',{type:'checkbox'});
  const d=el('dialog',{class:'panel',style:'width:min(760px,95vw);max-height:90vh;overflow:auto'});
  let busy=false;
  const cancel=btn('Cancelar',()=>{if(!busy)d.close();});
- const apply=btn('Incorporar lecturas',async()=>{
+ const apply=btn(pack?'Instalar corpus':'Incorporar lecturas',async()=>{
   if(busy)return;requireSavedAcademic();workspace.assertWritable();busy=true;apply.disabled=true;cancel.disabled=true;
   try{
    await workspace.assertSnapshot(snapshot.revision);
    if(state!==initial)throw Error('El banco ha cambiado; repite la revisión.');
-   store(draft);await workspace.flush();
+   const extras=pack&&include.checked;
+   if(pack){
+    progress.textContent='Verificando y fusionando análisis…';
+    const db=await openAnalysisStore();
+    try{await db.importBackup(pack.analysis,{acceptReviews:false});}finally{db.close();}
+    progress.textContent='Análisis guardados. Si se interrumpe la carga, puedes repetirla sin duplicar fichas.';
+    await workspace.assertSnapshot(snapshot.revision);
+    if(state!==initial||bankDraftDirty())throw Error('Ha cambiado el banco. Repite la importación.');
+   }
+   if(report.added){store(draft);await workspace.flush();}
+   let warning='';
+   if(pack){
+    try{
+     if(extras||!readerOverlay.present())readerOverlay.save(pack.proposals,inventory);
+     if(extras||localStorage.getItem(vocabularyKey)===null)localStorage.setItem(vocabularyKey,JSON.stringify(pack.vocabulary));
+    }catch{warning=' No se completó el guardado de propuestas y vocabulario. Comprueba el espacio disponible y repite la carga.';}
+   }
+
    for(const k of Object.keys(filters))filters[k]='';filters.origin='teacher';selected='';bankDraft=null;bankOffset=0;bankReveal=false;
-   d.close();nav('bank');say(report.added+' lecturas añadidas; '+report.existing+' ya presentes. Originales intactos.');
+   d.close();nav('bank');say(report.added+' lecturas añadidas; '+report.existing+' ya presentes.'+(pack?(replace&&!extras?' Se conservaron los datos privados previos.':' Corpus instalado.')+warning:' Originales intactos.'),!!warning);
   }finally{busy=false;apply.disabled=false;cancel.disabled=false;}
- },'primary',{disabled:!report.added});
+ },'primary',{disabled:!pack&&!report.added});
  d.append(row(h(2,'Revisar corpus docente'),cancel),p(bundle.document.filename+' · '+bundle.document.profile,'muted'),p(report.added+' nuevas · '+report.existing+' existentes · '+report.candidates+' candidatas de traducción'),
+  ...(pack?[p('Paquete PAU CV 2027 · '+stats.total+' apariciones de traducción · '+stats.external+' anotaciones externas · '+stats.privateCount+' propuestas de IA · '+stats.vocabularyCount+' entradas históricas.'),
+   ...(replace?[el('label',{},include,' Sustituir las propuestas privadas y el vocabulario de 2020–2021 por los del paquete')]:[]),progress]:[]),
   ...groups.map(g=>panel(h(3,g.author+' · '+g.work),p(g.originals+' originales · '+g.candidates+' candidatos · '+g.context+' contextos · '+g.mixed+' mixtos · '+g.extracts+' extractos'))),
   p('Los originales y las referencias se conservan íntegros. Los contextos traducidos y los originales mixtos no son seleccionables como traducción; los extractos se verifican contra su párrafo original. El archivo se importa sólo al dispositivo.','notice'),
   apply);
