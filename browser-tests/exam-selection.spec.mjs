@@ -16,15 +16,28 @@ test('regenerate and lock one CV question; preview and replace only B from filte
  await page.reload();await page.getByRole('button',{name:'Δοκιμαστής',exact:true}).click();
  await page.getByRole('button',{name:'Otra · Forma para análisis',exact:true}).click();await expect(page.getByLabel('Forma para análisis',{exact:true})).toHaveValue('λόγος');
  await page.getByRole('button',{name:'Otra · Forma para análisis',exact:true}).click();await expect(page.getByLabel('Forma para análisis',{exact:true})).toHaveValue('ἐστὶ');
+ await page.getByRole('button',{name:'Elegir · Forma para análisis',exact:true}).click();
+ const chooser=page.getByRole('dialog');
+ await expect(chooser.locator('mark').filter({hasText:'θεὸς'})).toBeVisible();
+ await chooser.getByRole('button',{name:'θεὸς',exact:true}).click();
+ await expect(page.getByLabel('Forma para análisis',{exact:true})).toHaveValue('θεὸς');
+ await page.getByRole('button',{name:'Elegir · Forma para análisis',exact:true}).click();
+ await chooser.getByRole('button',{name:'ἐστὶ',exact:true}).click();
+ await expect(page.getByLabel('Forma para análisis',{exact:true})).toHaveValue('ἐστὶ');
  await page.getByRole('button',{name:'Bloqueo · Forma para análisis',exact:true}).click();
  await expect(page.getByRole('button',{name:'Otra · Forma para análisis',exact:true})).toBeDisabled();
  await expect(page.getByRole('button',{name:'Bloqueo · Forma para análisis',exact:true})).toHaveAttribute('aria-pressed','true');
  const before=await read();expect(before.cvProfile.b.analysis).toBe('γυνή');
  await page.getByRole('button',{name:'B',exact:true}).click();
  await page.getByRole('button',{name:'Banco de textos…',exact:true}).click();
- const d=page.getByRole('dialog');await d.getByLabel('Buscar',{exact:true}).fill('Ficha B nueva');
+ const d=page.getByRole('dialog');
+ await d.getByLabel('Ordenar por equilibrio',{exact:true}).check();
+ await d.getByLabel('Excluir solapamientos',{exact:true}).check();
+ await expect(d.getByRole('button',{name:'Ficha A revisada',exact:true})).toHaveCount(0);
+ await d.getByLabel('Buscar',{exact:true}).fill('Ficha B nueva');
  await d.getByRole('button',{name:'Ficha B nueva',exact:true}).click();
  await expect(d.getByText('οἱ ἄνδρες φεύγουσι.',{exact:true})).toBeVisible();
+ await expect(d.getByText('Diferencia: 4 palabras',{exact:true})).toBeVisible();
  expect(await read()).toEqual(before);
  page.once('dialog',x=>x.accept());await d.getByRole('button',{name:'Incorporar como B',exact:true}).click();
  await expect(d).toHaveCount(0);const after=await read();
@@ -34,3 +47,4 @@ test('regenerate and lock one CV question; preview and replace only B from filte
  await page.reload();await page.getByRole('button',{name:'Δοκιμαστής',exact:true}).click();
  await page.getByRole('button',{name:'A',exact:true}).click();await expect(page.getByRole('button',{name:'Otra · Forma para análisis',exact:true})).toBeDisabled();
 });
+

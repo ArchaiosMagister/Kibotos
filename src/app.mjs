@@ -13,7 +13,7 @@ import {sha256Text} from './corpus-units.mjs';
 import {validateTaxonomy,filterConcepts,stateLabel,searchBankGrammar,searchExternalGrammar,searchTeacherGrammar,readTeacherGrammarAudit,ratifiedTag} from './grammar-search.mjs';
 import {teacherScopeLabel,verifyTeacherBundle,teacherCorpusGroups,teacherCorpusKey} from './teacher-readings.mjs';
 import {clearCvSlot,cvProfileErrors,TOPICS,cvQuestionLocked,setCvQuestionLock,PROFILES} from './pau-cv.mjs';
-import {cvQuestionCandidates,regenerateCvQuestion} from './exam-selection.mjs';
+import {cvQuestionCandidates,regenerateCvQuestion,availableCvQuestionCandidates,selectCvQuestion,rankExamPassages,examPassageComparison,examPassageOverlap} from './exam-selection.mjs';
 import {planPassageBankUpdate,planExamBankUpdate,approveExamBankUpdate} from './editorial-update.mjs';
 import {createEditorWorkspace} from './workspace-editor.mjs';
 import {AUTHORITY_KEY} from './workspace-transition.mjs';
@@ -460,7 +460,7 @@ async function toExam(t,slot){
  const initial=state.exam;await refreshNotebookUsed();if(state.exam!==initial)throw Error('El borrador ha cambiado; repite la selección.');
  const count=academicUseCount(t);if(count&&!confirm('Este texto tiene '+count+' usos académicos registrados. ¿Reutilizarlo?')){if(page==='exam')render();return;}
  const other=initial[slot==='a'?'b':'a'];
- if(other&&(other.source.id===t.id||M.exactKey(other.source.text)===M.exactKey(t.text)||M.exactKey(other.text)===M.exactKey(t.text))&&!confirm('Este mismo pasaje aparece en la otra opción. ¿Incorporarlo también aquí?')){if(page==='exam')render();return;}
+ if(examPassageOverlap(t,other)&&!confirm('Este pasaje coincide o se solapa con la otra opción. ¿Incorporarlo también aquí?')){if(page==='exam')render();return;}
  if(initial[slot]&&!confirm('¿Sustituir el texto '+slot.toUpperCase()+' y sus preguntas vinculadas, incluidos sus bloqueos?')){if(page==='exam')render();return;}
  mutate(s=>{s.exam[slot]=M.passage(t);clearCvSlot(s.exam,slot);},false);activePass=slot;nav('exam');return true;
 }
@@ -468,14 +468,22 @@ async function showExamBankPicker(slot){
  const initial=state.exam;await refreshNotebookUsed();
  if(page!=='exam'||state.exam!==initial)return;
  const d=el('dialog',{class:'panel',style:'width:min(1050px,96vw);max-height:90vh;overflow:auto'}),list=div('list'),detail=div('stack'),summary=p('','muted');
- const prefs={query:'',author:'',origin:'',difficulty:'',unusedOnly:true};let chosen='',limit=80;
+ const prefs={query:'',author:'',origin:'',difficulty:'',unusedOnly:true};let chosen='',limit=80,balanced=false,excludeOverlap=false;
+ const other=initial[slot==='a'?'b':'a'];
  const q=el('input',{type:'search',placeholder:'Autor, obra, título, griego',oninput:e=>{prefs.query=e.target.value;limit=80;draw();}});
  const eligible=()=>state.texts.filter(M.isTranslationEligible);
  const selectFilter=(label,key,values)=>field(label,select([['','Todos'],...values],'',v=>{prefs[key]=v;limit=80;draw();}));
  function drawDetail(t){
   detail.replaceChildren();
   if(!t){detail.append(p(state.texts.length?'Selecciona una ficha para previsualizarla.':'El banco está vacío. Crea un texto propio o guarda un pasaje desde Biblioteca.','muted'));return;}
-  const uses=academicUseCount(t);
+  const uses=academicUseCount(t),comparison=examPassageComparison(t,other);
+  const metrics=[chip(comparison.length+' palabras'),other?chip('Diferencia: '+comparison.lengthDelta+' palabras'):null,other?chip(comparison.difficultyDelta===null?'Dificultad sin cotejar':comparison.difficultyDelta===0?'Misma dificultad registrada':'Dificultad registrada distinta'):null];
+  detail.append(row(...metrics));if(comparison.overlap)detail.append(p('Coincide o se solapa con la otra opción.','notice'));
+  if(initial.cvProfile){
+   const sample={...initial,[slot]:M.passage(t)};
+   const counts=['analysis','decline','syntax1'].map(key=>cvQuestionCandidates(sample,slot,key).length);
+   detail.append(p('Evidencias revisadas: '+counts[0]+' análisis · '+counts[1]+' declinación · '+counts[2]+' sintaxis','muted'));
+  }
   detail.append(h(3,t.title),div('meta',t.author,t.work,t.reference,chip(tagLabel[t.origin]),chip('Dificultad '+t.difficulty)),p(t.text,'greek'),uses?row(chip('Usos anteriores: '+uses),btn('Ver usos anteriores',()=>showAcademicUses(t))):null,
    btn('Incorporar como '+slot.toUpperCase(),async()=>{
     if(state.exam!==initial)throw Error('El borrador ha cambiado; abre de nuevo el selector.');
@@ -485,14 +493,14 @@ async function showExamBankPicker(slot){
    },'primary'));
  }
  function draw(){
-  const found=M.queryTexts(eligible(),prefs).filter(t=>!prefs.unusedOnly||!academicUseCount(t));
+  const found=rankExamPassages(M.queryTexts(eligible(),prefs).filter(t=>!prefs.unusedOnly||!academicUseCount(t)),other,{balanced,excludeOverlap}).map(x=>x.text);
   if(!found.some(t=>t.id===chosen))chosen='';
   summary.textContent=found.length+' fichas · '+Math.min(found.length,limit)+' visibles';
-  list.replaceChildren(...found.slice(0,limit).map(t=>div('item'+(chosen===t.id?' selected':''),row(btn(t.title,()=>{chosen=t.id;draw();}),academicUseCount(t)?chip('Utilizado'):null),p([t.author,t.work,t.reference].filter(Boolean).join(' · '),'muted'))));
+  list.replaceChildren(...found.slice(0,limit).map(t=>div('item'+(chosen===t.id?' selected':''),row(btn(t.title,()=>{chosen=t.id;draw();}),academicUseCount(t)?chip('Utilizado'):null),p([t.author,t.work,t.reference,M.words(t.text).length+' palabras'].filter(Boolean).join(' · '),'muted'))));
   if(found.length>limit)list.append(btn('Mostrar más',()=>{limit+=80;draw();}));
   drawDetail(found.find(t=>t.id===chosen));
  }
- d.append(row(h(2,'Banco de textos · opción '+slot.toUpperCase()),btn('Cerrar',()=>d.close())),field('Buscar',q),row(selectFilter('Autor','author',unique(eligible().map(t=>t.author)).map(v=>[v,v])),selectFilter('Procedencia','origin',Object.entries(tagLabel)),selectFilter('Dificultad','difficulty',[['?','Sin revisar'],['B','Básica'],['M','Media'],['A','Alta']])),el('label',{class:'row'},el('input',{type:'checkbox',style:'width:auto',checked:true,onchange:e=>{prefs.unusedOnly=e.target.checked;limit=80;draw();}}),'Excluir utilizados'),summary,div('split',panel(list),panel(detail)));
+ d.append(row(h(2,'Banco de textos · opción '+slot.toUpperCase()),btn('Cerrar',()=>d.close())),field('Buscar',q),row(selectFilter('Autor','author',unique(eligible().map(t=>t.author)).map(v=>[v,v])),selectFilter('Procedencia','origin',Object.entries(tagLabel)),selectFilter('Dificultad','difficulty',[['?','Sin revisar'],['B','Básica'],['M','Media'],['A','Alta']])),el('label',{class:'row'},el('input',{type:'checkbox',style:'width:auto',checked:true,onchange:e=>{prefs.unusedOnly=e.target.checked;limit=80;draw();}}),'Excluir utilizados'),other?row(el('label',{class:'row'},el('input',{type:'checkbox',style:'width:auto',onchange:e=>{balanced=e.target.checked;limit=80;draw();}}),'Ordenar por equilibrio'),el('label',{class:'row'},el('input',{type:'checkbox',style:'width:auto',onchange:e=>{excludeOverlap=e.target.checked;limit=80;draw();}}),'Excluir solapamientos')):null,other?p('Otra opción: '+M.words(other.text).length+' palabras · dificultad '+other.source.difficulty+'. El orden usa dificultad registrada y extensión; no estima la dificultad filológica.','muted'):null,summary,div('split',panel(list),panel(detail)));
  d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);draw();d.showModal();
 }
 let libList,libPreview,libStatus,libSearch,libLayout;
@@ -772,14 +780,24 @@ function renderExam(){
  const qs=e.cvProfile?cvEditor(e):panel(div('section-heading',h(2,'Preguntas comunes'),examTotal),...e.questions.map((q,i)=>div('q',field('Enunciado '+(i+1),input(q.prompt,v=>changeExam(x=>x.questions[i].prompt=v))),field('Puntos',input(q.points,v=>changeExam(x=>x.questions[i].points=Number(v)),{type:'number',step:'0.25',min:'0',max:'10'})),btn('Quitar',()=>changeExam(x=>{if(x.questions.length===1)throw Error('Debe existir alguna pregunta.');x.questions.splice(i,1);},true),'danger'),textarea(q.body,v=>changeExam(x=>x.questions[i].body=v),{rows:2,placeholder:'Subpreguntas o ejercicios concretos (sin soluciones)'}))),btn('Añadir pregunta',()=>changeExam(x=>x.questions.push({kind:'custom',prompt:'Nueva pregunta',points:0,body:''}),true)),field('Instrucciones generales',textarea(e.common,v=>changeExam(x=>x.common=v),{rows:2})));
  app.append(div('section-heading',h(1,'Δοκιμαστής · Creador de exámenes'),buttons),div('split',div('stack',meta,options,qs),div('stack sticky',h(2,'Vista previa'),preview)));refreshPreview();
 }
+function showCvQuestionPicker(slot,key,label){
+ const snapshot=M.clone(state.exam),pass=snapshot[slot],candidates=availableCvQuestionCandidates(snapshot,slot,key);
+ if(!pass||cvQuestionLocked(snapshot,slot,key)||!candidates.length)throw Error('No hay candidatas disponibles.');
+ const d=el('dialog',{class:'panel',style:'width:min(820px,95vw);max-height:90vh;overflow:auto'});
+ d.append(row(h(2,label+' · texto '+slot.toUpperCase()),btn('Cerrar',()=>d.close())),
+  ...candidates.map(c=>div('item',el('p',{lang:'grc',class:'greek'},pass.text.slice(Math.max(0,c.start-60),c.start),el('mark',{},c.fragment),pass.text.slice(c.end,c.end+60)),
+   row(btn(c.value,()=>{if(JSON.stringify(snapshot)!==JSON.stringify(state.exam))throw Error('El borrador ha cambiado; repite la selección.');
+    changeExam(x=>selectCvQuestion(x,slot,key,c),true);d.close();},'',{disabled:c.value===snapshot.cvProfile[slot][key]})))));
+ d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();
+}
 function cvEditor(e){
  const p0=e.cvProfile,c=p0.common,slot=activePass,q=p0[slot];
  const edit=(key,v)=>changeExam(x=>x.cvProfile[slot][key]=v);
  const common=(key,v)=>changeExam(x=>x.cvProfile.common[key]=v);
  const linked=(label,key)=>field(label,input(q[key],v=>edit(key,v),{lang:'grc',class:'greek'}));
  const assisted=(label,key,control)=>{
-  const locked=cvQuestionLocked(e,slot,key),count=cvQuestionCandidates(e,slot,key).length;
-  return div('stack',control,row(btn('Otra',()=>changeExam(x=>regenerateCvQuestion(x,slot,key),true),'',{'aria-label':'Otra · '+label,disabled:locked||!count}),btn(locked?'Desbloquear':'Bloquear',()=>changeExam(x=>setCvQuestionLock(x,slot,key,!locked),true),'',{'aria-label':'Bloqueo · '+label,'aria-pressed':locked,disabled:!e[slot]}),chip(count+' candidatas revisadas')));
+  const locked=cvQuestionLocked(e,slot,key),candidates=availableCvQuestionCandidates(e,slot,key),count=candidates.length,hasOther=candidates.some(c=>M.exactKey(c.value)!==M.exactKey(q[key]));
+  return div('stack',control,row(btn('Otra',()=>changeExam(x=>regenerateCvQuestion(x,slot,key),true),'',{'aria-label':'Otra · '+label,disabled:locked||!hasOther}),btn('Elegir',()=>showCvQuestionPicker(slot,key,label),'',{'aria-label':'Elegir · '+label,disabled:locked||!hasOther}),btn(locked?'Desbloquear':'Bloquear',()=>changeExam(x=>setCvQuestionLock(x,slot,key,!locked),true),'',{'aria-label':'Bloqueo · '+label,'aria-pressed':locked,disabled:!e[slot]}),chip(count+' candidatas revisadas')));
  };
  const free=(label,key)=>field(label,textarea(c[key],v=>common(key,v),{rows:2}));
  const choose=(label,key,values)=>field(label,select([['','Elegir del temario'],...values.map(v=>[v,v])],'',v=>{if(v)changeExam(x=>x.cvProfile.common[key]=v,true);}));

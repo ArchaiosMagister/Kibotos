@@ -37,3 +37,38 @@ test('locks from old files are optional and malformed locks fail validation',()=
  e.cvProfile.locks={a:{unknown:true}};assert.throws(()=>M.validateExam(e));
  e.cvProfile.locks={a:{analysis:false}};assert.throws(()=>M.validateExam(e));
 });
+
+
+test('K11 ranks by reviewed difficulty and Greek word count, identifies original overlap and preserves input',async()=>{
+ const {rankExamPassages,examPassageOverlap}=await import('../src/exam-selection.mjs');
+ const e=fixture();e.a.source.difficulty='M';
+ const t=(title,text,difficulty='M',genre='prose')=>M.makeText({title,text,difficulty,genre});
+ const shorter=t('Short','ἄνδρες φεύγουσι.');
+ const similar=t('Similar','ὁ παῖς ἐστὶ σοφός. ἡ μήτηρ μένει.');
+ const unknown=t('Unknown',similar.text,'?');
+ const overlap=t('Overlap','ὁ λόγος ἐστὶ καλός.');
+ const poetry=t('Poetry',similar.text,'M','poetry');
+ const texts=[shorter,unknown,overlap,poetry,similar],before=M.clone(texts),saved=M.clone(e);
+ assert.deepEqual(rankExamPassages(texts,e.a,{balanced:true,excludeOverlap:true}).map(r=>r.text.title),['Similar','Short','Unknown']);
+ assert.deepEqual(rankExamPassages(texts,e.a).map(r=>r.text.title),['Short','Unknown','Overlap','Similar']);
+ assert.equal(rankExamPassages([unknown],e.a)[0].difficultyDelta,null);
+ assert(examPassageOverlap(overlap,e.a));assert(!examPassageOverlap(t('Partial token','λόγ'),e.a));
+ M.replacePassageText(e.a,'ἄνδρες φεύγουσι.');
+ assert(examPassageOverlap(overlap,e.a));assert(examPassageOverlap(shorter,e.a));
+ assert.deepEqual(texts,before);assert.equal(saved.a.text,saved.a.source.text);
+});
+test('K11 explicit question choice validates literal anchors, respects locks, and leaves other fields untouched',async()=>{
+ const {availableCvQuestionCandidates,selectCvQuestion}=await import('../src/exam-selection.mjs');
+ const e=fixture();e.cvProfile.a.decline='καλός';e.cvProfile.b.analysis='γυνή';e.cvProfile.common.topic='Tema';
+ const pool=availableCvQuestionCandidates(e,'a','analysis');
+ assert(!pool.some(x=>x.value==='καλός'));
+ const candidate=pool.find(x=>x.value==='θεὸς'),before=M.clone(e);
+ assert.throws(()=>selectCvQuestion(e,'a','analysis',{...candidate,start:candidate.start+1}));
+ assert.deepEqual(e,before);
+ selectCvQuestion(e,'a','analysis',candidate);before.cvProfile.a.analysis=candidate.value;
+ assert.deepEqual(e,before);
+ setCvQuestionLock(e,'a','analysis',true);
+ assert.throws(()=>selectCvQuestion(e,'a','analysis',candidate),/bloqueada/);
+ setCvQuestionLock(e,'a','analysis',false);
+ M.replacePassageText(e.a,'ὁ λόγος ἐστὶν καλός.');assert.throws(()=>selectCvQuestion(e,'a','analysis',candidate),/ya no está/);
+});
