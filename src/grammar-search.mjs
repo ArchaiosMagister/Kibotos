@@ -1008,6 +1008,15 @@ export function makeWordReader(texts,t,inventory,runs,overlay=new Map()){
    }
   }
  }
+ const dependents=new Map();
+ for(const from of projection?.tokens||[]){
+  if(uncertain.has(from.start))continue;
+  for(const link of links.get(from.start)||[]){
+   const key=link.target.start;
+   if(!dependents.has(key))dependents.set(key,[]);
+   dependents.get(key).push({...link,target:from});
+  }
+ }
  const forms=new Map(),genitives=new Map();
  const readingKey=n=>JSON.stringify([n.lemma.normalize('NFC'),n.postag]);
  for(const r of coverage.rows){
@@ -1051,7 +1060,7 @@ export function makeWordReader(texts,t,inventory,runs,overlay=new Map()){
    if(!evidence.has(key))evidence.set(key,e);
   }
   const candidate=row&&!choices.size&&row.word===word?overlay.get(row.id):null;
-  return {word,supplement:candidate?.word===word?{...candidate,school:schoolCitation(candidate.lemma,candidate.postag)}:null,uncertainAgent:uncertain.has(start),syntaxConflict:!!row?.syntaxConflict,links:uncertain.has(start)?[]:links.get(start)||[],status:row?morphologyStatus(row):'pending',readings:[...choices.values()],alternatives,evidence:[...evidence.values()]};
+  return {word,dependents:dependents.get(start)||[],supplement:candidate?.word===word?{...candidate,school:schoolCitation(candidate.lemma,candidate.postag)}:null,uncertainAgent:uncertain.has(start),syntaxConflict:!!row?.syntaxConflict,links:uncertain.has(start)?[]:links.get(start)||[],status:row?morphologyStatus(row):'pending',readings:[...choices.values()],alternatives,evidence:[...evidence.values()]};
  };
 }
 export async function readBankWords(store,texts,t,overlay){

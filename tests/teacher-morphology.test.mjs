@@ -648,7 +648,13 @@ test('source disagreement on syntax suspends dependent rules while preserving mo
    const read=makeWordReader(f.s.texts,t,f.inventory,runs),r=read(tokens[0]);
    assert.equal(r.status,'documented');assert.equal(r.readings.length,1);
    assert.equal(r.syntaxConflict,variant!=='agree');assert.equal(r.links.length,variant==='agree'?1:0);
-   if(variant==='agree')assert.equal(r.links[0].sources.length,2);
+   const children=read(tokens[1]).dependents;
+   assert.deepEqual(children.map(x=>x.target.start),variant==='agree'?[0,tokens[2].start]:[tokens[2].start]);
+   assert.deepEqual(read(tokens[2]).dependents,[]);
+   if(variant==='agree'){
+    assert.equal(r.links[0].sources.length,2);
+    assert.deepEqual(children[0].sources,r.links[0].sources);
+   }
    assert.equal(read(tokens[2]).links.length,1);
    const found=projectTeacherGrammar(f.s.texts,f.inventory,runs,['Genitivo regido'],{includePending:true,mode:'any'});
    assert.equal(found.length,variant==='agree'?1:0);

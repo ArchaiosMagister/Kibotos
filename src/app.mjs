@@ -1,3 +1,4 @@
+import {consult,contrast} from './eulexis.mjs';
 import {openAnalysisStore} from './analysis-store.mjs';
 import {BACKUP_LIMIT} from './analysis-backup.mjs';
 import {makeAnalysisArchive,restoreAnalysisArchive} from './analysis-archive.mjs';
@@ -439,6 +440,38 @@ function bankGreek(t){
  node.append(t.text.slice(end));
  return node;
 }
+function eulexisPanel(){
+ const info=p('','muted');
+ const file=el('input',{type:'file',accept:'.json,application/json','aria-label':'Paquete local Eulexis'});
+ async function status(source){
+  file.disabled=true;
+  info.textContent=source?'Verificando el paquete…':'Consultando instalación…';
+  try{
+   const result=await consult(source?'import':'status',{file:source});
+   info.textContent=result.installed?'Instalado · '+result.lemmas.toLocaleString('es-ES')+' lemas':'Importa el paquete morfológico privado de Lexicon Classicum para consultar formas en el lector.';
+  }catch(e){info.textContent=e.message;}
+  finally{file.disabled=false;file.value='';}
+ }
+ file.onchange=()=>{if(file.files[0])status(file.files[0]);};
+ const box=disclosure('Eulexis · Lexicon Classicum',info,file);
+ box.ontoggle=()=>{if(box.open&&!file.disabled)status();};
+ return box;
+}
+function eulexisReadings(word,readings){
+ const out=div('stack');
+ const box=disclosure('Eulexis · Análisis posibles',out);
+ box.ontoggle=async()=>{
+  if(!box.open||out.childElementCount)return;
+  out.replaceChildren(p('Consultando…','muted'));
+  try{
+   const candidates=contrast(await consult('analyze',{query:word}),readings);
+   out.replaceChildren(p(candidates.length?'La coincidencia de lema no confirma el análisis en este pasaje.':'Sin análisis para esta forma.','muted'),
+    ...candidates.map(c=>div('item',row(el('strong',{lang:'grc'},c.lemma),chip(c.exact?'Forma exacta':'Variante'),...(c.shared?[chip('Mismo lema')]:[])),
+     ...c.readings.map(r=>p([r.forme,r.morpho||r.tag,r.dial].filter(Boolean).join(' · '))))));
+  }catch(e){out.replaceChildren(p(e.message+' Consulta Léxico → Eulexis.','notice'));}
+ };
+ return box;
+}
 async function openWordReader(t,tokens,index){
  const d=el('dialog',{class:'panel word-reader','aria-label':'Morfosintaxis del pasaje'});
  const body=div('stack'),counter=chip(''),title=el('h2',{lang:'grc'});
@@ -452,6 +485,11 @@ async function openWordReader(t,tokens,index){
   if(!read){body.replaceChildren(p('Consultando el corpus local…','muted'));return;}
   const result=read(token),first=tokens[Math.max(0,index-5)],last=tokens[Math.min(tokens.length-1,index+5)];
   const context=el('p',{class:'greek word-context',lang:'grc'},t.text.slice(first.start,token.start),el('mark',{},token.word),t.text.slice(token.end,last.end));
+  function navigate(link,head){
+    const pos=tokens.findIndex(t=>t.start===link.target.start&&t.end===link.target.end);
+    const relation=({SBJ:'Sujeto',OBJ:'Objeto',ATR:'Atributivo',ADV:'Modificador adverbial',PNOM:'Predicado nominal',APOS:'Aposición'})[link.relation]||link.relation;
+    return row(chip(relation),btn((head?'Ir al núcleo · ':'Ir a · ')+link.target.word,()=>{if(pos>=0){index=pos;draw();next.focus();}}),p(link.sources.join(', ')+' · '+link.relation,'muted'));
+  }
   const traits=x=>describeExternalPostag(x.postag).join(' · ')||x.postag;
   const history=x=>{
    const items=book?.lookup(x.lemma,x.postag)||[];
@@ -468,12 +506,11 @@ async function openWordReader(t,tokens,index){
    ...(!result.supplement&&!result.readings.length?[p('Falta una anotación para esta aparición. Puedes importar fuentes desde Léxico → Morfología del corpus.','muted')]:[]),
    ...(result.uncertainAgent?[p('Dos grupos con ὑπό y dos posibles núcleos. Conviene revisar a qué verbo se refiere este grupo.','notice')]:[]),
    ...(result.syntaxConflict?[p('Las fuentes discrepan sobre la función o el núcleo de esta palabra. La dependencia queda pendiente de revisión.','notice')]:[]),
-   ...result.links.length?[h(3,'Dependencia sintáctica'),...result.links.map(link=>{
-    const pos=tokens.findIndex(t=>t.start===link.target.start&&t.end===link.target.end);
-    const relation=({SBJ:'Sujeto',OBJ:'Objeto',ATR:'Atributivo',ADV:'Modificador adverbial',PNOM:'Predicado nominal',APOS:'Aposición'})[link.relation]||link.relation;
-    return row(chip(relation),btn('Ir al núcleo · '+link.target.word,()=>{if(pos>=0){index=pos;draw();next.focus();}}),p(link.sources.join(', ')+' · '+link.relation,'muted'));
-   })]:[],
+   ...(result.links.length?[h(3,'Dependencia sintáctica')]:[]),
+   ...result.links.map(link=>navigate(link,true)),
+   ...result.dependents.length?[disclosure('Palabras dependientes · '+result.dependents.length,...result.dependents.map(link=>navigate(link,false)))]:[],
    ...result.evidence.length?[h(3,'Morfosintaxis'),...result.evidence.map(e=>div('item',row(el('strong',{},e.concept),chip(label[e.status]||e.status)),el('span',{lang:'grc'},e.ranges.map(r=>r.text).join(' … '))))]:[],
+   eulexisReadings(token.word,result.readings),
    ...result.alternatives.length?[h(3,'Otras lecturas de la misma forma'),p('Atestiguadas en otros contextos. La frecuencia no mide la probabilidad aquí.','muted'),...result.alternatives.map(x=>div('item',row(el('strong',{lang:'grc'},x.lemma),chip(x.count+(x.count===1?' aparición':' apariciones'))),p(traits(x)),p(x.example.author+' · '+x.example.reference,'muted')))]:[]);
   body.scrollTop=0;
  }
@@ -1006,7 +1043,7 @@ function historicalPanel(){
 let lexiconEpoch=0;
 function renderLexicon(){
  const epoch=++lexiconEpoch,holder=div('stack',p('Preparando el inventario del corpus…','muted'));
- app.append(row(h(1,'Léxico de Griego II'),btn('Banco etimológico',showEtymology)),historicalPanel(),holder);
+ app.append(row(h(1,'Léxico de Griego II'),btn('Banco etimológico',showEtymology)),historicalPanel(),eulexisPanel(),holder);
  const teacherRows=state.texts.filter(t=>t.origin==='teacher');
  if(!teacherRows.length){holder.replaceChildren(panel(h(2,'Repertorio del corpus'),p('Importa primero las lecturas docentes desde Banco.','muted')));return;}
  safe(async()=>{
