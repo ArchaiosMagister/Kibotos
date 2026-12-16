@@ -432,10 +432,10 @@ export function ratifiedTag(text,proposal){
 
 export const TEACHER_GRAMMAR_REVISION='teacher-postag-projection-1';
 export const TEACHER_SYNTAX_REVISION='teacher-dependency-projection-5';
-export const TEACHER_ADDITIONAL_RULE_REVISION='teacher-explicit-4';
+export const TEACHER_ADDITIONAL_RULE_REVISION='teacher-explicit-5';
 export const TEACHER_ADDITIONAL_PAIR_CONCEPTS=Object.freeze(['Genitivo regido','Construcción con ἄν']);
 export const TEACHER_ADDITIONAL_CLOSED_CONCEPTS=Object.freeze(['Coordinación copulativa','Coordinación adversativa','Infinitivo complementario','Infinitivo concertado','Dativo de objeto indirecto','Doble acusativo','Predicativo','Artículo sustantivador','Posición atributiva','Posición predicativa','Optativo potencial','Condicional eventual','Condicional potencial']);
-const MODAL_GOVERNORS=new Set(['δύναμαι','βούλομαι','ἐθέλω','μέλλω']);
+const MODAL_GOVERNORS=new Set(['δύναμαι','βούλομαι','ἐθέλω','μέλλω','ἐπιχειρέω']);
 const TRANSFER_GOVERNORS=new Set(['δίδωμι','ἀποδίδωμι','παραδίδωμι','δωρέομαι','προσφέρω','πέμπω']);
 const DOUBLE_ACC_GOVERNORS=new Set(['διδάσκω','ἐρωτάω','αἰτέω','ἀφαιρέω','κρύπτω']);
 const particleAn=x=>tagOf(x)[0]==='g'&&lemmaKey(x.source.lemma)==='ἄν'&&['AuxY','AuxZ'].includes(relOf(x));
@@ -469,7 +469,7 @@ function additionalClosedProposals(nodes,heads,emit){
    if(label&&left&&right&&relOf(left)===relOf(right))
     add(label,'COORD+explicit-matching-conjuncts',x,left,right);
   }
-  if(infinitive(t)&&h&&rel==='OBJ'&&(finite(ht)||participle(ht))&&MODAL_GOVERNORS.has(lemmaKey(h.source.lemma))&&!articles(x).length&&!deps(x,n=>relation(relOf(n))==='SBJ').length){
+  if(infinitive(t)&&h&&rel==='OBJ'&&(finite(ht)||participle(ht)||infinitive(ht))&&MODAL_GOVERNORS.has(lemmaKey(h.source.lemma))&&!articles(x).length&&!deps(x,n=>relation(relOf(n))==='SBJ').length){
    add('Infinitivo complementario','modal-verbal-OBJ+inf',x,h);
    const controllers=deps(h,n=>relation(relOf(n))==='SBJ');
    if(finite(ht)&&controllers.length===1&&relOf(controllers[0])==='SBJ'&&substantive(tagOf(controllers[0]))&&tagOf(controllers[0])[7]==='n')
@@ -542,7 +542,7 @@ function additionalClosedProposals(nodes,heads,emit){
  }
 }
 
-export const TEACHER_CONTEXT_RULE_REVISION='teacher-explicit-context-5';
+export const TEACHER_CONTEXT_RULE_REVISION='teacher-explicit-context-6';
 export const TEACHER_CONTEXT_CONCEPTS=Object.freeze([
  'Acusativo de extensión','Genitivo posesivo','Genitivo partitivo','Genitivo de comparación','Dativo de posesión','Complemento agente',
  'Participio final','Participio temporal','Participio causal','Participio concesivo','Infinitivo final',
@@ -552,7 +552,7 @@ export const TEACHER_CONTEXT_CONCEPTS=Object.freeze([
 const POSSESSION_NOUNS=new Set(['οἰκία','οἶκος','κτῆμα','χρῆμα','βιβλίον','ὅπλον','ἀγρός','δῶρον','δωμάτιον','σῶμα','χείρ','κεφαλή']);
 const PERSONAL_GEN_DAT=new Set(['ἐγώ','σύ','ἡμεῖς','ὑμεῖς','ἐμαυτοῦ','σεαυτοῦ','σαυτοῦ','ἑαυτοῦ','αὑτοῦ']);
 const TIME_NOUNS=new Set(['ἡμέρα','νύξ','μήν','ἔτος','χρόνος','ὥρα']);
-const AGENT_NOUNS=new Set(['ἄνθρωπος','ἀνήρ','γυνή','παῖς','στρατιώτης','δοῦλος','θεράπαινα','θεός','στρατηγός','πολίτης']);
+const AGENT_NOUNS=new Set(['Μάρων','Ὀδυσσεύς','ἄνθρωπος','ἀνήρ','γυνή','παῖς','στρατιώτης','δοῦλος','θεράπαινα','θεός','στρατηγός','πολίτης']);
 const MOTION_GOVERNORS=new Set(['ἔρχομαι','εἰσέρχομαι','προσέρχομαι','ἀπέρχομαι','ἥκω','ἀφικνέομαι','βαίνω','ἀναβαίνω','καταβαίνω']);
 const QUESTION_GOVERNORS=new Set(['ἐρωτάω','πυνθάνομαι','ἀπορέω','σκοπέω','οἶδα','γιγνώσκω','ἀγνοέω','ἐπίσταμαι']);
 const SPEECH_GOVERNORS=new Set(['λέγω','φημί','ἀποκρίνομαι','ἀγγέλλω','ἀπαγγέλλω','ὁμολογέω','διηγέομαι']);
@@ -565,6 +565,14 @@ const INSTRUMENT_ACTIONS=new Set(['τύπτω','πλήσσω','παίω','βάλ
 const BENEFICIARY_ACTIONS=new Set(['παρασκευάζω','φυλάσσω','σῴζω','οἰκοδομέω','γράφω','ποιέω']);
 const pastIndicative=t=>t[0]==='v'&&t[4]==='i'&&['i','a','l'].includes(t[3]);
 // Contextual readings are proposals, not explicit semantic source tags.
+// A preceding mediopassive participle can compete with the infinitive
+// for the first of two ὑπό phrases. Do not silently reattach the phrase.
+function uncertainAgent(prep,verb,nodes,heads){
+ if(!verb||!infinitive(tagOf(verb))||tagOf(verb)[5]!=='p'||relOf(prep)!=='AuxP'||lemmaKey(prep.source.lemma)!=='ὑπό'||prep.anchor.start>=verb.anchor.start)return false;
+ const prev=nodes[nodes.indexOf(prep)-1];
+ return !!prev&&prev.source.sentence===prep.source.sentence&&participle(tagOf(prev))&&['p','m','e'].includes(tagOf(prev)[5])&&
+  nodes.some(y=>heads.get(y.source.id)===verb&&y.anchor.start>verb.anchor.start&&relOf(y)==='AuxP'&&lemmaKey(y.source.lemma)==='ὑπό');
+}
 function contextClosedProposals(nodes,heads,emit,text){
  const children=new Map(),index=new Map(nodes.map((n,i)=>[n.source.id,i]));
  for(const n of nodes){const h=heads.get(n.source.id);if(h){if(!children.has(h.source.id))children.set(h.source.id,[]);children.get(h.source.id).push(n);}}
@@ -616,7 +624,7 @@ function contextClosedProposals(nodes,heads,emit,text){
    if(s.length===1&&tagOf(s[0])[0]==='n'&&tagOf(s[0])[7]==='n'&&POSSESSION_NOUNS.has(lemma(s[0]))&&!deps(h,y=>relOf(y)==='PNOM').length)
     add('Dativo de posesión','εἰμί+personal-dative+possessable-subject',x,h,s[0]);
   }
-  if(h&&t[0]==='r'&&l==='ὑπό'&&rel==='AuxP'&&ht[0]==='v'&&ht[5]==='p'){
+  if(h&&t[0]==='r'&&l==='ὑπό'&&rel==='AuxP'&&ht[0]==='v'&&ht[5]==='p'&&!uncertainAgent(x,h,nodes,heads)){
    const agent=deps(x,y=>relOf(y)==='OBJ'&&tagOf(y)[7]==='g'&&(tagOf(y)[0]==='p'&&PERSONAL_GEN_DAT.has(lemma(y))||tagOf(y)[0]==='n'&&AGENT_NOUNS.has(lemma(y))));
    if(agent.length===1)add('Complemento agente','passive+ὑπό+explicit-personal-genitive',x,agent[0],h);
   }
@@ -958,12 +966,24 @@ export async function readTeacherGrammarAudit(store,texts,taxonomy){
 }
 
 // A surface match outside the selected occurrence supplies comparanda only.
+// Citation display only. Never infer a lemma or POS from surface spelling.
+const schoolForms=new Map([
+ ...('Ὀδυσσεύς Ὀδυσσέως m|ἄνθρωπος ἀνθρώπου m|ναῦς νεώς f|γυνή γυναικός f|γῆ γῆς f|Ζεύς Διός m|χρόνος χρόνου m|τέχνη τέχνης f|ἑταῖρος ἑταίρου m|ἀνήρ ἀνδρός m|πόλις πόλεως f|Κύκλωψ Κύκλωπος m|Κίρκη Κίρκης f|Προμηθεύς Προμηθέως m|πῦρ πυρός n|ποίμνιον ποιμνίου n|θύρα θύρας f|θεράπαινα θεραπαίνης f|γένος γένους n|δίκη δίκης f|νῆσος νήσου f|ἄνεμος ἀνέμου m|μήτηρ μητρός f|παιδίον παιδίου n|τροφή τροφῆς f|αἰδώς αἰδοῦς f|θάλασσα θαλάσσης f|ὄνομα ὀνόματος n|χείρ χειρός f|Ἐπιμηθεύς Ἐπιμηθέως m|Ἑρμῆς Ἑρμοῦ m|Ἀθηνᾶ Ἀθηνᾶς f|Ἥφαιστος Ἡφαίστου m|Ἐρατοσθένης Ἐρατοσθένους m').split('|').map(s=>{
+  const [l,g,k]=s.split(' ');return ['n'+k+l,l+', '+g+' ('+({m:'ὁ',f:'ἡ',n:'τό'})[k]+')'];
+ }),
+ ...('πᾶς πᾶσα πᾶν|πολύς πολλή πολύ|μέγας μεγάλη μέγα|ἅπας ἅπασα ἅπαν|ἡδύς ἡδεῖα ἡδύ|ἀληθής ἀληθές|ἀσθενής ἀσθενές|ἄοπλος ἄοπλον|σώφρων σῶφρον|ἀγαθός ἀγαθή ἀγαθόν|κακός κακή κακόν|ἐμός ἐμή ἐμόν|σός σή σόν|πολιτικός πολιτική πολιτικόν|γυμνός γυμνή γυμνόν|ἱκανός ἱκανή ἱκανόν|λοιπός λοιπή λοιπόν').split('|').map(s=>['a'+s.split(' ')[0],s.split(' ').join(', ')]),
+ ...('ἔχω ἕξω ἔσχον ἔσχηκα|λαμβάνω λήψομαι ἔλαβον εἴληφα|δίδωμι δώσω ἔδωκα δέδωκα|ὁράω ὄψομαι εἶδον ἑόρακα|ἄγω ἄξω ἤγαγον ἦχα|πίνω πίομαι ἔπιον πέπωκα|μανθάνω μαθήσομαι ἔμαθον μεμάθηκα|γίγνομαι γενήσομαι ἐγενόμην γέγονα|ποιέω ποιήσω ἐποίησα πεποίηκα|πέμπω πέμψω ἔπεμψα πέπομφα|λείπω λείψω ἔλιπον λέλοιπα|πείθω πείσω ἔπεισα πέπεικα').split('|').map(s=>['v'+s.split(' ')[0],s.split(' ').join(', ')])
+]);
+function schoolCitation(lemma,tag){
+ return schoolForms.get(tag[0]+(tag[0]==='n'?tag[6]:'')+lemma.normalize('NFC'))||null;
+}
 export function makeWordReader(texts,t,inventory,runs,overlay=new Map()){
  const projection=inventory.projections.find(p=>p.textId===t.id);
  const coverage=morphologyCoverage(inventory,runs);
  const byId=syntaxIndex(inventory,runs,coverage);
  const links=new Map();
  const unit=projection&&inventory.units.find(u=>JSON.stringify([u.key,u.textSha256,u.tokenizer])===projection.unitId);
+ const uncertain=new Set();
  const passage=t.text,positions=new Map(corpusTokens(passage).map(t=>[t.start,t]));
  if(projection&&(!unit||t.origin!=='teacher'||unit.text.slice(projection.start,projection.end)!==passage))throw Error('La ficha no coincide con el original.');
  if(unit){
@@ -975,6 +995,7 @@ export function makeWordReader(texts,t,inventory,runs,overlay=new Map()){
    if(!graph)continue;
    for(const node of graph.nodes){
     const from=locate(node.anchor),head=graph.heads.get(node.source.id);
+    if(from&&uncertainAgent(node,head,graph.nodes,graph.heads)){uncertain.add(from.start);continue;}
     const target=head&&locate(head.anchor);
     if(!from||!target||!node.source.relation)continue;
     if(!links.has(from.start))links.set(from.start,[]);
@@ -1016,7 +1037,7 @@ export function makeWordReader(texts,t,inventory,runs,overlay=new Map()){
     const gen=genitives.get(JSON.stringify([lemma,postag[6]]));
     const article={m:'ὁ',f:'ἡ',n:'τό'}[postag[6]];
     const citation=postag[0]==='n'&&article&&gen?.size===1?lemma+', '+[...gen][0]+' ('+article+')':null;
-    choices.set(key,{lemma,postag,citation,sources:[]});
+    choices.set(key,{lemma,postag,citation,school:schoolCitation(lemma,postag),sources:[]});
    }
    choices.get(key).sources.push(p.source);
   }
@@ -1028,7 +1049,7 @@ export function makeWordReader(texts,t,inventory,runs,overlay=new Map()){
    if(!evidence.has(key))evidence.set(key,e);
   }
   const candidate=row&&!choices.size&&row.word===word?overlay.get(row.id):null;
-  return {word,supplement:candidate?.word===word?candidate:null,syntaxConflict:!!row?.syntaxConflict,links:links.get(start)||[],status:row?morphologyStatus(row):'pending',readings:[...choices.values()],alternatives,evidence:[...evidence.values()]};
+  return {word,supplement:candidate?.word===word?{...candidate,school:schoolCitation(candidate.lemma,candidate.postag)}:null,uncertainAgent:uncertain.has(start),syntaxConflict:!!row?.syntaxConflict,links:uncertain.has(start)?[]:links.get(start)||[],status:row?morphologyStatus(row):'pending',readings:[...choices.values()],alternatives,evidence:[...evidence.values()]};
  };
 }
 export async function readBankWords(store,texts,t,overlay){
