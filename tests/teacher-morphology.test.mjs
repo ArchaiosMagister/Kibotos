@@ -698,3 +698,17 @@ test('private reader survives reopening, isolates app paths and rejects stale or
  assert.equal(open().load(inventory).size,1);
  open().clear();assert.equal(open().load(inventory).size,0);
 });
+
+test('nonfinite recipients require explicit dependencies and stay distinct from instrumental or competing objects',async()=>{
+ const concept=['Dativo de objeto indirecto'];
+ const active=await additionalFixture('ταῦτά μοι ἐπιδεῖξαι.',[['p-p---na-','OBJ',3,'οὗτος'],['p1s---cd-','OBJ',3,'ἐγώ'],['v--ana---','PRED',0,'ἐπιδείκνυμι']]);
+ const passive=await additionalFixture('αὐτῷ δοθέντα.',[['p-s---md-','OBJ',2,'αὐτός'],['v-sappma-','PRED',0,'δίδωμι']]);
+ for(const f of [active,passive]){
+  assert.equal((await additionalResults(f,concept)).length,1);
+  assert.deepEqual(await additionalResults(f,concept,a=>a.at(-1).lemma='βάλλω'),[]);
+  assert.deepEqual(await additionalResults(f,concept,a=>a.at(-2).relation='ADV'),[]);
+  assert.deepEqual(await additionalResults(f,concept,a=>a.at(-2).postag='n-s---fd-'),[]);
+ }
+ assert.deepEqual(await additionalResults(active,concept,a=>a[0].relation='OBJ_CO'),[]);
+ assert.deepEqual(await additionalResults(passive,concept,a=>a[1].postag='v-sapama-'),[]);
+});
