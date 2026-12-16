@@ -914,3 +914,59 @@ export async function readTeacherGrammarAudit(store,texts,taxonomy){
  const inventory=await buildTeacherInventory(texts),runs=await readTeacherGrammarRuns(store,inventory);
  return auditTeacherGrammar(texts,inventory,runs,taxonomy);
 }
+
+// A surface match outside the selected occurrence supplies comparanda only.
+export function makeWordReader(texts,t,inventory,runs){
+ const projection=inventory.projections.find(p=>p.textId===t.id);
+ const coverage=morphologyCoverage(inventory,runs);
+ const byId=new Map(coverage.rows.map(r=>[r.id,r]));
+ const forms=new Map(),genitives=new Map();
+ const readingKey=n=>JSON.stringify([n.lemma.normalize('NFC'),n.postag]);
+ for(const r of coverage.rows){
+  if(morphologyStatus(r)!=='documented')continue;
+  const n=r.proposals[0].node,form=r.word.normalize('NFC'),key=readingKey(n);
+  if(!forms.has(form))forms.set(form,new Map());
+  const group=forms.get(form);
+  if(!group.has(key))group.set(key,{lemma:n.lemma.normalize('NFC'),postag:n.postag,count:0,example:r});
+  group.get(key).count++;
+  if(/^n.s...[mfn]g./.test(n.postag)){
+   const k=JSON.stringify([n.lemma.normalize('NFC'),n.postag[6]]);
+   if(!genitives.has(k))genitives.set(k,new Set());
+   genitives.get(k).add(form);
+  }
+ }
+ const projected=projection?projectTeacherGrammar(texts,inventory,runs,TAGS,{includePending:true,mode:'any',translationOnly:projection.kind==='extract'}).find(x=>x.id===t.id)?.evidence||[]:[];
+ const local=t.tags.flatMap(tag=>{
+  const ranges=grammarTagRanges(t.text,tag);
+  return ranges?[{ranges,concept:tag.concept,status:grammarTagState(tag)}]:[];
+ });
+ return token=>{
+  const {word,start,end}=token;
+  if(!word||t.text.slice(start,end)!==word)throw Error('La selección ya no coincide con el pasaje.');
+  const point=projection?.tokens.find(x=>x.start===start&&x.end===end&&x.word===word);
+  const row=byId.get(point?.occurrenceId),choices=new Map();
+  for(const p of row?.proposals||[]){
+   const key=readingKey(p.node),[lemma,postag]=JSON.parse(key);
+   if(!choices.has(key)){
+    const gen=genitives.get(JSON.stringify([lemma,postag[6]]));
+    const article={m:'ὁ',f:'ἡ',n:'τό'}[postag[6]];
+    const citation=postag[0]==='n'&&article&&gen?.size===1?lemma+', '+[...gen][0]+' ('+article+')':null;
+    choices.set(key,{lemma,postag,citation,sources:[]});
+   }
+   choices.get(key).sources.push(p.source);
+  }
+  const alternatives=[...(forms.get(word.normalize('NFC'))||[])].filter(([key])=>!choices.has(key)).map(([,v])=>v).sort((a,b)=>b.count-a.count);
+  const evidence=new Map();
+  for(const e of [...projected,...local]){
+   if(!e.ranges.some(r=>r.start<=start&&r.end>=end))continue;
+   const key=JSON.stringify([e.concept,e.status,e.ranges.map(r=>[r.start,r.end])]);
+   if(!evidence.has(key))evidence.set(key,e);
+  }
+  return {word,status:row?morphologyStatus(row):'pending',readings:[...choices.values()],alternatives,evidence:[...evidence.values()]};
+ };
+}
+export async function readBankWords(store,texts,t){
+ const inventory=await buildTeacherInventory(texts);
+ const runs=await readTeacherGrammarRuns(store,inventory);
+ return makeWordReader(texts,t,inventory,runs);
+}

@@ -2,7 +2,7 @@ import {openAnalysisStore} from './analysis-store.mjs';
 import {BACKUP_LIMIT} from './analysis-backup.mjs';
 import {makeAnalysisArchive,restoreAnalysisArchive} from './analysis-archive.mjs';
 import {annotationUrl,prepareExternalComparison,downloadAnnotationBytes,EXTERNAL_LIMIT} from './external-annotations.mjs';
-import {createCorpusUnit} from './corpus-units.mjs';
+import {createCorpusUnit,corpusTokens} from './corpus-units.mjs';
 import {buildTeacherInventory,searchTeacherForms,teacherConcordance} from './teacher-corpus.mjs';
 import {collateTeacherInventory} from './teacher-collation.mjs';
 import {teacherBoundaryCandidates} from './teacher-boundary-collation.mjs';
@@ -10,7 +10,7 @@ import {prepareTeacherMorphology,morphologyCoverage,morphologyStatus,filterMorph
 import {describeExternalPostag} from './teacher-morphology-record.mjs';
 import {unitVersionKey} from './analysis-records.mjs';
 import {sha256Text} from './corpus-units.mjs';
-import {validateTaxonomy,filterConcepts,stateLabel,searchBankGrammar,searchExternalGrammar,searchTeacherGrammar,readTeacherGrammarAudit,ratifiedTag} from './grammar-search.mjs';
+import {readBankWords,validateTaxonomy,filterConcepts,stateLabel,searchBankGrammar,searchExternalGrammar,searchTeacherGrammar,readTeacherGrammarAudit,ratifiedTag} from './grammar-search.mjs';
 import {teacherScopeLabel,verifyTeacherBundle,teacherCorpusGroups,teacherCorpusKey} from './teacher-readings.mjs';
 import {clearCvSlot,cvProfileErrors,cultureChoices,cvQuestionLocked,setCvQuestionLock,PROFILES} from './pau-cv.mjs';
 import {cvQuestionCandidates,regenerateCvQuestion,availableCvQuestionCandidates,selectCvQuestion,rankExamPassages,examPassageComparison,examPassageOverlap} from './exam-selection.mjs';
@@ -402,6 +402,48 @@ async function showTeacherDocx(parsed){
  d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);drawParagraphs();drawStaged();refresh();d.showModal();say('Word leído; revisa los pasajes antes de incorporarlos.');
 }
 function newCollection(){const title=prompt('Nombre de la colección');if(title===null)return;const normalized=normalizeCollectionTitle(title);if(state.collections.some(c=>M.searchKey(c.title)===M.searchKey(normalized)))throw Error('Ya existe una colección con ese nombre.');mutate(s=>s.collections.push({id:M.id(),title:normalized,members:[],recordedAt:new Date().toISOString()}));}
+function bankGreek(t){
+ const node=el('p',{lang:'grc',class:'greek bank-greek'}),tokens=corpusTokens(t.text);
+ let end=0;
+ tokens.forEach((token,i)=>{
+  node.append(t.text.slice(end,token.start),btn(token.word,()=>openWordReader(t,tokens,i),'word',{'aria-haspopup':'dialog',title:'Consultar morfosintaxis'}));
+  end=token.end;
+ });
+ node.append(t.text.slice(end));
+ return node;
+}
+async function openWordReader(t,tokens,index){
+ const d=el('dialog',{class:'panel word-reader','aria-label':'Morfosintaxis del pasaje'});
+ const body=div('stack'),counter=chip(''),title=el('h2',{lang:'grc'});
+ const previous=btn('‹',()=>move(-1),'',{'aria-label':'Palabra anterior'}),next=btn('›',()=>move(1),'',{'aria-label':'Palabra siguiente'});
+ let read=null;
+ function move(delta){if(index+delta>=0&&index+delta<tokens.length){index+=delta;draw();}}
+ function draw(){
+  const token=tokens[index];title.textContent=token.word;counter.textContent=(index+1)+' / '+tokens.length;
+  previous.disabled=index===0;next.disabled=index===tokens.length-1;
+  if(!read){body.replaceChildren(p('Consultando el corpus local…','muted'));return;}
+  const result=read(token),first=tokens[Math.max(0,index-5)],last=tokens[Math.min(tokens.length-1,index+5)];
+  const context=el('p',{class:'greek word-context',lang:'grc'},t.text.slice(first.start,token.start),el('mark',{},token.word),t.text.slice(token.end,last.end));
+  const traits=x=>describeExternalPostag(x.postag).join(' · ')||x.postag;
+  const label={ratified:'Ratificada',audited:'Auditada',registered:'Registrada',pending:'Pendiente',external:'Propuesta'};
+  body.replaceChildren(context,h(3,result.status==='documented'?'Lectura en este pasaje':result.status==='divergent'?'Lecturas en conflicto':'Sin lectura contextual'),
+   ...result.readings.map(x=>div('item',el('strong',{lang:'grc',class:'greek'},x.citation||x.lemma),
+    p(x.citation?'Enunciado orientativo con genitivo atestiguado':'Lema de origen','muted'),p(traits(x)),
+    disclosure('Fuentes · '+x.postag,...x.sources.map(s=>div('stack',el('a',{href:s.url,target:'_blank',rel:'noopener noreferrer'},s.id),p(s.attribution+' · '+s.license,'muted')))))),
+   ...(!result.readings.length?[p('Falta una anotación para esta aparición. Puedes importar fuentes desde Léxico → Morfología del corpus.','muted')]:[]),
+   ...result.evidence.length?[h(3,'Morfosintaxis'),...result.evidence.map(e=>div('item',row(el('strong',{},e.concept),chip(label[e.status]||e.status)),el('span',{lang:'grc'},e.ranges.map(r=>r.text).join(' … '))))]:[],
+   ...result.alternatives.length?[h(3,'Otras lecturas de la misma forma'),p('Atestiguadas en otros contextos. La frecuencia no mide la probabilidad aquí.','muted'),...result.alternatives.map(x=>div('item',row(el('strong',{lang:'grc'},x.lemma),chip(x.count+' apariciones')),p(traits(x)),p(x.example.author+' · '+x.example.reference,'muted')))]:[]);
+  body.scrollTop=0;
+ }
+ d.append(div('reader-head',row(previous,counter,next,btn('Cerrar',()=>d.close())),title),body);
+ d.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();move(e.key==='ArrowLeft'?-1:1);}});
+ d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);draw();d.showModal();
+ try{
+  const db=await openAnalysisStore();
+  try{read=await readBankWords(db,state.texts,t);}finally{db.close();}
+  if(d.open)draw();
+ }catch(err){if(d.open)body.replaceChildren(p(err.message,'notice'));}
+}
 function renderBankDetail(){
  bankDetail.replaceChildren();
  const t=state.texts.find(x=>x.id===selected);
@@ -446,7 +488,7 @@ function renderBankDetail(){
   bankDraft=null;selected=id;bankReveal=true;render();
  },'primary'));
  bankDetail.append(t?disclosure('Editar ficha y etiquetas',edit):edit);if(t&&bankDraftDirty())bankDetail.lastElementChild.open=true;
- if(t){const related=bankWitnesses?.related(t)||{literal:[],variants:[]};if(related.literal.length||related.variants.length)bankDetail.append(panel(h(3,'Otros testimonios'),p('Se conservan las referencias originales; las variantes son candidatas, no fusiones.','muted'),...[[related.literal,'Coincidencia literal'],[related.variants,'Variante posible']].flatMap(([items,label])=>items.map(x=>row(chip(label),btn(x.title,()=>{if(selectBank(x.id)){renderBankList();renderBankDetail();}}),x.reference,x.pau?x.pau.year+' · '+x.pau.session:'')))));const uses=academicUseCount(t);bankDetail.prepend(panel(h(2,t.title),div('meta',chip(tagLabel[t.origin]),t.author,t.work,t.reference),p(t.text,'greek'),t.teacherReading?div('stack',p(teacherScopeLabel(t.teacherReading.scope),'notice'),p(t.teacherReading.document.filename+' · '+(t.teacherReading.canonicalRefs||[t.teacherReading.canonicalRef]).join('–')+' · '+t.teacherReading.canonicalUrn,'muted'),t.teacherReading.sourceAnchor?row(chip('Párrafo '+t.teacherReading.sourceAnchor.paragraphNumber),chip(t.teacherReading.sourceAnchor.kind==='original'?'Original íntegro':'Extracto literal'),t.teacherReading.sourceAnchor.kind==='extract'?btn('Ver original',()=>{const parent=state.texts.find(x=>x.origin==='teacher'&&x.teacherReading.document.id===t.teacherReading.document.id&&x.teacherReading.key===t.teacherReading.sourceAnchor.parentKey);if(!parent)throw Error('El original no está en este banco.');if(selectBank(parent.id)){for(const k of Object.keys(filters))filters[k]='';filters.origin='teacher';render();}}):null):null,p('Testimonio docente privado; no es una delimitación oficial ni una ratificación filológica.','muted')):null,t.source?div('stack',p(t.source.edition,'muted'),el('a',{href:t.source.url,target:'_blank',rel:'noopener'},'Edición TEI · '+t.source.urn),p(sourceAttribution(t.source)+' · '+t.source.license,'muted')):null,uses?row(chip('Usos anteriores: '+uses),btn('Ver usos anteriores',()=>showAcademicUses(t))):null,row(M.isTranslationEligible(t)?btn('Usar como A',()=>toExam(t,'a'),'primary'):null,M.isTranslationEligible(t)?btn('Usar como B',()=>toExam(t,'b')):null,M.isTranslationEligible(t)?btn('Añadir a cuaderno',()=>addToNotebook(t)):null,btn('Crear adaptación',()=>{
+ if(t){const related=bankWitnesses?.related(t)||{literal:[],variants:[]};if(related.literal.length||related.variants.length)bankDetail.append(panel(h(3,'Otros testimonios'),p('Se conservan las referencias originales; las variantes son candidatas, no fusiones.','muted'),...[[related.literal,'Coincidencia literal'],[related.variants,'Variante posible']].flatMap(([items,label])=>items.map(x=>row(chip(label),btn(x.title,()=>{if(selectBank(x.id)){renderBankList();renderBankDetail();}}),x.reference,x.pau?x.pau.year+' · '+x.pau.session:'')))));const uses=academicUseCount(t);bankDetail.prepend(panel(h(2,t.title),div('meta',chip(tagLabel[t.origin]),t.author,t.work,t.reference),bankGreek(t),t.teacherReading?div('stack',p(teacherScopeLabel(t.teacherReading.scope),'notice'),p(t.teacherReading.document.filename+' · '+(t.teacherReading.canonicalRefs||[t.teacherReading.canonicalRef]).join('–')+' · '+t.teacherReading.canonicalUrn,'muted'),t.teacherReading.sourceAnchor?row(chip('Párrafo '+t.teacherReading.sourceAnchor.paragraphNumber),chip(t.teacherReading.sourceAnchor.kind==='original'?'Original íntegro':'Extracto literal'),t.teacherReading.sourceAnchor.kind==='extract'?btn('Ver original',()=>{const parent=state.texts.find(x=>x.origin==='teacher'&&x.teacherReading.document.id===t.teacherReading.document.id&&x.teacherReading.key===t.teacherReading.sourceAnchor.parentKey);if(!parent)throw Error('El original no está en este banco.');if(selectBank(parent.id)){for(const k of Object.keys(filters))filters[k]='';filters.origin='teacher';render();}}):null):null,p('Testimonio docente privado; no es una delimitación oficial ni una ratificación filológica.','muted')):null,t.source?div('stack',p(t.source.edition,'muted'),el('a',{href:t.source.url,target:'_blank',rel:'noopener'},'Edición TEI · '+t.source.urn),p(sourceAttribution(t.source)+' · '+t.source.license,'muted')):null,uses?row(chip('Usos anteriores: '+uses),btn('Ver usos anteriores',()=>showAcademicUses(t))):null,row(M.isTranslationEligible(t)?btn('Usar como A',()=>toExam(t,'a'),'primary'):null,M.isTranslationEligible(t)?btn('Usar como B',()=>toExam(t,'b')):null,M.isTranslationEligible(t)?btn('Añadir a cuaderno',()=>addToNotebook(t)):null,btn('Crear adaptación',()=>{
  if(!selectBank('new'))return;
  const empty={title:'',text:'',author:'',work:'',reference:'',origin:'own',difficulty:'?',tags:[]};
  bankDraft={key:'new',value:{...empty,title:t.title+' · adaptación',text:t.text,author:t.author,work:t.work,reference:t.reference},initial:JSON.stringify(empty),original:null};

@@ -600,3 +600,29 @@ test('K10d private examples preserve accents, reject malformed pairs and link on
  assert.equal(searchTeacherEtymology(bank,buildTeacherLemmaIndex(inventory,[...b.runs,...alt.runs]),{attested:true}).length,0);
  assert.deepEqual(bank,before);
 });
+
+test('word reader anchors extracts and separates contextual annotations from surface alternatives',async()=>{
+ const {makeWordReader}=await import('../src/grammar-search.mjs');
+ const f=await fixture(),b=await makeTeacherMorphologyBackup(await buildTeacherMorphology(f.inventory,f.parsed,f.source,f.tree),1);
+ const t=f.s.texts.find(t=>t.title==='Extracto'),before=M.clone(f.s);
+ const read=makeWordReader(f.s.texts,t,f.inventory,b.runs);
+ const article=read(M.words(t.text)[0]);
+ assert.equal(article.status,'documented');assert.equal(article.readings[0].lemma,'ὁ');assert.equal(article.readings[0].postag,'l-s---fn-');
+ assert(article.evidence.some(e=>e.concept==='Artículo'));
+ const own=M.makeText({title:'Otro',text:'ἡ γυνή.'});
+ const external=makeWordReader(f.s.texts,own,f.inventory,b.runs)(M.words(own.text)[0]);
+ assert.equal(external.status,'pending');assert.equal(external.readings.length,0);assert.equal(external.alternatives.length,1);
+ assert.throws(()=>read({word:'ἡ',start:1,end:2}));assert.deepEqual(f.s,before);
+});
+test('word reader distinguishes repeated literals and only cites documented genitive',async()=>{
+ const {makeWordReader}=await import('../src/grammar-search.mjs');
+ const f=await additionalFixture('παῖς παιδός παῖς.',[['n-s---mn-','SBJ',0,'παῖς'],['n-s---mg-','ATR',1,'παῖς'],['n-s---mv-','ExD',1,'παῖς']]);
+ const b=await makeTeacherMorphologyBackup(await buildTeacherMorphology(f.inventory,f.parsed,f.source,f.tree),1);
+ const t=f.s.texts[0],read=makeWordReader(f.s.texts,t,f.inventory,b.runs),tokens=M.words(t.text);
+ assert.equal(read(tokens[0]).readings[0].citation,'παῖς, παιδός (ὁ)');
+ assert.equal(read(tokens[0]).alternatives[0].postag,'n-s---mv-');
+ assert.equal(read(tokens[2]).readings[0].postag,'n-s---mv-');
+ const other=M.clone(b.runs);other[0].payload.occurrences[0].node.postag='n-s---mv-';
+ const conflict=makeWordReader(f.s.texts,t,f.inventory,[...b.runs,...other])(tokens[0]);
+ assert.equal(conflict.status,'divergent');assert.equal(conflict.readings.length,2);
+});
