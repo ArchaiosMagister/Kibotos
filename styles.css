@@ -365,3 +365,10 @@ select{max-width:100%;text-overflow:ellipsis}
  .glossary-picker .gloss-choice span:last-child{grid-column:2}
  .glossary-picker>.row{gap:.35rem}
 }
+dialog.corpus-view{width:min(52rem,95vw);max-height:90dvh;overflow:auto;overscroll-behavior:contain}
+.corpus-view>.row{justify-content:space-between}
+.corpus-view select,.corpus-view .field{max-width:100%;min-width:0;width:100%}
+.corpus-view .corpus-line{position:relative;max-height:26dvh;overflow:auto;line-height:1.9;padding:.4rem;background:var(--soft);border-radius:.7rem}
+.corpus-view .word[aria-pressed=true]{background:#194f91;color:white;text-decoration:none}
+.corpus-view .word.governor{background:#ffdf91;color:#16263b}
+.corpus-view .item,.corpus-view .stack{min-width:0;overflow-wrap:anywhere}
