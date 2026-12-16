@@ -873,7 +873,7 @@ export function projectTeacherGrammar(texts,inventory,runs,concepts,filters={}){
    }
   }
   if([...TEACHER_PAIR_CONCEPTS,...COMPLEX_CONCEPTS,...TEACHER_ADDITIONAL_PAIR_CONCEPTS,...TEACHER_ADDITIONAL_CLOSED_CONCEPTS,...TEACHER_CONTEXT_CONCEPTS].some(c=>wanted.has(c)))for(const r of runsByUnit.get(p.unitId)||[])evidence.push(...teacherSyntaxEvidence(u,p,r,byOccurrence,wanted));
-  const unique=mergeGrammarEvidence(evidence);
+  const unique=filterTeacherEvidence(mergeGrammarEvidence(evidence),[...wanted],filters,byOccurrence);
   if(matchGrammarConcepts(unique,[...wanted],filters.mode))results.push({kind:'teacher',id:t.id,title:t.title,author:t.author,work:t.work,reference:t.reference,text:t.text,origin:t.origin,evidence:unique});
  }
  return results;
@@ -971,13 +971,314 @@ export async function readTeacherGrammarAudit(store,texts,taxonomy){
 // A surface match outside the selected occurrence supplies comparanda only.
 // Citation display only. Never infer a lemma or POS from surface spelling.
 const schoolForms=new Map([
- ...('Ὀδυσσεύς Ὀδυσσέως m|ἄνθρωπος ἀνθρώπου m|ναῦς νεώς f|γυνή γυναικός f|γῆ γῆς f|Ζεύς Διός m|χρόνος χρόνου m|τέχνη τέχνης f|ἑταῖρος ἑταίρου m|ἀνήρ ἀνδρός m|πόλις πόλεως f|Κύκλωψ Κύκλωπος m|Κίρκη Κίρκης f|Προμηθεύς Προμηθέως m|πῦρ πυρός n|ποίμνιον ποιμνίου n|θύρα θύρας f|θεράπαινα θεραπαίνης f|γένος γένους n|δίκη δίκης f|νῆσος νήσου f|ἄνεμος ἀνέμου m|μήτηρ μητρός f|παιδίον παιδίου n|τροφή τροφῆς f|αἰδώς αἰδοῦς f|θάλασσα θαλάσσης f|ὄνομα ὀνόματος n|χείρ χειρός f|Ἐπιμηθεύς Ἐπιμηθέως m|Ἑρμῆς Ἑρμοῦ m|Ἀθηνᾶ Ἀθηνᾶς f|Ἥφαιστος Ἡφαίστου m|Ἐρατοσθένης Ἐρατοσθένους m').split('|').map(s=>{
+ ...(
+  'Αἰαίη Αἰαίης f|'+
+  'Αἰήτης Αἰήτου m|'+
+  'Αἴολος Αἰόλου m|'+
+  'αἰτία αἰτίας f|'+
+  'ἀλληλοφθορία ἀλληλοφθορίας f|'+
+  'ἄλφιτον ἀλφίτου n|'+
+  'ἁμάρτημα ἁμαρτήματος n|'+
+  'ἀνδρωνῖτις ἀνδρωνίτιδος f|'+
+  'Ἀντίκλεια Ἀντικλείας f|'+
+  'Ἀντιφάτης Ἀντιφάτου m|'+
+  'ἄντρον ἄντρου n|'+
+  'ἀπορία ἀπορίας f|'+
+  'ἀργύριον ἀργυρίου n|'+
+  'ἀριθμός ἀριθμοῦ m|'+
+  'βία βίας f|'+
+  'βορά βορᾶς f|'+
+  'βοτάνη βοτάνης f|'+
+  'βωμός βωμοῦ m|'+
+  'γνώμη γνώμης f|'+
+  'γυναικωνῖτις γυναικωνίτιδος f|'+
+  'δᾴς δᾳδός f|'+
+  'δεῖπνον δείπνου n|'+
+  'δέρμα δέρματος n|'+
+  'δεσμός δεσμοῦ m|'+
+  'δημιουργός δημιουργοῦ m|'+
+  'διαφυγή διαφυγῆς f|'+
+  'δωμάτιον δωματίου n|'+
+  'εἰκός εἰκότος n|'+
+  'εἴσοδος εἰσόδου f|'+
+  'ἐκφορά ἐκφορᾶς f|'+
+  'Ἐλπήνωρ Ἐλπήνορος m|'+
+  'ἐνιαυτός ἐνιαυτοῦ m|'+
+  'ἐπιμελητής ἐπιμελητοῦ m|'+
+  'εὐλάβεια εὐλαβείας f|'+
+  'εὐμάρεια εὐμαρείας f|'+
+  'εὐνή εὐνῆς f|'+
+  'εὐπορία εὐπορίας f|'+
+  'Εὐρύλοχος Εὐρυλόχου m|'+
+  'ἡδονή ἡδονῆς f|'+
+  'ἡρωίς ἡρωίδος f|'+
+  'ἡρωΐς ἡρωΐδος f|'+
+  'θεία θείας f|'+
+  'θηρίον θηρίου n|'+
+  'Θόωσα Θοώσης f|'+
+  'ἰδιώτης ἰδιώτου m|'+
+  'Ἰθάκη Ἰθάκης f|'+
+  'καπηλεῖον καπηλείου n|'+
+  'καπνός καπνοῦ m|'+
+  'καῦμα καύματος n|'+
+  'κλῆρος κλήρου m|'+
+  'κλῖμαξ κλίμακος f|'+
+  'κλίνη κλίνης f|'+
+  'κλοπή κλοπῆς f|'+
+  'κόσμος κόσμου m|'+
+  'κριός κριοῦ m|'+
+  'κυκεών κυκεῶνος m|'+
+  'Λαιστρυγών Λαιστρυγόνος m|'+
+  'λήθη λήθης f|'+
+  'λύκος λύκου m|'+
+  'λωτός λωτοῦ m|'+
+  'μάντις μάντεως m|'+
+  'Μάρων Μάρωνος m|'+
+  'μέγεθος μεγέθους n|'+
+  'μέθη μέθης f|'+
+  'μέτωπον μετώπου n|'+
+  'μορφή μορφῆς f|'+
+  'μυλών μυλῶνος m|'+
+  'νόμος νόμου m|'+
+  'νόσος νόσου f|'+
+  'νύμφη νύμφης f|'+
+  'ξίφος ξίφους n|'+
+  'οἰκειότης οἰκειότητος f|'+
+  'οἴκημα οἰκήματος n|'+
+  'οἴκησις οἰκήσεως f|'+
+  'οἰκίδιον οἰκιδίου n|'+
+  'οἰκονόμος οἰκονόμου m|'+
+  'οἰκονόμος οἰκονόμου f|'+
+  'ὀλιγογονία ὀλιγογονίας f|'+
+  'ὁπλή ὁπλῆς f|'+
+  'ὀργή ὀργῆς f|'+
+  'παιδίσκη παιδίσκης f|'+
+  'πεῖσμα πείσματος n|'+
+  'Πέρση Πέρσης f|'+
+  'πέτρα πέτρας f|'+
+  'πέτρος πέτρου m|'+
+  'πίστις πίστεως f|'+
+  'πολυγονία πολυγονίας f|'+
+  'Πολύφημος Πολυφήμου m|'+
+  'πομπή πομπῆς f|'+
+  'πρόθυρον προθύρου n|'+
+  'ῥίζα ῥίζης f|'+
+  'ῥόπαλον ῥοπάλου n|'+
+  'σιωπή σιωπῆς f|'+
+  'σμικρότης σμικρότητος f|'+
+  'σοφία σοφίας f|'+
+  'συγγένεια συγγενείας f|'+
+  'συγγνώμη συγγνώμης f|'+
+  'σφάγιον σφαγίου n|'+
+  'σωτηρία σωτηρίας f|'+
+  'τάχος τάχους n|'+
+  'Τειρεσίας Τειρεσίου m|'+
+  'Τηλέγονος Τηλεγόνου m|'+
+  'τιτθός τιτθοῦ m|'+
+  'τρόπος τρόπου m|'+
+  'τυρός τυροῦ m|'+
+  'ὑπόδεσις ὑποδέσεως f|'+
+  'ὑποψία ὑποψίας f|'+
+  'φυγή φυγῆς f|'+
+  'φυλακή φυλακῆς f|'+
+  'φωνή φωνῆς f|'+
+  'χρυσός χρυσοῦ m|'+
+  'Ὠκεανός Ὠκεανοῦ m|'+
+  'ὥρα ὥρας f|'+
+  'πατήρ πατρός m|'+
+  'θυγάτηρ θυγατρός f|'+
+  'βασιλεύς βασιλέως m|'+
+  'παῖς παιδός m|'+
+  'παῖς παιδός f|'+
+  'θεός θεοῦ m|'+
+  'θεός θεοῦ f|'+
+  'ἥρως ἥρωος m|'+
+  'γαστήρ γαστρός f|'+
+  'λόγος λόγου m|'+
+  'οἶνος οἴνου m|'+
+  'οἰκία οἰκίας f|'+
+  'δύναμις δυνάμεως f|'+
+  'φύσις φύσεως f|'+
+  'φῶς φωτός n|'+
+  'κλείς κλειδός f|'+
+  'σῦς συός m|'+
+  'σῦς συός f|'+
+  'ὀφθαλμός ὀφθαλμοῦ m|'+
+  'σῶμα σώματος n|'+
+  'ἀγρός ἀγροῦ m|'+
+  'δένδρον δένδρου n|'+
+  'νομή νομῆς f|'+
+  'ζῷον ζῴου n|'+
+  'ὕδωρ ὕδατος n|'+
+  'ἡμέρα ἡμέρας f|'+
+  'νύξ νυκτός f|'+
+  'ἄστυ ἄστεως n|'+
+  'μέρος μέρους n|'+
+  'δόρυ δόρατος n|'+
+  'χειμών χειμῶνος m|'+
+  'κρέας κρέως n|'+
+  'ἔτος ἔτους n|'+
+  'ἀγορά ἀγορᾶς f|'+
+  'οἶκος οἴκου m|'+
+  'βίος βίου m|'+
+  'ὄνος ὄνου m|'+
+  'ἰσχύς ἰσχύος f|'+
+  'ἄγαλμα ἀγάλματος n|'+
+  'γόνυ γόνατος n|'+
+  'πνεῦμα πνεύματος n|'+
+  'σκάφος σκάφους n|'+
+  'τέλος τέλους n|'+
+  'θρίξ τριχός f|'+
+  'μέλι μέλιτος n|'+
+  'λέων λέοντος m|'+
+  'ῥάβδος ῥάβδου f|'+
+  'φάρμακον φαρμάκου n|'+
+  'στρωμνή στρωμνῆς f|'+
+  'ἔριφος ἐρίφου m|'+
+  'Ἥλιος Ἡλίου m|'+
+  'Ποσειδῶν Ποσειδῶνος m|'+
+  'φιλία φιλίας f|'+
+  'ψυχή ψυχῆς f|'+
+  'θεράπων θεράποντος m|'+
+  'τέκνον τέκνου n|'+
+  'ἀδελφός ἀδελφοῦ m|'+
+  'ὁδός ὁδοῦ f|'+
+  'ἀρχή ἀρχῆς f|'+
+  'ἔργον ἔργου n|'+
+  'φόβος φόβου m|'+
+  'πρᾶγμα πράγματος n|'+
+  'ἀσκός ἀσκοῦ m|'+
+  'καρπός καρποῦ m|'+
+  'νοῦς νοῦ m|'+
+  'ἐσθής ἐσθῆτος f|'+
+  'χώρα χώρας f|'+
+  'ἀνάγκη ἀνάγκης f|'+
+  'πλῆθος πλήθους n|'+
+  'πόλεμος πολέμου m|'+
+  'ὅρκος ὅρκου m|'+
+  'Ὀδυσσεύς Ὀδυσσέως m|'+
+  'ἄνθρωπος ἀνθρώπου m|'+
+  'ναῦς νεώς f|'+
+  'γυνή γυναικός f|'+
+  'γῆ γῆς f|'+
+  'Ζεύς Διός m|'+
+  'χρόνος χρόνου m|'+
+  'τέχνη τέχνης f|'+
+  'ἑταῖρος ἑταίρου m|'+
+  'ἀνήρ ἀνδρός m|'+
+  'πόλις πόλεως f|'+
+  'Κύκλωψ Κύκλωπος m|'+
+  'Κίρκη Κίρκης f|'+
+  'Προμηθεύς Προμηθέως m|'+
+  'πῦρ πυρός n|'+
+  'ποίμνιον ποιμνίου n|'+
+  'θύρα θύρας f|'+
+  'θεράπαινα θεραπαίνης f|'+
+  'γένος γένους n|'+
+  'δίκη δίκης f|'+
+  'νῆσος νήσου f|'+
+  'ἄνεμος ἀνέμου m|'+
+  'μήτηρ μητρός f|'+
+  'παιδίον παιδίου n|'+
+  'τροφή τροφῆς f|'+
+  'αἰδώς αἰδοῦς f|'+
+  'θάλασσα θαλάσσης f|'+
+  'ὄνομα ὀνόματος n|'+
+  'χείρ χειρός f|'+
+  'Ἐπιμηθεύς Ἐπιμηθέως m|'+
+  'Ἑρμῆς Ἑρμοῦ m|'+
+  'Ἀθηνᾶ Ἀθηνᾶς f|'+
+  'Ἥφαιστος Ἡφαίστου m|'+
+  'Ἐρατοσθένης Ἐρατοσθένους m').split('|').map(s=>{
   const [l,g,k]=s.split(' ');return ['n'+k+l,l+', '+g+' ('+({m:'ὁ',f:'ἡ',n:'τό'})[k]+')'];
  }),
- ...('πᾶς πᾶσα πᾶν|πολύς πολλή πολύ|μέγας μεγάλη μέγα|ἅπας ἅπασα ἅπαν|ἡδύς ἡδεῖα ἡδύ|ἀληθής ἀληθές|ἀσθενής ἀσθενές|ἄοπλος ἄοπλον|σώφρων σῶφρον|ἀγαθός ἀγαθή ἀγαθόν|κακός κακή κακόν|ἐμός ἐμή ἐμόν|σός σή σόν|πολιτικός πολιτική πολιτικόν|γυμνός γυμνή γυμνόν|ἱκανός ἱκανή ἱκανόν|λοιπός λοιπή λοιπόν').split('|').map(s=>['a'+s.split(' ')[0],s.split(' ').join(', ')]),
- ...('ἔχω ἕξω ἔσχον ἔσχηκα|λαμβάνω λήψομαι ἔλαβον εἴληφα|δίδωμι δώσω ἔδωκα δέδωκα|ὁράω ὄψομαι εἶδον ἑόρακα|ἄγω ἄξω ἤγαγον ἦχα|πίνω πίομαι ἔπιον πέπωκα|μανθάνω μαθήσομαι ἔμαθον μεμάθηκα|γίγνομαι γενήσομαι ἐγενόμην γέγονα|ποιέω ποιήσω ἐποίησα πεποίηκα|πέμπω πέμψω ἔπεμψα πέπομφα|λείπω λείψω ἔλιπον λέλοιπα|πείθω πείσω ἔπεισα πέπεικα').split('|').map(s=>['v'+s.split(' ')[0],s.split(' ').join(', ')])
+ ...(
+  'ταχύς ταχεῖα ταχύ|'+
+  'ἀκριβής ἀκριβές|'+
+  'ἄλογος ἄλογον|'+
+  'ἄναιμος ἄναιμον|'+
+  'ἄγριος ἀγρία ἄγριον|'+
+  'ἀμήχανος ἀμήχανον|'+
+  'ἀκόσμητος ἀκόσμητον|'+
+  'ἀνυπόδητος ἀνυπόδητον|'+
+  'ἔμπειρος ἔμπειρον|'+
+  'ἔντεχνος ἔντεχνον|'+
+  'ἐνδεής ἐνδεές|'+
+  'ἐλάττων ἔλαττον|'+
+  'ὑπερμεγέθης ὑπερμέγεθες|'+
+  'συνήθης σύνηθες|'+
+  'ἕτερος ἑτέρα ἕτερον|'+
+  'ἄλλος ἄλλη ἄλλο|'+
+  'πρῶτος πρώτη πρῶτον|'+
+  'δεινός δεινή δεινόν|'+
+  'θνητός θνητή θνητόν|'+
+  'μόνος μόνη μόνον|'+
+  'δυνατός δυνατή δυνατόν|'+
+  'σύμπας σύμπασα σύμπαν|'+
+  'ἴσος ἴση ἴσον|'+
+  'κοινός κοινή κοινόν|'+
+  'ἐπιτήδειος ἐπιτηδεία ἐπιτήδειον|'+
+  'πᾶς πᾶσα πᾶν|'+
+  'πολύς πολλή πολύ|'+
+  'μέγας μεγάλη μέγα|'+
+  'ἅπας ἅπασα ἅπαν|'+
+  'ἡδύς ἡδεῖα ἡδύ|'+
+  'ἀληθής ἀληθές|'+
+  'ἀσθενής ἀσθενές|'+
+  'ἄοπλος ἄοπλον|'+
+  'σώφρων σῶφρον|'+
+  'ἀγαθός ἀγαθή ἀγαθόν|'+
+  'κακός κακή κακόν|'+
+  'ἐμός ἐμή ἐμόν|'+
+  'σός σή σόν|'+
+  'πολιτικός πολιτική πολιτικόν|'+
+  'γυμνός γυμνή γυμνόν|'+
+  'ἱκανός ἱκανή ἱκανόν|'+
+  'λοιπός λοιπή λοιπόν').split('|').map(s=>['a'+s.split(' ')[0],s.split(' ').join(', ')]),
+ ...(
+  'λύω λύσω ἔλυσα λέλυκα|'+
+  'γράφω γράψω ἔγραψα γέγραφα|'+
+  'λέγω ἐρῶ εἶπον εἴρηκα|'+
+  'ἔρχομαι εἶμι ἦλθον ἐλήλυθα|'+
+  'βάλλω βαλῶ ἔβαλον βέβληκα|'+
+  'φέρω οἴσω ἤνεγκον ἐνήνοχα|'+
+  'τίθημι θήσω ἔθηκα τέθεικα|'+
+  'ἵστημι στήσω ἔστησα ἕστηκα|'+
+  'πάσχω πείσομαι ἔπαθον πέπονθα|'+
+  'φεύγω φεύξομαι ἔφυγον πέφευγα|'+
+  'πίπτω πεσοῦμαι ἔπεσον πέπτωκα|'+
+  'ἀποθνῄσκω ἀποθανοῦμαι ἀπέθανον τέθνηκα|'+
+  'γιγνώσκω γνώσομαι ἔγνων ἔγνωκα|'+
+  'εὑρίσκω εὑρήσω ηὗρον ηὕρηκα|'+
+  'πράττω πράξω ἔπραξα πέπραχα|'+
+  'ἀκούω ἀκούσομαι ἤκουσα ἀκήκοα|'+
+  'μένω μενῶ ἔμεινα μεμένηκα|'+
+  'νομίζω νομιῶ ἐνόμισα νενόμικα|'+
+  'αἱρέω αἱρήσω εἷλον ᾕρηκα|'+
+  'τυγχάνω τεύξομαι ἔτυχον τετύχηκα|'+
+  'αἰσθάνομαι αἰσθήσομαι ᾐσθόμην ᾔσθημαι|'+
+  'δύναμαι δυνήσομαι ἐδυνήθην δεδύνημαι|'+
+  'βούλομαι βουλήσομαι ἐβουλήθην βεβούλημαι|'+
+  'φαίνω φανῶ ἔφηνα πέφαγκα|'+
+  'ζητέω ζητήσω ἐζήτησα ἐζήτηκα|'+
+  'εἰσέρχομαι εἴσειμι εἰσῆλθον εἰσελήλυθα|'+
+  'καταλείπω καταλείψω κατέλιπον καταλέλοιπα|'+
+  'ἐξέρχομαι ἔξειμι ἐξῆλθον ἐξελήλυθα|'+
+  'πυνθάνομαι πεύσομαι ἐπυθόμην πέπυσμαι|'+
+  'ἔχω ἕξω ἔσχον ἔσχηκα|'+
+  'λαμβάνω λήψομαι ἔλαβον εἴληφα|'+
+  'δίδωμι δώσω ἔδωκα δέδωκα|'+
+  'ὁράω ὄψομαι εἶδον ἑόρακα|'+
+  'ἄγω ἄξω ἤγαγον ἦχα|'+
+  'πίνω πίομαι ἔπιον πέπωκα|'+
+  'μανθάνω μαθήσομαι ἔμαθον μεμάθηκα|'+
+  'γίγνομαι γενήσομαι ἐγενόμην γέγονα|'+
+  'ποιέω ποιήσω ἐποίησα πεποίηκα|'+
+  'πέμπω πέμψω ἔπεμψα πέπομφα|'+
+  'λείπω λείψω ἔλιπον λέλοιπα|'+
+  'πείθω πείσω ἔπεισα πέπεικα').split('|').map(s=>['v'+s.split(' ')[0],s.split(' ').join(', ')])
 ]);
-function schoolCitation(lemma,tag){
+export function schoolCitation(lemma,tag){
  return schoolForms.get(tag[0]+(tag[0]==='n'?tag[6]:'')+lemma.normalize('NFC'))||null;
 }
 export function makeWordReader(texts,t,inventory,runs,overlay=new Map()){
@@ -1141,8 +1442,12 @@ export function historicalVocabulary(data){
   if(!x||!Number.isSafeInteger(x.row)||x.row<2||rows.has(x.row)||!sourcePOS.has(x.category)||!field(x.entry)||!x.entry.trim()||!field(x.forms)||!Array.isArray(x.refs)||x.refs.length!==3||!x.refs.every(field)||!(x.frequency===null||Number.isSafeInteger(x.frequency)&&x.frequency>=0))fail();
   rows.add(x.row);
   const {row,entry,category,forms,refs,frequency}=x,item={row,entry,category,forms,refs,frequency};
+  if(x.gloss!==undefined){
+   if(!['es','va'].every(lang=>field(x.gloss?.[lang])&&x.gloss[lang].trim()))fail();
+   item.gloss={es:x.gloss.es,va:x.gloss.va};
+  }
   items.push(item);
-  for(const lemma of entry.split(',')[0].split('/').map(l=>l.trim().normalize('NFC'))){
+  for(const lemma of entry.split(',')[0].replace(/ \(ε[ἰἶ]μι\)$/u,'').split('/').map(l=>l.trim().normalize('NFC'))){
    if(!lemma)fail();
    for(const pos of sourcePOS.get(category)){
     const k=pos+lemma;
@@ -1151,11 +1456,27 @@ export function historicalVocabulary(data){
    }
   }
  }
- return {items,lookup(lemma,tag){
+ const extras=new Map(),supplement=[];
+ if(data.supplement!==undefined){
+  if(!Array.isArray(data.supplement)||data.supplement.length>3000)fail();
+  for(const x of data.supplement){
+   if(!field(x?.lemma)||!x.lemma.trim()||x.lemma.length>250||typeof x.tag!=='string'||!/^(?:n[mfnc]|[alrvpgdibcm])$/u.test(x.tag)||
+      !['es','va'].every(lang=>field(x.gloss?.[lang])&&x.gloss[lang].trim()))fail();
+   const lemma=x.lemma.normalize('NFC'),key=x.tag+':'+lemma;
+   if(extras.has(key))fail();
+   const tag=x.tag[0]+'-----'+(x.tag[1]||'-')+'--';
+   const entry=schoolCitation(lemma,tag)||supplementForms.get(x.tag+':'+lemma)||lemma;
+   const item={entry,lemma,tag:x.tag,row:key,category:x.tag,forms:'',refs:[],frequency:null,supplement:true,gloss:{es:x.gloss.es,va:x.gloss.va}};
+   extras.set(key,item);supplement.push(item);
+  }
+ }
+ return {items,supplement,all:[...items,...supplement],lookup(lemma,tag){
+  const extra=extras.get((tag[0]==='n'?'n'+tag[6]:tag[0])+':'+lemma.normalize('NFC'));
+  if(extra)return [extra];
   const found=index.get(tag[0]+lemma.normalize('NFC'))||[];
   if(tag[0]!=='n')return found;
   const article=new Map([['m','ὁ'],['f','ἡ'],['n','τό']]).get(tag[6]);
-  return found.filter(x=>article&&x.entry.normalize('NFC').split(',').at(-1).split('/').some(s=>s.trim()===article));
+  return found.filter(x=>article&&x.entry.normalize('NFC').replace(/,\s*$/u,'').split(',').at(-1).split('/').some(s=>s.trim()===article));
  }};
 }
 
@@ -1178,7 +1499,80 @@ export async function inspectCVPackage(data,inventory){
  return {external,privateCount:proposals.size,total:rows.length,vocabularyCount:vocabulary.items.length};
 }
 export async function verifyCVPackage(data){
- if(data?.schema!=='kibotos/cv-2027/v1'||await sha256Text(JSON.stringify(data))!=='dce0ab394d3333eb263132a713383996cf5d9054b4c5d7245d82a89a28d13f81')
+ const hash=new Map([['kibotos/cv-2027/v2','4a4cf287b5b33f4114ef069dd6c21746582c0e59dd30fdff5313b3313c108f54'],['kibotos/cv-2027/v1','dce0ab394d3333eb263132a713383996cf5d9054b4c5d7245d82a89a28d13f81']]);
+ if(!hash.has(data?.schema)||await sha256Text(JSON.stringify(data))!==hash.get(data.schema))
   throw Error('Se necesita el paquete completo Kibotos_CV_2027.json sin modificaciones. Para otros archivos usa las importaciones individuales.');
  return data.readings;
+}
+
+// A school display never replaces the literal source entry.
+const supplementForms=new Map([
+ ['l:ὁ','ὁ, ἡ, τό'],['p:ὅς','ὅς, ἥ, ὅ'],['p:τίς','τίς, τί'],['p:τις','τις, τι'],
+ ['p:πᾶς','πᾶς, πᾶσα, πᾶν'],['p:ἄλλος','ἄλλος, ἄλλη, ἄλλο'],['p:μηδείς','μηδείς, μηδεμία, μηδέν'],
+ ['p:οὐδείς','οὐδείς, οὐδεμία, οὐδέν'],['p:ὅδε','ὅδε, ἥδε, τόδε'],['p:ὅστις','ὅστις, ἥτις, ὅ τι'],
+ ['p:τοιοῦτος','τοιοῦτος, τοιαύτη, τοιοῦτο'],['p:ὅσος','ὅσος, ὅση, ὅσον'],['nc:παῖς','παῖς, παιδός (ὁ / ἡ)'],
+ ['p:οἷος','οἷος, οἵα, οἷον'],['a:χρήσιμος','χρήσιμος, χρήσιμον'],['a:θεῖος','θεῖος, θεία, θεῖον'],
+ ['d:ἀκριβής','ἀκριβῶς'],['d:ἔσχατος','ἐσχάτως'],['d:ἠλίθιος','ἠλιθίως'],['d:καλός','καλῶς'],
+ ['d:ἐμμελής','ἐμμελῶς'],['d:ἀπροσδόκητος','ἀπροσδοκήτως'],['d:πρότερος','πρότερον'],['d:μόνος','μόνον'],
+ ['d:ὕστερος','ὕστερον'],['p:καί+ἐγώ','κἀγώ'],['a:ὁ+ἀληθής','τἀληθῆ'],['v:χράω','χράομαι'],
+ ['nf:δαίς','δᾴς, δᾳδός (ἡ)']
+]);
+const schoolCorrections=new Map([
+ ['γαστήρ, τρός, ὁ','γαστήρ, γαστρός (ἡ)'],['ἀριθμός, οῦ, τό','ἀριθμός, ἀριθμοῦ (ὁ)'],
+ ['μέλι, ιτος, ἡ','μέλι, μέλιτος (τό)'],['ῥάβδος, οῦ, ὁ','ῥάβδος, ῥάβδου (ἡ)'],
+ ['φῶς, φωτός, ὁ','φῶς, φωτός (τό)'],['καύμα, ματος, τό','καῦμα, καύματος (τό)'],
+ ['κλίμαξ, ακος, ἡ','κλῖμαξ, κλίμακος (ἡ)'],['προθύρον, ου, τό','πρόθυρον, προθύρου (τό)'],
+ ['ἀλφίτον, ου, τό','ἄλφιτον, ἀλφίτου (τό)'],['ἧκω','ἥκω'],['βοηθόος, ον','βοηθός, βοηθόν'],
+ ['Λωτοφάγοι, ων, οἱ','Λωτοφάγοι, Λωτοφάγων (οἱ)'],['Θεσμοφόρια, ων τὰ','Θεσμοφόρια, Θεσμοφορίων (τά)'],
+ ['παῖς, ιδός, ὁ / ἡ','παῖς, παιδός (ὁ / ἡ)'],
+ ['οἴνος, ου, ὁ','οἶνος, οἴνου (ὁ)'],
+ ['μέγας, μεγάλη, μέγαν','μέγας, μεγάλη, μέγα'],['πολύ, πολλή, πολύ','πολύς, πολλή, πολύ'],
+ ['χρησίμος, η, ον','χρήσιμος, χρήσιμον'],['ἀπροσδοκήτος, ον','ἀπροσδόκητος, ἀπροσδόκητον'],
+ ['Ὀδυσσεύς, έως','Ὀδυσσεύς, Ὀδυσσέως (ὁ)'],['ὀφθαλμός, οῦ','ὀφθαλμός, ὀφθαλμοῦ (ὁ)'],
+ ['σῦς, συός','σῦς, συός (ὁ / ἡ)'],['ἀκρόπολις, εως, ἡ,','ἀκρόπολις, ἀκροπόλεως (ἡ)'],
+ ['γή, ῆς, ἡ','γῆ, γῆς (ἡ)'],['ἐλάττων','ἐλάττων, ἔλαττον']
+]);
+export function schoolEntry(item){
+ if(item.supplement)return item.entry;
+ const raw=item.entry.normalize('NFC').trim();
+ if(schoolCorrections.has(raw))return schoolCorrections.get(raw);
+ const pos=sourcePOS.get(item.category),lemma=raw.split(',')[0].trim();
+ const article=raw.split(',').at(-1).trim();
+ const gender=({ὁ:'m',ἡ:'f',τό:'n'})[article];
+ const citation=pos?.length===1&&schoolCitation(lemma,pos+'-----'+(gender||'-')+'--');
+ if(citation)return citation;
+ if(pos==='n'&&gender)return raw.slice(0,raw.lastIndexOf(',')).trim()+' ('+article+')';
+ return raw;
+}
+export function lookupGlosses(book,query='',lang='es'){
+ const key=searchKey(query.trim());
+ return book.all.filter(x=>!key||searchKey([x.entry,x.lemma,schoolEntry(x),x.forms,x.gloss?.es,x.gloss?.va].join(' ')).includes(key))
+  .map(x=>({row:x.row,entry:schoolEntry(x),meaning:x.gloss?.[lang]||''}));
+}
+export function addGlossaryRows(passage,rows){
+ const seen=new Set(passage.glossary.map(x=>JSON.stringify([x.entry.normalize('NFC').trim(),x.meaning.normalize('NFC').trim()])));
+ for(const {entry,meaning} of rows){
+  if(!entry?.trim()||!meaning?.trim())continue;
+  const key=JSON.stringify([entry.normalize('NFC').trim(),meaning.normalize('NFC').trim()]);
+  if(seen.has(key))continue;
+  passage.glossary.push({entry:entry.trim(),meaning:meaning.trim()});seen.add(key);
+ }
+}
+export function filterTeacherEvidence(evidence,concepts,filters,byOccurrence){
+ const lemma=filters.lemma?.trim().normalize('NFC');
+ let rows=evidence;
+ if(lemma)rows=rows.filter(e=>{
+  const r=byOccurrence.get(e.originalOccurrenceId);
+  return r&&morphologyStatus(r)==='documented'&&r.proposals[0].node.lemma.normalize('NFC')===lemma;
+ });
+ if(!filters.sameWord)return rows;
+ const groups=new Map();
+ for(const e of rows){
+  const key=e.primary||(e.ranges.length===1?e.ranges[0]:null);
+  if(!key)continue;
+  const id=key.start+'-'+key.end;
+  if(!groups.has(id))groups.set(id,[]);
+  groups.get(id).push(e);
+ }
+ return [...groups.values()].filter(group=>matchGrammarConcepts(group,concepts,filters.mode)).flat();
 }

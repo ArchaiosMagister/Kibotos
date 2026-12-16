@@ -343,3 +343,25 @@ select{max-width:100%;text-overflow:ellipsis}
  .word-reader>.stack{overflow:auto;overscroll-behavior:contain;padding:1rem;overflow-wrap:anywhere}
  .word-context mark{background:#ffdf91;color:#16263b;border-radius:.2em}
 }
+@media screen{
+ .grammar-dialog [hidden]{display:none!important}
+ .glossary-picker[open]{display:flex;flex-direction:column;gap:.65rem;width:min(46rem,95vw);max-height:88dvh;overflow:hidden}
+ .glossary-picker>.stack{min-height:0;overflow:auto;overscroll-behavior:contain}
+ .gloss-choice{display:grid;grid-template-columns:1.75rem minmax(0,1.3fr) minmax(0,1fr);align-items:center;gap:.5rem;padding:.65rem .25rem;border-bottom:1px solid var(--border);overflow-wrap:anywhere;cursor:pointer}
+ .gloss-choice:has(:checked){background:var(--soft)}
+ .gloss-choice [lang=grc]{font-size:1.12rem}
+ .gloss-choice input{width:1.2rem;height:1.2rem}
+}
+@media print{
+ .preview .reference{break-before:avoid}
+ .preview .gloss,.preview .reference{overflow-wrap:anywhere}
+ .preview .question>strong{display:block;break-after:avoid}
+ .preview .question p{white-space:pre-wrap}
+}
+@media screen and (max-width:480px){
+ .document-meta>.row>.field{flex:1 1 100%;min-width:0}
+ .glossary-picker .gloss-choice{grid-template-columns:1.75rem minmax(0,1fr);gap:.25rem}
+ .glossary-picker .gloss-choice input{grid-row:span 2}
+ .glossary-picker .gloss-choice span:last-child{grid-column:2}
+ .glossary-picker>.row{gap:.35rem}
+}
