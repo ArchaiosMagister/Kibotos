@@ -142,6 +142,7 @@ async function openGreekCorpus(source=null,position=0,host=null){
  if(source&&index<0)return openWordReader(source,corpusTokens(source.text),position);
  if(index<0)index=publicIndex;
  const dialog=el(host?'section':'dialog',{class:'panel corpus-view','aria-label':'Corpus griego'}),body=div('stack');
+ let syncIndex=()=>{};
  const groups=new Map();
  all.forEach(({text:t},i)=>{
   if(!groups.has(t.author))groups.set(t.author,[]);
@@ -170,7 +171,7 @@ async function openGreekCorpus(source=null,position=0,host=null){
   index=i;menu.value=String(i);
   if(host){
    publicIndex=i;
-   for(const b of host.closest('.bank-layout')?.querySelectorAll('[data-reading]')||[])b.setAttribute('aria-current',String(Number(b.dataset.reading)===i));
+   syncIndex(i);
   }
   const {text:t,analysis:a}=all[i],tokens=M.words(t.text),detail=div('stack'),line=el('p',{lang:'grc',class:'greek bank-greek corpus-line'});
   const renderWeight=n=>n<.005?'<1 %':n>=.995?'>99 %':Math.round(n*100)+' %';
@@ -219,14 +220,50 @@ async function openGreekCorpus(source=null,position=0,host=null){
   host.replaceChildren(dialog);
   if(!state.texts.length){
    const list=host.closest('.bank-layout').querySelector('.list');
-   const entries=all.map(({text:t},i)=>btn(t.title,()=>{draw(i,0);if(matchMedia('(max-width:850px)').matches)dialog.scrollIntoView({block:'start'});},'',{'data-reading':i}));
-   const search=el('input',{type:'search',placeholder:'Autor, referencia o griego…',oninput:()=>{
+   const entries=all.map(({text:t},i)=>{
+    const start=t.text.split(/\s+/u).slice(0,4).join(' ')+'…';
+    const button=btn(t.reference,()=>{
+     draw(i,0);
+     if(matchMedia('(max-width:719px)').matches)dialog.scrollIntoView({block:'start'});
+    },'',{'data-reading':i,'aria-label':t.title+' · '+start});
+    button.append(el('span',{lang:'grc',class:'greek'},start));
+    return button;
+   });
+   const sections=[...groups].map(([author,ids])=>{
+    const section=el('details',{class:'reading-group'},el('summary',{},author),div('reading-items',...ids.map(id=>entries[id])));
+    return {section,ids,author};
+   });
+   const count=p('43 de 43 pasajes','muted');
+   const search=el('input',{type:'search',placeholder:'Autor, pasaje…'});
+   const filtered=()=>Boolean(search.value.trim());
+   const expand=author=>{
+    for(const g of sections)g.section.open=g.author===author;
+   };
+   for(const g of sections)g.section.addEventListener('toggle',()=>{
+    if(g.section.open&&!filtered())expand(g.author);
+   });
+   syncIndex=i=>{
+    entries.forEach((b,j)=>b.setAttribute('aria-current',String(j===i)));
+    if(!filtered())expand(all[i].text.author);
+    const active=entries[i];
+    if(active.offsetParent){
+     const pane=active.parentElement,r=active.getBoundingClientRect(),box=pane.getBoundingClientRect();
+     if(r.top<box.top||r.bottom>box.bottom)pane.scrollTop+=r.top-box.top-pane.clientHeight/2;
+    }
+   };
+   search.oninput=()=>{
     const found=new Set(M.queryTexts(all.map(x=>x.text),{query:search.value}).map(t=>t.id));
     entries.forEach((b,i)=>b.hidden=!found.has(all[i].text.id));
+    for(const g of sections){
+     g.section.hidden=g.ids.every(id=>entries[id].hidden);
+     g.section.open=!g.section.hidden;
+    }
+    if(!filtered())expand(all[index].text.author);
     count.textContent=found.size+' de 43 pasajes';
-   }});
-   const count=p('43 de 43 pasajes','muted');
-   list.replaceChildren(field('Buscar en el corpus',search),count,...entries);
+    list.scrollTop=0;
+   };
+   list.classList.add('reading-index');
+   list.replaceChildren(field('Buscar en el corpus',search),count,...sections.map(g=>g.section));
   }
  }else{document.body.append(dialog);dialog.showModal();}
  draw(index,position);
@@ -350,7 +387,17 @@ function renderBankList(){
  bankOffset=Math.min(bankOffset,Math.max(0,Math.floor((found.length-1)/BANK_PAGE_SIZE)*BANK_PAGE_SIZE));
  bankList.replaceChildren(p(found.length+' de '+state.texts.length+' fichas','muted'));
  if(found.length>BANK_PAGE_SIZE)bankList.append(row(btn('Página anterior',()=>{bankOffset=Math.max(0,bankOffset-BANK_PAGE_SIZE);renderBankList();},'',{disabled:bankOffset===0}),chip((bankOffset+1)+'–'+Math.min(bankOffset+BANK_PAGE_SIZE,found.length)+' de '+found.length),btn('Página siguiente',()=>{bankOffset+=BANK_PAGE_SIZE;renderBankList();},'',{disabled:bankOffset+BANK_PAGE_SIZE>=found.length})));
- for(const t of found.slice(bankOffset,bankOffset+BANK_PAGE_SIZE)){const related=bankWitnesses.related(t);const n=div('item'+(selected===t.id?' selected':''),btn(t.title,()=>{if(selectBank(t.id))render();}),div('meta',chip(tagLabel[t.origin]),t.author,t.reference,chip(t.difficulty==='?'?'Sin revisar':t.difficulty),t.teacherReading?chip(teacherScopeLabel(t.teacherReading.scope)):null,related.literal.length?chip('Coincidencia literal'):null,related.variants.length?chip('Variante posible'):null,academicUseCount(t)?chip('Utilizado'):null),p(t.text,'greek'));bankList.append(n);}
+ const savedGroups=new Map();
+ for(const t of found.slice(bankOffset,bankOffset+BANK_PAGE_SIZE)){const related=bankWitnesses.related(t);const n=div('item'+(selected===t.id?' selected':''),btn(t.title,()=>{if(selectBank(t.id))render();}),div('meta',chip(tagLabel[t.origin]),t.author,t.reference,chip(t.difficulty==='?'?'Sin revisar':t.difficulty),t.teacherReading?chip(teacherScopeLabel(t.teacherReading.scope)):null,related.literal.length?chip('Coincidencia literal'):null,related.variants.length?chip('Variante posible'):null,academicUseCount(t)?chip('Utilizado'):null),p(t.text,'greek'));
+  if(t.origin!=='library'||!t.source?.attribution?.includes('Selección y cortes de Kibōtos')){bankList.append(n);continue;}
+  if(!savedGroups.has(t.author)){
+   const group=el('details',{class:'reading-group saved-readings',name:'saved-corpus'},el('summary',{},t.author),div('reading-items'));
+   savedGroups.set(t.author,group);bankList.append(group);
+  }
+  const group=savedGroups.get(t.author);
+  if(selected===t.id||(!selected&&savedGroups.size===1))group.open=true;
+  group.lastElementChild.append(n);
+ }
  if(!found.length)bankList.append(p('No hay coincidencias.','muted'));
 }
 async function exportBankPartial(scope,ids,exchange=false){
@@ -2129,7 +2176,7 @@ updateButton.onclick=()=>safe(async()=>{
   const worker=reg.installing;
   if(worker){updateButton.textContent='Descargando…';await waitForInstall(worker);}
   const waiting=reg.waiting||(worker?.state==='installed'?worker:null);
-  if(!waiting){say('Versión instalada: 1.0.0-rc.7. Sin actualización pendiente.');return;}
+  if(!waiting){say('Versión instalada: 1.0.0-rc.8. Sin actualización pendiente.');return;}
   if(pendingReload())throw Error('Nueva versión descargada. Guarda los cambios y pulsa Actualizar.');
   const result=await requestWorkerActivation(waiting);
   if(!result?.ok)say(result?.reason||'La actualización permanece en espera.',true);
