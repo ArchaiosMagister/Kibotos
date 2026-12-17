@@ -23,12 +23,29 @@ test('Examen libre del docente y sustitución de objetivos PAU',()=>{
  const e=sample(8,20,'');
  assert.equal(e.a.syntax,'ὑπὸ τῶν πνευμάτων');
  assert.equal(e.b.syntax,'ἵνα ταῦτα ποιῇ');
- assert.match(M.examQuestions(e)[1].body,/νομίζοντες .* o ἧκον/);
- assert.match(M.examQuestions(e)[3].body,/αὐτόν .* o ἄνθρωπος/);
+ assert.match(M.examQuestions(e)[1].body,/νομίζοντες \(A\).*ἀσκῷ \(A\).*ἧκον \(B\).*χρόνου \(B\)/s);
+ assert.match(M.examQuestions(e)[3].body,/αὐτόν \(A\) · ἄνθρωπος \(B\)/);
  const x=sample(8,20,'cv-2027');
  M.setLanguage(x,'va');
  assert.match(x.cvProfile.a.syntax1,/Analisa/);
  for(const [k,v] of [['syntax1','Todo el texto'],['syntax1',x.a.text],['etym1','λόγος']]){
   const y=M.clone(x);y.cvProfile.a[k]=v;assert.throws(()=>M.assertExportReady(y));
  }
+});
+import {documentXML} from '../src/export-docx.mjs';
+import {clearCvSlot} from '../src/pau-cv.mjs';
+for(const mode of ['','teacher-gr2','cv-2027'])test('Optatividad con un texto y dos · '+(mode||'libre'),()=>{
+ const e=M.createExamForModel(mode);
+ e.a=M.passage(texts[8]);M.suggestQuestions(e,'a');
+ for(const lang of ['es','va']){
+  M.setLanguage(e,lang);
+  const xml=documentXML(e);
+  assert.doesNotMatch(xml,/\([AB]\)|>Fuentes<|>Fonts<|urn:cts:|https:|_{8,}<\/w:t>.*_{8,}<\/w:t>/);
+  for(const v of ['νομίζοντες','ἀσκῷ','ὑπὸ τῶν πνευμάτων','ἐν τῷ ἀσκῷ','αὐτόν · χρυσὸν','b.1.','b.2.','ΛΑΜ.'])assert.ok(xml.includes(v),v);
+  assert.doesNotMatch(xml,/Aristófanes · Lisístrata/);
+ }
+ e.b=M.passage(texts[20]);M.suggestQuestions(e,'b');
+ assert.match(documentXML(e),/αὐτόν \(A\) · ἄνθρωπος \(B\)/);
+ e.b=null;clearCvSlot(e,'b');M.balanceRoots(e);
+ assert.match(documentXML(e),/αὐτόν · χρυσὸν/);
 });

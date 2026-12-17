@@ -13,7 +13,7 @@ import {unitVersionKey} from './analysis-records.mjs';
 import {sha256Text} from './corpus-units.mjs';
 import {lookupGlosses,addGlossaryRows,schoolEntry,inspectCVPackage,verifyCVPackage,historicalVocabulary,privateReaderStore,readBankWords,validateTaxonomy,filterConcepts,stateLabel,searchBankGrammar,searchExternalGrammar,searchTeacherGrammar,readTeacherGrammarAudit,ratifiedTag} from './grammar-search.mjs';
 import {teacherScopeLabel,verifyTeacherBundle,teacherCorpusGroups,teacherCorpusKey} from './teacher-readings.mjs';
-import {clearCvSlot,cvProfileErrors,cultureChoices,cvQuestionLocked,setCvQuestionLock,PROFILES} from './pau-cv.mjs';
+import {cultureDefaults,clearCvSlot,cvProfileErrors,cultureChoices,cvQuestionLocked,setCvQuestionLock,PROFILES} from './pau-cv.mjs';
 import {cvQuestionCandidates,regenerateCvQuestion,availableCvQuestionCandidates,selectCvQuestion,rankExamPassages,examPassageComparison,examPassageOverlap} from './exam-selection.mjs';
 import {planPassageBankUpdate,planExamBankUpdate,approveExamBankUpdate} from './editorial-update.mjs';
 import {createEditorWorkspace} from './workspace-editor.mjs';
@@ -28,7 +28,7 @@ import {openDropboxJournal,syncScope} from './dropbox-journal.mjs';
 import {createDropboxSync} from './dropbox-sync.mjs';
 import {createAcademicSyncAdapter} from './dropbox-local.mjs';
 import * as M from './model.mjs';
-import {documentCourse,documentType,documentTitle,makeDocx,makeNotebookDocx} from './export-docx.mjs';
+import {examReference,documentCourse,documentType,documentTitle,makeDocx,makeNotebookDocx} from './export-docx.mjs';
 import * as N from './notebooks-model.mjs';
 import {openNotebooks} from './notebooks-store.mjs';
 import {loadWork,libraryPassage} from './library.mjs';
@@ -891,7 +891,7 @@ function showCultureReview(literature=false){
     btn('Usar para el comentario',()=>{
      const current=state.texts.find(x=>x.id===t.id);
      if(JSON.stringify(snapshot)!==JSON.stringify(state.exam)||JSON.stringify(current)!==JSON.stringify(t))throw Error('El borrador o la ficha ha cambiado.');
-     const c=snapshot.cvProfile.common;
+     const c=snapshot.cvProfile?.common||snapshot.freeCommon;
      if((c.commentary||c.commentaryRef)&&!confirm('¿Sustituir el fragmento y su referencia docente?'))return;
      changeExam(e=>M.setLiteraryPassage(e,current),true);d.close();
     })))));
@@ -1175,16 +1175,21 @@ function renderExam(){
   if(v===(e.cvProfile?.mode||''))return;
   if(!confirm('¿Crear un nuevo borrador con este modelo? El documento actual se conservará íntegro como versión independiente.')){render();return;}
   activePass='a';mutate(s=>{M.saveVersion(s);s.exam=M.createExamForModel(v,e.lang);
+   const prior=e.cvProfile?.common||e.freeCommon;
+   if(prior){if(v)s.exam.cvProfile.common=M.clone(prior);else s.exam.freeCommon=M.clone(prior);}
    for(const slot of ['a','b'])if(e[slot]){
     s.exam[slot]=structuredClone(e[slot]);
-    if(v){if(s.exam[slot].etym!==undefined)s.exam[slot].marks=[];s.exam[slot].syntax='';delete s.exam[slot].etym;}
+    if(v){delete s.exam[slot].decline;delete s.exam[slot].syntaxAlt;delete s.exam[slot].secondRoot;if(s.exam[slot].etym!==undefined)s.exam[slot].marks=[];s.exam[slot].syntax='';delete s.exam[slot].etym;}
     M.suggestQuestions(s.exam,slot);
    }});
  }),'wide-select'),e.cvProfile?p('Modelo estructurado: revisa las preguntas y la optatividad antes de exportar.','muted'):null);
  meta.classList.add('document-meta');
- const options=panel(div('section-heading',h(2,'Texto '+activePass.toUpperCase()),row(btn('A',()=>{activePass='a';render();},activePass==='a'?'primary':''),btn('B',()=>{activePass='b';render();},activePass==='b'?'primary':''))),row(btn('Corpus griego…',()=>openGreekCorpus()),btn('Banco de textos…',()=>showExamBankPicker(activePass),'primary'),btn('Buscar gramática',()=>showGrammarSearch({translationOnly:true})),pass?btn('Quitar '+activePass.toUpperCase(),()=>{if(confirm('¿Quitar este texto del examen?'))changeExam(x=>{x[activePass]=null;clearCvSlot(x,activePass);},true);},'danger'):null));
- if(pass){let syntaxValue=pass.syntax;options.append(div('meta',pass.source.author,pass.source.work,pass.source.reference,chip(tagLabel[pass.source.origin])),field('Título del pasaje',input(M.passageTitle(pass),v=>changePass(x=>{if(v.trim())x.editorialTitle=v.trim();else delete x.editorialTitle;},true))),btn('Actualizar desde el banco',()=>updateExamFromBank(activePass),'',{disabled:!state.texts.some(t=>t.id===pass.source.id)}),field('Copia editable del pasaje (el banco no cambia)',textarea(pass.text,v=>{if(v===pass.text)return;if((pass.marks.length||pass.syntax||pass.glossary.length||e.cvProfile)&&!confirm('Al editar el texto se borrarán las marcas, el glosario y las preguntas vinculadas de esta opción. ¿Continuar?')){render();return;}changeExam(x=>{M.replacePassageText(x[activePass],v);clearCvSlot(x,activePass);},true);},{class:'greek',lang:'grc',rows:5})),btn('Completar preguntas del pasaje',()=>changeExam(x=>M.suggestQuestions(x,activePass),true)),e.cvProfile?p('El análisis y la declinación se subrayan automáticamente en la vista previa.','muted'):div('stack',p('Pulsa las palabras que quieras subrayar para el análisis morfológico.','muted'),wordEditor(pass),field('Fragmento de análisis sintáctico (literal)',input(syntaxValue,v=>{changePass(x=>x.syntax=v,true);},{lang:'grc'})),wordChoice('Étimo del pasaje',pass,pass.etym||'',v=>changePass(x=>x.etym=v,true))),h(3,'Vocabulario del pasaje'),glossEditor(pass));if(pass.source.docxImport)options.append(docxReadingInfo(pass.source));}
- const qs=e.cvProfile?cvEditor(e):panel(div('section-heading',h(2,'Preguntas comunes'),examTotal),...e.questions.map((q,i)=>div('q',field('Enunciado '+(i+1),input(q.prompt,v=>changeExam(x=>x.questions[i].prompt=v))),field('Puntos',input(q.points,v=>changeExam(x=>x.questions[i].points=Number(v)),{type:'number',step:'0.25',min:'0',max:'10'})),btn('Quitar',()=>changeExam(x=>{if(x.questions.length===1)throw Error('Debe existir alguna pregunta.');x.questions.splice(i,1);},true),'danger'),textarea(q.body,v=>changeExam(x=>x.questions[i].body=v),{rows:2,placeholder:'Subpreguntas o ejercicios concretos (sin soluciones)'}))),btn('Añadir pregunta',()=>changeExam(x=>x.questions.push({kind:'custom',prompt:'Nueva pregunta',points:0,body:''}),true)),field('Instrucciones generales',textarea(e.common,v=>changeExam(x=>x.common=v),{rows:2})));
+ const options=panel(div('section-heading',h(2,'Texto '+activePass.toUpperCase()),row(btn('A',()=>{activePass='a';render();},activePass==='a'?'primary':''),btn('B',()=>{activePass='b';render();},activePass==='b'?'primary':''))),row(btn('Corpus griego…',()=>openGreekCorpus()),btn('Banco de textos…',()=>showExamBankPicker(activePass),'primary'),btn('Buscar gramática',()=>showGrammarSearch({translationOnly:true})),pass?btn('Quitar '+activePass.toUpperCase(),()=>{if(confirm('¿Quitar este texto del examen?'))changeExam(x=>{x[activePass]=null;clearCvSlot(x,activePass);M.balanceRoots(x);},true);},'danger'):null));
+ if(pass){let syntaxValue=pass.syntax;options.append(div('meta',pass.source.author,pass.source.work,pass.source.reference,chip(tagLabel[pass.source.origin])),field('Título del pasaje',input(M.passageTitle(pass),v=>changePass(x=>{if(v.trim())x.editorialTitle=v.trim();else delete x.editorialTitle;},true))),btn('Actualizar desde el banco',()=>updateExamFromBank(activePass),'',{disabled:!state.texts.some(t=>t.id===pass.source.id)}),field('Copia editable del pasaje (el banco no cambia)',textarea(pass.text,v=>{if(v===pass.text)return;if((pass.marks.length||pass.syntax||pass.glossary.length||e.cvProfile)&&!confirm('Al editar el texto se borrarán las marcas, el glosario y las preguntas vinculadas de esta opción. ¿Continuar?')){render();return;}changeExam(x=>{M.replacePassageText(x[activePass],v);clearCvSlot(x,activePass);},true);},{class:'greek',lang:'grc',rows:5})),btn('Completar preguntas del pasaje',()=>changeExam(x=>M.suggestQuestions(x,activePass),true)),e.cvProfile?p('El análisis y la declinación se subrayan automáticamente en la vista previa.','muted'):div('stack',p('Pulsa las palabras que quieras subrayar para el análisis morfológico.','muted'),wordEditor(pass),field('Fragmento de análisis sintáctico (literal)',input(syntaxValue,v=>{changePass(x=>x.syntax=v,true);},{lang:'grc'})),pass.decline?wordChoice('Forma para declinación',pass,pass.decline,v=>{if(v)changePass(x=>x.decline=v,true);}):null,
+ pass.syntaxAlt?field('Sintaxis · alternativa 2',input(pass.syntaxAlt,v=>{if(v.trim())changePass(x=>x.syntaxAlt=v,true);},{lang:'grc'})):null,
+ wordChoice('Étimo del pasaje',pass,pass.etym||'',v=>changePass(x=>x.etym=v,true)),
+ !e.b&&pass.secondRoot?wordChoice('Segundo étimo',pass,pass.secondRoot,v=>{if(v)changePass(x=>x.secondRoot=v,true);}):null),h(3,'Vocabulario del pasaje'),glossEditor(pass));if(pass.source.docxImport)options.append(docxReadingInfo(pass.source));}
+ const qs=e.cvProfile?cvEditor(e):panel(div('section-heading',h(2,'Preguntas comunes'),examTotal),e.freeCommon?commonEditor(e):btn('Añadir temas y cuestiones de cultura',()=>changeExam(x=>x.freeCommon=cultureDefaults(x.lang),true)),...e.questions.map((q,i)=>div('q',field('Enunciado '+(i+1),input(q.prompt,v=>changeExam(x=>x.questions[i].prompt=v))),field('Puntos',input(q.points,v=>changeExam(x=>x.questions[i].points=Number(v)),{type:'number',step:'0.25',min:'0',max:'10'})),btn('Quitar',()=>changeExam(x=>{if(x.questions.length===1)throw Error('Debe existir alguna pregunta.');x.questions.splice(i,1);},true),'danger'),textarea(q.body,v=>changeExam(x=>x.questions[i].body=v),{rows:2,placeholder:'Subpreguntas o ejercicios concretos (sin soluciones)'}))),btn('Añadir pregunta',()=>changeExam(x=>x.questions.push({kind:'custom',prompt:'Nueva pregunta',points:0,body:''}),true)),field('Instrucciones generales',textarea(e.common,v=>changeExam(x=>x.common=v),{rows:2})));
  app.append(div('section-heading',h(1,'Δοκιμαστής · Creador de exámenes'),buttons),div('split',div('stack',meta,options,qs),div('stack sticky',h(2,'Vista previa'),preview)));refreshPreview();fitPrompts();
 }
 function showCvQuestionPicker(slot,key,label){
@@ -1201,15 +1206,37 @@ function wordChoice(label,pass,value,apply){
  const forms=new Set(M.words(pass?.text||'').map(w=>w.word));
  return field(label,select([['','Sin seleccionar'],...[...forms].map(w=>[w,w])],value,apply));
 }
+function commonEditor(e){
+ const get=x=>x.cvProfile?.common||x.freeCommon,c=get(e);
+ const menus=new Map();
+ const common=(key,v)=>{
+  changeExam(x=>get(x)[key]=v);
+  for(const [k,refresh] of menus)refresh(get(state.exam));
+ };
+ const free=(label,key)=>field(label,textarea(c[key],v=>common(key,v),{rows:key==='commentary'?5:2,class:'auto-prompt'}));
+ const choose=(label,key)=>{
+  const choices=cultureChoices(e.lang,key);
+  const sibling=key==='short1'?'short2':key==='short2'?'short1':null;
+  const control=select([['','Elegir del temario'],...choices.map(x=>[x.value,x.code+' · '+x.value])],choices.some(x=>x.value===c[key])?c[key]:'',v=>{
+   if(!v)return;
+   changeExam(x=>{const target=get(x);
+    if(sibling&&M.exactKey(target[sibling])===M.exactKey(v))throw Error('Elige dos cuestiones breves distintas.');
+    target[key]=v;
+   },true);
+  });
+  const sync=values=>{
+   control.value=choices.some(x=>x.value===values[key])?values[key]:'';
+   if(sibling)for(const option of control.options)option.disabled=!!option.value&&option.value===values[sibling];
+  };
+  menus.set(key,sync);sync(c);
+  return field(label,control,'wide-select');
+ };
+ return div('stack',p('Subraya cada helenismo con dobles corchetes, por ejemplo [[teatro]].','muted'),free('Helenismos: enunciado y oraciones','reverse'),free('Lista de étimos (si procede)','rootList'),row(h(3,'Cultura · 2 p.'),btn('Cobertura por curso',()=>showCultureReview())),choose('Temario general','topic'),free('Tema de desarrollo (1,5 p.)','topic'),choose('Subtema 1','short1'),free('Cuestión breve 1','short1'),choose('Subtema 2','short2'),free('Cuestión breve 2','short2'),div('stack',h(3,'Alternativa de comentario (2 p.)'),btn('Elegir fragmento griego',()=>showCultureReview(true)),free('Fragmento literario','commentary'),free('Referencia docente (no se exporta)','commentaryRef')));
+}
 function cvEditor(e){
  const p0=e.cvProfile,c=p0.common,slot=activePass,q=p0[slot];
  const edit=(key,v)=>changeExam(x=>x.cvProfile[slot][key]=v);
- const menus=new Map();
- const common=(key,v)=>{
-  changeExam(x=>x.cvProfile.common[key]=v);
-  for(const [k,refresh] of menus)refresh(state.exam.cvProfile.common);
- };
- const linked=(label,key)=>key.startsWith('etym')?wordChoice(label,e[slot],q[key],v=>changeExam(x=>x.cvProfile[slot][key]=v,true)):field(label,input(q[key],v=>edit(key,v),{lang:'grc',class:'greek'}));
+ const linked=(label,key)=>key.startsWith('etym')?wordChoice(label,e[slot],q[key],v=>changeExam(x=>{x.cvProfile[slot][key]=v;if(slot==='a'&&key==='etym2')delete x.cvProfile.autoRoot;},true)):field(label,input(q[key],v=>edit(key,v),{lang:'grc',class:'greek'}));
  const assisted=(label,key,control)=>{
   const other=btn('Otra',()=>changeExam(x=>regenerateCvQuestion(x,slot,key),true),'',{'aria-label':'Otra · '+label});
   const pick=btn('Elegir',()=>showCvQuestionPicker(slot,key,label),'',{'aria-label':'Elegir · '+label});
@@ -1227,26 +1254,8 @@ function cvEditor(e){
   syncButtons();
   return div('stack',control,div('question-tools',other,pick,lock,count));
  };
- const free=(label,key)=>field(label,textarea(c[key],v=>common(key,v),{rows:key==='commentary'?5:2,class:'auto-prompt'}));
- const choose=(label,key)=>{
-  const choices=cultureChoices(e.lang,key);
-  const sibling=key==='short1'?'short2':key==='short2'?'short1':null;
-  const control=select([['','Elegir del temario'],...choices.map(x=>[x.value,x.code+' · '+x.value])],choices.some(x=>x.value===c[key])?c[key]:'',v=>{
-   if(!v)return;
-   changeExam(x=>{const target=x.cvProfile.common;
-    if(sibling&&M.exactKey(target[sibling])===M.exactKey(v))throw Error('Elige dos cuestiones breves distintas.');
-    target[key]=v;
-   },true);
-  });
-  const sync=values=>{
-   control.value=choices.some(x=>x.value===values[key])?values[key]:'';
-   if(sibling)for(const option of control.options)option.disabled=!!option.value&&option.value===values[sibling];
-  };
-  menus.set(key,sync);sync(c);
-  return field(label,control,'wide-select');
- };
  const issues=div('notice');issues.id='profile-issues';
- return panel(div('section-heading',h(2,'Preguntas · '+(p0.mode==='cv-2027'?'PAU CV 2027':'modelo docente')),examTotal),h(3,'Preguntas vinculadas al texto '+slot.toUpperCase()),p('Modelo 2026 · Cita en cada pregunta de sintaxis una palabra o construcción literal. Dos alternativas de morfología (1 p.) y dos de sintaxis (1 p.). Se responde una de cada bloque.','muted'),p('Otra selecciona sólo evidencias auditadas o ratificadas de la copia exacta. El bloqueo afecta a la regeneración; la edición manual sigue disponible.','muted'),row(assisted('Forma para análisis','analysis',linked('Forma para análisis','analysis')),assisted('Forma para declinación','decline',linked('Forma para declinación','decline'))),assisted('Sintaxis · alternativa 1','syntax1',field('Sintaxis · alternativa 1',textarea(q.syntax1,v=>edit('syntax1',v),{rows:2}))),assisted('Sintaxis · alternativa 2','syntax2',field('Sintaxis · alternativa 2',textarea(q.syntax2,v=>edit('syntax2',v),{rows:2}))),h(3,'Etimología · 1 p.'),row(linked('Étimo 1 del texto','etym1'),linked('Étimo 2 del texto','etym2')),p(p0.derivationFormat==='two-roots'?'Selecciona exactamente dos étimos en total entre A y B. La alternativa inversa es común.':'Perfil histórico: dos étimos de al menos un texto. La alternativa inversa es común.','muted'),p('Subraya cada helenismo con dobles corchetes, por ejemplo [[teatro]].','muted'),free('Helenismos: enunciado y oraciones','reverse'),free('Lista de étimos (si procede)','rootList'),row(h(3,'Cultura · 2 p.'),btn('Cobertura por curso',()=>showCultureReview())),choose('Temario general','topic'),free('Tema de desarrollo (1,5 p.)','topic'),choose('Subtema 1','short1'),free('Cuestión breve 1','short1'),choose('Subtema 2','short2'),free('Cuestión breve 2','short2'),p0.mode==='cv-2027'?div('stack',h(3,'Alternativa de comentario (2 p.)'),btn('Elegir fragmento griego',()=>showCultureReview(true)),free('Fragmento literario','commentary'),free('Referencia docente (no se exporta)','commentaryRef')):null,field('Instrucciones generales',textarea(e.common,v=>changeExam(x=>x.common=v),{rows:2})),issues);
+ return panel(div('section-heading',h(2,'Preguntas · '+(p0.mode==='cv-2027'?'PAU CV 2027':'modelo docente')),examTotal),h(3,'Preguntas vinculadas al texto '+slot.toUpperCase()),p('Modelo 2026 · Cita en cada pregunta de sintaxis una palabra o construcción literal. Dos alternativas de morfología (1 p.) y dos de sintaxis (1 p.). Se responde una de cada bloque.','muted'),p('Otra selecciona sólo evidencias auditadas o ratificadas de la copia exacta. El bloqueo afecta a la regeneración; la edición manual sigue disponible.','muted'),row(assisted('Forma para análisis','analysis',linked('Forma para análisis','analysis')),assisted('Forma para declinación','decline',linked('Forma para declinación','decline'))),assisted('Sintaxis · alternativa 1','syntax1',field('Sintaxis · alternativa 1',textarea(q.syntax1,v=>edit('syntax1',v),{rows:2}))),assisted('Sintaxis · alternativa 2','syntax2',field('Sintaxis · alternativa 2',textarea(q.syntax2,v=>edit('syntax2',v),{rows:2}))),h(3,'Etimología · 1 p.'),row(linked('Étimo 1 del texto','etym1'),linked('Étimo 2 del texto','etym2')),p(p0.derivationFormat==='two-roots'?'Selecciona exactamente dos étimos en total entre A y B. La alternativa inversa es común.':'Perfil histórico: dos étimos de al menos un texto. La alternativa inversa es común.','muted'),commonEditor(e),field('Instrucciones generales',textarea(e.common,v=>changeExam(x=>x.common=v),{rows:2})),issues);
 }
 function wordEditor(pass){const node=div('greek');let offset=0;M.words(pass.text).forEach((w,i)=>{node.append(pass.text.slice(offset,w.start));const b=el('button',{type:'button',class:'word','aria-pressed':pass.marks.includes(i),'aria-label':w.word,onclick:()=>safe(()=>{changePass(x=>{x.marks=x.marks.includes(i)?x.marks.filter(a=>a!==i):[...x.marks,i].sort((a,b)=>a-b);});b.setAttribute('aria-pressed',String(state.exam[activePass].marks.includes(i)));})},w.word);node.append(b);offset=w.end;});node.append(pass.text.slice(offset));return node;}
 function vocabularyPicker(lang,passage,apply){
@@ -1309,7 +1318,7 @@ function glossEditor(pass){let entry='',meaning='';const list=div('stack',pass.g
  return div('stack',list,btn('Elegir glosas',()=>vocabularyPicker(state.exam.lang,state.exam[activePass],rows=>changePass(x=>addGlossaryRows(x,rows),true))),row(field('Enunciado',en),field('Glosa',me),btn('Añadir manual',()=>add(entry,meaning))));
 }
 function renderMarked(pass){const node=el('p',{class:'greek',lang:'grc'});let end=0;M.words(pass.text).forEach((w,i)=>{node.append(pass.text.slice(end,w.start),pass.marks.includes(i)?el('u',{},w.word):w.word);end=w.end;});node.append(pass.text.slice(end));return node;}
-function sheet(e){const n=div('preview',el('h2',{},e.title),p([documentCourse(e),documentType(e),e.unit,e.date].filter(Boolean).join(' · ')),p(e.lang==='va'?'Nom i cognoms: __________________________________':'Nombre y apellidos: __________________________________'));if(e.common)n.append(p(e.common));if(e.cvProfile){const q=M.examQuestions(e)[0];n.append(div('question',el('strong',{},'1. '+q.prompt+' ('+q.points+' p.)'),p(q.body)));}for(const [slot,pass] of [['A',e.a],['B',e.b]]){if(!pass)continue;n.append(h(3,documentTitle(e,pass,slot)),renderMarked(M.examPass(e,slot.toLowerCase())),p([pass.source.author,pass.source.work,pass.source.reference].filter(Boolean).join(', '),'reference'));if(pass.syntax&&!M.syntaxInQuestion(e))n.append(p((e.lang==='va'?'Fragment per a l’anàlisi sintàctica: ':'Fragmento para análisis sintáctico: ')+pass.syntax,'greek'));if(pass.glossary.length)n.append(p(pass.glossary.map(x=>x.entry+': '+x.meaning).join(' · '),'gloss'));}M.examQuestions(e).forEach((q,i)=>{if(e.cvProfile&&i===0)return;n.append(div('question',el('strong',{},(i+1)+'. '+q.prompt+' ('+q.points+' p.)'),q.parts?el('p',{},...q.parts.map(x=>x.underline?el('u',{},x.text):x.text)):q.body?p(q.body):null));});if([e.a,e.b].some(pass=>pass?.source.source))n.append(h(3,e.lang==='va'?'Fonts':'Fuentes'));for(const pass of [e.a,e.b])if(pass?.source.source){const s=pass.source.source;n.append(p(sourceAttribution(s)+' · '+s.edition+' · '+s.urn+' · '+pass.source.reference+' · '+s.license+' · '+s.url,'gloss'));}return n;}
+function sheet(e){const n=div('preview',el('h2',{},e.title),p([documentCourse(e),documentType(e),e.unit,e.date].filter(Boolean).join(' · ')),p(e.lang==='va'?'Nom i cognoms: __________________________________':'Nombre y apellidos: __________________________________'));if(e.common)n.append(p(e.common));if(e.cvProfile){const q=M.examQuestions(e)[0];n.append(div('question',el('strong',{},'1. '+q.prompt+' ('+q.points+' p.)'),p(q.body)));}for(const [slot,pass] of [['A',e.a],['B',e.b]]){if(!pass)continue;n.append(h(3,documentTitle(e,pass,slot)),renderMarked(M.examPass(e,slot.toLowerCase())),p(examReference(pass),'reference'));if(pass.syntax&&!M.syntaxInQuestion(e))n.append(p((e.lang==='va'?'Fragment per a l’anàlisi sintàctica: ':'Fragmento para análisis sintáctico: ')+pass.syntax,'greek'));if(pass.glossary.length)n.append(p(pass.glossary.map(x=>x.entry+': '+x.meaning).join(' · '),'gloss'));}M.examQuestions(e).forEach((q,i)=>{if(e.cvProfile&&i===0)return;n.append(div('question',el('strong',{},(i+1)+'. '+q.prompt+' ('+q.points+' p.)'),q.parts?el('p',{},...q.parts.map(x=>x.underline?el('u',{},x.text):x.text)):q.body?p(q.body):null));});return n;}
 function refreshPreview(){if(!preview||page!=='exam')return;preview.replaceChildren(...sheet(state.exam).childNodes);examTotal.textContent=M.total(state.exam)+' / 10';examTotal.className='chip'+(M.total(state.exam)!==10?' status-error':'');const issues=$('profile-issues');if(issues){const errs=cvProfileErrors(state.exam);issues.textContent=errs.length?errs.join(' · '):'Modelo completo: 10 puntos.';}}
 async function printExam(){const snapshot=M.clone(state.exam);if(workspace.status().pending||workspace.status().failed)await workspace.flush();M.assertExportReady(snapshot);$('print').replaceChildren(sheet(snapshot));window.print();}
 const vocabularyKey='kibotos:vocabulary:2020-21:'+new URL('.',location.href).pathname;
@@ -2185,7 +2194,7 @@ updateButton.onclick=()=>safe(async()=>{
   const worker=reg.installing;
   if(worker){updateButton.textContent='Descargando…';await waitForInstall(worker);}
   const waiting=reg.waiting||(worker?.state==='installed'?worker:null);
-  if(!waiting){say('Versión instalada: 1.0.0-rc.9. Sin actualización pendiente.');return;}
+  if(!waiting){say('Versión instalada: 1.0.0-rc.10. Sin actualización pendiente.');return;}
   if(pendingReload())throw Error('Nueva versión descargada. Guarda los cambios y pulsa Actualizar.');
   const result=await requestWorkerActivation(waiting);
   if(!result?.ok)say(result?.reason||'La actualización permanece en espera.',true);

@@ -21,6 +21,11 @@ export function documentType(d){
 export function documentTitle(d,p,slot){
  return (d.b?(d.lang==='va'?'Text ':'Texto ')+slot+' · ':'')+passageTitle(p);
 }
+export function examReference(p){
+ const {author,work,reference,source}=p.source;
+ const credit=source?.provider==='first1k'?'First1KGreek':source?.provider==='perseus'?'Perseus':'';
+ return [author,work,reference,credit].filter(Boolean).join(', ');
+}
 export function documentXML(e){
  assertExportReady(e);
  let body=plain(e.title,{bold:true,size:30},{center:true,after:200,keepNext:true})+plain([documentCourse(e),documentType(e),e.unit,e.date].filter(Boolean).join(' · '))+plain(e.lang==='va'?'Nom i cognoms: __________________________________':'Nombre y apellidos: __________________________________');
@@ -28,13 +33,11 @@ export function documentXML(e){
  for(const [slot,p] of [['A',e.a],['B',e.b]]){
   if(!p)continue;
   body+=plain(documentTitle(e,p,slot),{bold:true,size:26},{keepNext:true})+marked(examPass(e,slot.toLowerCase()));
-  body+=plain([p.source.author,p.source.work,p.source.reference].filter(Boolean).join(', '),{size:20},{right:true});
+  body+=plain(examReference(p),{size:20},{right:true});
   if(p.syntax&&!syntaxInQuestion(e))body+=plain((e.lang==='va'?'Fragment per a l’anàlisi sintàctica: ':'Fragmento para análisis sintáctico: ')+p.syntax);
   if(p.glossary.length)body+=plain(p.glossary.map(x=>x.entry+': '+x.meaning).join(' · '),{size:22});
  }
  examQuestions(e).forEach((q,i)=>{if(e.cvProfile&&i===0)return;body+=plain((i+1)+'. '+q.prompt+' ('+q.points+' p.)',{bold:true},{keepNext:!!q.body});if(q.body)body+=q.parts?paragraph(q.parts.map(x=>runs(x.text,{underline:x.underline})).join('')):plain(q.body);});
- const sources=[e.a,e.b].filter(p=>p?.source.source);
- if(sources.length){body+=plain(e.lang==='va'?'Fonts':'Fuentes',{bold:true,size:18},{keepNext:true});for(const p of sources){const s=p.source.source;body+=plain(sourceAttribution(s)+' · '+s.edition+' · '+s.urn+' · '+p.source.reference+' · '+s.license+' · '+s.url,{size:18},{keepLines:true,line:260,after:80});}}
  body+='<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1701" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>';
  return XML+'<w:document xmlns:w="'+X+'"><w:body>'+body+'</w:body></w:document>';
 }
