@@ -52,8 +52,34 @@ test('public corpus offline, no glossary, navigation, personal copies',async({pa
  await open();await d.getByText('Corpus y fuentes').click();await d.getByText('Añadir los 43 a mi banco').click();
  await expect(d).toHaveCount(0);expect((await readSaved(page)).texts.length).toBe(43);
  await page.reload();await expect(d.locator('option')).toHaveCount(15);expect((await readSaved(page)).texts.length).toBe(43);
+ await expect(page.locator('.saved-readings')).toHaveCount(3);
  await page.locator('.bank-layout .list .item button').first().click();await expect(d).toHaveCount(0);
  await open();page.once('dialog',x=>x.accept('Lecturas'));
  await d.getByText('Añadir a cuaderno').click();
  await expect(page.getByRole('heading',{name:'Editar tarjeta'})).toBeVisible();
+});
+test('author accordion and 20/80 reader on tablets and desktop',async({page})=>{
+ await page.goto('/');
+ const groups=page.locator('.reading-group');
+ await expect(groups).toHaveCount(3);
+ for(const [width,height] of [[768,1024],[1024,768],[1440,900]]){
+  await page.setViewportSize({width,height});
+  const ratio=await page.locator('.bank-layout').evaluate(n=>{
+   const [sidebar,reader]=[...n.children].map(c=>c.getBoundingClientRect().width);
+   return reader/(reader+sidebar);
+  });
+  expect(ratio).toBeCloseTo(.8,2);
+ }
+ await expect(groups.first().locator('button:visible')).toHaveCount(15);
+ await groups.last().locator('summary').click();
+ await expect(groups.first().locator('button:visible')).toHaveCount(0);
+ await expect(groups.last().locator('button:visible')).toHaveCount(11);
+ await groups.last().locator('button').last().click();
+ await expect(page.locator('.corpus-line')).toContainText('πόλεως');
+ await expect(page.locator('[data-reading="42"]')).toHaveAttribute('aria-current','true');
+ await page.locator('[data-author=Lisias]').click();
+ await expect(groups.nth(1).locator('button:visible')).toHaveCount(17);
+ await expect(groups.last().locator('button:visible')).toHaveCount(0);
+ await groups.nth(1).locator('summary').click();
+ await expect(page.locator('.reading-group[open]')).toHaveCount(0);
 });

@@ -377,7 +377,7 @@ dialog.corpus-view{width:min(52rem,95vw);max-height:90dvh;overflow:auto;overscro
 .bank-layout [data-reading]{display:block;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;margin-bottom:.3rem}
 .bank-layout [data-reading][hidden]{display:none}
 .bank-layout [data-reading][aria-current=true]{background:#194f91;color:white}
-@media(max-width:850px){
+@media(max-width:719px){
  .bank-layout:has(.public-reader){display:flex;flex-direction:column}
  .bank-layout>.stack:has(.public-reader){order:-1}
 }
@@ -385,3 +385,24 @@ dialog.corpus-view{width:min(52rem,95vw);max-height:90dvh;overflow:auto;overscro
 .corpus-authors button{min-width:0;min-height:44px;padding:.4rem .2rem;line-height:1.18;white-space:normal;overflow-wrap:anywhere}
 .corpus-authors button[aria-pressed=true]{background:#194f91;color:white;border-color:#194f91;font-weight:650}
 .corpus-view .muted+.field{margin-top:.35rem}
+@media(min-width:720px){
+ .bank-layout:has(.public-reader){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,4fr);gap:clamp(.5rem,1vw,1rem)}
+ .bank-layout:has(.public-reader)>:first-child{min-width:0;padding:clamp(.4rem,.8vw,.8rem);overflow-wrap:anywhere}
+ .bank-layout:has(.public-reader) .reading-index{max-height:72dvh}
+ .public-reader .corpus-line{max-height:42dvh}
+}
+.reading-index{gap:.25rem;align-content:start}
+.reading-index .muted{margin:0 0 .25rem;font-size:.8rem}
+.reading-group{min-width:0;border-top:1px solid var(--border)}
+.reading-group summary{cursor:pointer;padding:.65rem .15rem;font-size:.91rem;font-weight:650;overflow-wrap:anywhere}
+.reading-group[open] summary{color:var(--accent)}
+.bank-layout .reading-group [data-reading]{padding:.4rem .5rem;font-size:.82rem;font-weight:600;line-height:1.2}
+.reading-group [data-reading] .greek{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:1rem;font-weight:400;line-height:1.45}
+.reading-items{max-height:37dvh;overflow:auto;overscroll-behavior:contain}
+@media(max-width:719px){.bank-layout .reading-index{max-height:none}}
+.saved-readings .item>.greek{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
+.saved-readings .item .meta{flex-wrap:wrap}
+@media(min-width:720px){
+ .bank-layout:has(.saved-readings .selected){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,4fr)}
+ .bank-layout:has(.saved-readings .selected)>:first-child{min-width:0;overflow-wrap:anywhere}
+}
