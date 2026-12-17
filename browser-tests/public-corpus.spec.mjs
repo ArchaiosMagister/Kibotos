@@ -83,3 +83,15 @@ test('author accordion and 20/80 reader on tablets and desktop',async({page})=>{
  await groups.nth(1).locator('summary').click();
  await expect(page.locator('.reading-group[open]')).toHaveCount(0);
 });
+test('Corpus → libre → PAU 2026 conserva el pasaje y subraya las alternativas',async({page})=>{
+ await page.goto('/');
+ await page.getByRole('button',{name:'Usar como A',exact:true}).click();
+ const preview=page.locator('main .preview');
+ await expect(preview.locator('u')).toHaveText(['πέμπει']);
+ await expect(preview).toContainText('Analiza sintácticamente «εἰς τὴν Λωτοφάγων χώραν»');
+ await expect(preview).toContainText('dos derivados modernos de γῇ');
+ page.once('dialog',d=>d.accept());
+ await page.getByLabel('Modelo de examen').selectOption('cv-2027');
+ await expect(preview.locator('u')).toHaveText(['χώραν','πέμπει','fotografía','biología']);
+ await expect(preview).toContainText('τοὺς κατοικοῦντας');
+});

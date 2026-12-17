@@ -13,8 +13,8 @@ test('Word and print use identical visible content and preserve Greek marks; lon
   const e=M.blankExam('greek2','va');e.title='Examen de prova · Grec II';e.a=M.passage(a);e.b=M.passage(b);e.a.marks=[1,3];e.a.syntax='ὁ λόγος ἐστὶ καλός';e.a.glossary=[{entry:'λόγος',meaning:'paraula & discurs'}];e.common='Instruccions de prova.';
   e.cvProfile=makeCvProfile('cv-2027');
   Object.assign(e.cvProfile.a,{analysis:'λόγος',decline:'καλός',syntax1:'Analisa «ὁ λόγος».',syntax2:'Analisa «ὁ θεὸς».',etym1:'λόγος',etym2:'θεὸς'});
-  const forms=M.words(b.text).map(x=>x.word);Object.assign(e.cvProfile.b,{analysis:forms[0],decline:forms[1],syntax1:'Pregunta de prova B1.',syntax2:'Pregunta de prova B2.'});
-  Object.assign(e.cvProfile.common,{reverse:'Hel·lenismes de prova.',topic:'Tema de prova.',short1:'Qüestió primera.',short2:'Qüestió segona.',commentary:'Fragment de prova.',commentaryRef:'REFERENCIA_PRIVADA_COMENTARIO'});
+  const forms=M.words(b.text).map(x=>x.word);Object.assign(e.cvProfile.b,{analysis:forms[0],decline:forms[1],syntax1:'Analisa «'+forms[0]+'».',syntax2:'Analisa «'+forms[1]+'».'});
+  Object.assign(e.cvProfile.common,{reverse:'La [[fotografia]] i la [[biologia]].',topic:'Tema de prova.',short1:'Qüestió primera.',short2:'Qüestió segona.',commentary:'Fragment de prova.',commentaryRef:'REFERENCIA_PRIVADA_COMENTARIO'});
   M.assertExportReady(e);s.exam=e;await (await import('/browser-tests/workspace-fixtures.mjs')).saveFixture(s);
   const n=N.newNotebook('Quadern llarg de prova','greek2','va');n.subtitle='2026-2027';n.introduction='Introducció del quadern.';
   for(let i=0;i<12;i++){
@@ -42,7 +42,7 @@ test('Word and print use identical visible content and preserve Greek marks; lon
   const visible=await page.locator(selector).evaluate(node=>({paragraphs:[...node.querySelectorAll('h2,h3,p,.question>strong')].map(n=>n.textContent),marks:[...node.querySelectorAll('u')].map(n=>n.textContent)}));
   const printed=await page.locator('#print .preview').evaluate(node=>({paragraphs:[...node.querySelectorAll('h2,h3,p,.question>strong')].map(n=>n.textContent),marks:[...node.querySelectorAll('u')].map(n=>n.textContent)}));
   expect(visible.paragraphs).toEqual(printed.paragraphs);expect(visible.marks).toEqual(printed.marks);
-  expect(word.paragraphs.flatMap(normalize)).toEqual(printed.paragraphs.flatMap(normalize));expect(word.marks).toEqual(printed.marks);
+  expect(word.paragraphs.flatMap(normalize)).toEqual(printed.paragraphs.flatMap(normalize));expect(word.marks).toEqual(printed.marks);if(name==='exam')expect(word.marks).toEqual(expect.arrayContaining(['fotografia','biologia','λόγος']));
   expect(word.margins).toEqual(['1701','1417','1417','1417']);expect(word.raw).not.toContain('NOTA_DOCENT_PRIVADA_');expect(word.raw).not.toContain('REFERENCIA_PRIVADA_COMENTARIO');
   expect(await page.evaluate(()=>window.__testPrintCalls)).toBeGreaterThan(0);
   if(browserName==='chromium'){
