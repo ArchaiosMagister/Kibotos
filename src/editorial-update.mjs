@@ -49,6 +49,7 @@ export function planPassageBankUpdate(old,t){
   if(old.syntax&&uniqueLiteral(old.text,next.text,old.syntax))next.syntax=old.syntax;
  }
  validatePassage(next);
+ if(old.etym&&words(next.text).some(w=>w.word===old.etym))next.etym=old.etym;
  return {passage:next,changedText,changedSource:!same(old.source,t),retained,removed,removedSyntax:old.syntax&&!next.syntax?old.syntax:'',glossaryCount:old.glossary.length};
 }
 export function approvePassageBankUpdate(old,t,{confirmed=false,discardUnresolved=false}={}){

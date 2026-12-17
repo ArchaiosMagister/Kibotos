@@ -1,7 +1,7 @@
 import {validateTeacherReading,validateTeacherBundle,teacherMetadata} from './teacher-readings.mjs';
 import {sourceProvider} from './library-source.mjs';
 import {validateArchiveDocument,validateArchiveBundle} from './pau-archive.mjs';
-import {cultureChoices,localizeCulture,validateCvProfile,cvQuestions,cvProfileErrors,makeCvProfile} from './pau-cv.mjs';
+import {targetsFor,reverseExample,cultureChoices,localizeCulture,validateCvProfile,cvQuestions,cvProfileErrors,makeCvProfile} from './pau-cv.mjs';
 // Kibotos K01: domain model; no DOM and no dependency on the Latin bank.
 export const SCHEMA='kibotos/v1';
 export const KEY='kibotos:v1:workspace';
@@ -98,7 +98,7 @@ export function blankExam(course='greek2',lang='es'){
 // Model selection starts a new independent document, never rewrites another.
 export function createExamForModel(mode='',lang='es'){
  const e=blankExam('greek2',lang);
- if(mode!=='')e.cvProfile=makeCvProfile(mode);
+ if(mode!==''){e.cvProfile=makeCvProfile(mode);e.cvProfile.common.reverse=reverseExample(lang);}
  return validateExam(e);
 }
 export const passageTitle=p=>p.editorialTitle||p.source.title;
@@ -108,6 +108,7 @@ export function validatePassage(p){
  if(p.editorialTitle!==undefined)ensure(str(p.editorialTitle,400)&&p.editorialTitle.trim(),'Título editorial inválido.');
  ensure(str(p.text)&&words(p.text).length>0&&Array.isArray(p.marks)&&p.marks.every(i=>Number.isSafeInteger(i)&&i>=0&&i<words(p.text).length)&&new Set(p.marks).size===p.marks.length,'Marcas de texto inválidas.');
  ensure(Array.isArray(p.glossary)&&p.glossary.every(x=>x&&str(x.entry,500)&&x.entry.trim()&&str(x.meaning,4000)&&x.meaning.trim()),'Glosario inválido.');
+ ensure(p.etym===undefined||p.etym===''||words(p.text).some(w=>w.word===p.etym),'Étimo ajeno al texto.');
  ensure(str(p.syntax,10000)&&(!p.syntax||p.text.includes(p.syntax)),'Fragmento sintáctico no presente en el texto.');
 }
 export function validateExam(e){
@@ -118,12 +119,57 @@ export function validateExam(e){
 export function passage(t){validateText(t);const d=t.docxImport;return {source:clone(t),text:t.text,marks:d?[...d.marks]:[],glossary:d?clone(d.glossary):[],syntax:d?.syntax||''};}
 export function replacePassageText(p,text){
  ensure(words(text).length>0,'El texto debe contener griego.');
- if(p.text!==text){p.text=text;p.marks=[];p.syntax='';p.glossary=[];}
+ if(p.text!==text){delete p.etym;p.text=text;p.marks=[];p.syntax='';p.glossary=[];}
  return p;
 }
-export function examQuestions(e){return e.cvProfile?cvQuestions(e):e.questions;}
+export function suggestQuestions(e,slot){
+ const pass=e[slot],p=e.cvProfile,t=targetsFor(pass,e.lang);
+ if(!t)return;
+ const other=slot==='a'?'b':'a';
+ if(!p){
+  if(!pass.marks.length)pass.marks=[words(pass.text).findIndex(w=>w.word.normalize('NFC')===t.analysis.normalize('NFC'))];
+  pass.syntax||=t.fragment;
+  pass.etym||=e[other]?.etym===t.etym1?t.etym2:t.etym1;
+  return;
+ }
+ const q=p[slot];
+ for(const k of ['analysis','decline','syntax1','syntax2'])q[k]||=t[k];
+ const used=[p[other].etym1,p[other].etym2].filter(Boolean);
+ if(!q.etym1&&!q.etym2&&used.length<2)q.etym1=used.includes(t.etym1)?t.etym2:t.etym1;
+}
+export function examPass(e,slot){
+ const pass=e[slot],q=e.cvProfile?.[slot];
+ if(!q||!pass)return pass;
+ const targets=[q.analysis,q.decline].flatMap(v=>words(v).map(w=>w.word.normalize('NFC')));
+ const marks=new Set(pass.marks);
+ words(pass.text).forEach((w,i)=>{if(targets.includes(w.word.normalize('NFC')))marks.add(i);});
+ return {...pass,marks:[...marks]};
+}
+export function syntaxInQuestion(e){
+ return !e.cvProfile&&[e.a,e.b].some(p=>p?.etym!==undefined)&&e.questions.some(q=>q.kind==='syntax'&&!q.body);
+}
+export function examQuestions(e){
+ if(e.cvProfile)return cvQuestions(e);
+ const va=e.lang==='va',options=['a','b'].filter(s=>e[s]);
+ return e.questions.map(q=>{
+  if(q.body||!options.length)return q;
+  const items=options.flatMap(s=>{
+   const p=e[s],tokens=words(p.text);
+   const v=q.kind==='syntax'&&syntaxInQuestion(e)&&p.syntax?'«'+p.syntax+'»':q.kind==='lex'?p.etym:q.kind==='morph'?p.marks.map(i=>tokens[i].word).join(', '):'';
+   return v?[v+' ('+s.toUpperCase()+')']:[];
+  });
+  if(!items.length)return q.kind==='morph'?{...q,prompt:q.prompt.replace(/ de las palabras subrayadas| de les paraules subratllades/u,'')}:q;
+  const lead=q.kind==='syntax'?(va?'Analisa sintàcticament ':'Analiza sintácticamente '):q.kind==='lex'?(va?'Escriu dos derivats moderns de ':'Escribe dos derivados modernos de '):(va?'Analisa ':'Analiza ');
+  return {...q,body:lead+items.join(' o ')+'.'};
+ });
+}
 export function total(e){return Math.round(examQuestions(e).reduce((n,q)=>n+q.points,0)*100)/100;}
-export function assertExportReady(e){validateExam(e);ensure(e.a&&total(e)===10,'Se necesita un texto A y una puntuación total de 10.');const errors=cvProfileErrors(e);ensure(!errors.length,errors.join(' '));return e;}
+export function assertExportReady(e){validateExam(e);ensure(e.a&&total(e)===10,'Se necesita un texto A y una puntuación total de 10.');if(syntaxInQuestion(e))for(const p of [e.a,e.b])if(p?.etym!==undefined){
+  ensure(p.syntax&&words(p.syntax).length&&words(p.syntax).length<words(p.text).length,'Selecciona una palabra o construcción para sintaxis.');
+  if(e.questions.some(q=>q.kind==='lex'&&!q.body))ensure(p.etym,'Elige un étimo del pasaje.');
+  if(e.questions.some(q=>q.kind==='morph'&&!q.body))ensure(p.marks.length,'Subraya una forma para morfología.');
+ }
+ const errors=cvProfileErrors(e);ensure(!errors.length,errors.join(' '));return e;}
 export function emptyState(){return {schema:SCHEMA,texts:[],exam:blankExam(),versions:[],uses:[],collections:[],pauDocuments:[]};}
 export function validateState(s){
  ensure(s&&s.schema===SCHEMA&&Array.isArray(s.texts)&&Array.isArray(s.versions)&&Array.isArray(s.uses)&&Array.isArray(s.collections),'Copia incompatible con Kibotos K01.');
@@ -177,7 +223,7 @@ export function queryTexts(texts,{query='',author='',origin='',tag='',difficulty
 // it includes all fields that are rendered, including both exact passages.
 export function examDocumentKey(e){
  const visiblePass=p=>p&&({title:passageTitle(p),text:p.text,marks:[...p.marks].sort((a,b)=>a-b),syntax:p.syntax,glossary:p.glossary.map(g=>[g.entry,g.meaning]),reference:[p.source.author,p.source.work,p.source.reference],source:p.source.source?[p.source.source.urn,p.source.source.edition,p.source.source.license,p.source.source.url]:null});
- return JSON.stringify([e.course,e.title,e.lang,e.type,e.date,e.unit,e.common,visiblePass(e.a),visiblePass(e.b),!!e.cvProfile,examQuestions(e).map(q=>[q.prompt,q.points,q.body])]);
+ return JSON.stringify([e.course,e.title,e.lang,e.type,e.date,e.unit,e.common,visiblePass(e.a),visiblePass(e.b),!!e.cvProfile,examQuestions(e).map(q=>[q.prompt,q.points,q.body,q.parts])]);
 }
 const draftKey=e=>{const {id,createdAt,...content}=e;return JSON.stringify(content);};
 export function archiveExam(s,exam){
@@ -232,6 +278,13 @@ export function setLanguage(e,lang){
  const old=blankExam(e.course,e.lang),next=blankExam(e.course,lang);
  if(e.title===old.title)e.title=next.title;
  for(const q of e.questions){const a=old.questions.find(x=>x.kind===q.kind),b=next.questions.find(x=>x.kind===q.kind);if(a&&b&&q.prompt===a.prompt)q.prompt=b.prompt;}
+ if(e.cvProfile){
+  if(e.cvProfile.common.reverse===reverseExample(e.lang))e.cvProfile.common.reverse=reverseExample(lang);
+  for(const slot of ['a','b']){
+   const t=targetsFor(e[slot],e.lang);
+   for(const k of ['syntax1','syntax2'])if(t&&e.cvProfile[slot][k]===t[k])e.cvProfile[slot][k]=targetsFor(e[slot],lang)[k];
+  }
+ }
  if(e.cvProfile)localizeCulture(e.cvProfile.common,e.lang,lang);
  e.lang=lang;return e;
 }

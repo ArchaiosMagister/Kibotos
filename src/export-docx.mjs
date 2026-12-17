@@ -1,4 +1,4 @@
-import {words,assertExportReady,examQuestions,passageTitle} from './model.mjs';
+import {syntaxInQuestion,examPass,words,assertExportReady,examQuestions,passageTitle} from './model.mjs';
 import {sourceAttribution} from './library-source.mjs';
 import {validateNotebook} from './notebooks-model.mjs';
 const X='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -27,12 +27,12 @@ export function documentXML(e){
  if(e.common)body+=plain(e.common);if(e.cvProfile){const q=examQuestions(e)[0];body+=plain('1. '+q.prompt+' ('+q.points+' p.)',{bold:true},{keepNext:!!q.body})+plain(q.body);}
  for(const [slot,p] of [['A',e.a],['B',e.b]]){
   if(!p)continue;
-  body+=plain(documentTitle(e,p,slot),{bold:true,size:26},{keepNext:true})+marked(p);
+  body+=plain(documentTitle(e,p,slot),{bold:true,size:26},{keepNext:true})+marked(examPass(e,slot.toLowerCase()));
   body+=plain([p.source.author,p.source.work,p.source.reference].filter(Boolean).join(', '),{size:20},{right:true});
-  if(p.syntax)body+=plain((e.lang==='va'?'Fragment per a l’anàlisi sintàctica: ':'Fragmento para análisis sintáctico: ')+p.syntax);
+  if(p.syntax&&!syntaxInQuestion(e))body+=plain((e.lang==='va'?'Fragment per a l’anàlisi sintàctica: ':'Fragmento para análisis sintáctico: ')+p.syntax);
   if(p.glossary.length)body+=plain(p.glossary.map(x=>x.entry+': '+x.meaning).join(' · '),{size:22});
  }
- examQuestions(e).forEach((q,i)=>{if(e.cvProfile&&i===0)return;body+=plain((i+1)+'. '+q.prompt+' ('+q.points+' p.)',{bold:true},{keepNext:!!q.body});if(q.body)body+=plain(q.body);});
+ examQuestions(e).forEach((q,i)=>{if(e.cvProfile&&i===0)return;body+=plain((i+1)+'. '+q.prompt+' ('+q.points+' p.)',{bold:true},{keepNext:!!q.body});if(q.body)body+=q.parts?paragraph(q.parts.map(x=>runs(x.text,{underline:x.underline})).join('')):plain(q.body);});
  const sources=[e.a,e.b].filter(p=>p?.source.source);
  if(sources.length){body+=plain(e.lang==='va'?'Fonts':'Fuentes',{bold:true,size:18},{keepNext:true});for(const p of sources){const s=p.source.source;body+=plain(sourceAttribution(s)+' · '+s.edition+' · '+s.urn+' · '+p.source.reference+' · '+s.license+' · '+s.url,{size:18},{keepLines:true,line:260,after:80});}}
  body+='<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1417" w:left="1701" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>';

@@ -1,5 +1,5 @@
 // Kibotos K02. The PAU 2028 proposal is documentary only.
-export const PROFILES=[['','Libre · Griego II'],['teacher-gr2','Docente estructurado · 5/1/1/1/2'],['cv-2027','PAU CV 2027 · simulación']];
+export const PROFILES=[['','Libre · Griego II'],['teacher-gr2','Docente estructurado · 5/1/1/1/2'],['cv-2027','PAU CV 2027 · modelo 2026']];
 export const CV_MODEL_URL="https://universitats.gva.es/documents/389338055/389339991/GRIE+Modelo+de+Examen+PAU+2026.pdf/1293ec2e-d0cb-61cb-9c42-c82eb9e4012c?t=1781007396706";
 export const CV_MINUTES_URL="https://universitats.gva.es/documents/389338055/389340468/GRIE+Acta+octubre+2026+PAU+2027.pdf/cb8950c9-f6ba-3a6f-848f-dbe76996db89?t=1793971313814";
 // Model supplied by the teacher, section II. Headings only.
@@ -149,6 +149,9 @@ const present=(pass,v)=>{
   from=at+1;
  }
 };
+const greekKey=v=>norm(v).match(/[\p{Script=Greek}\p{M}]+/gu)?.join(' ');
+const single=v=>/^[\p{Script=Greek}\p{M}]+[’ʼ᾽']?$/u.test(norm(v));
+const markedWord=/\[\[([\p{L}\p{M}·-]+)\]\]/gu;
 const derivationForms=p=>['a','b'].flatMap(s=>['etym1','etym2'].filter(k=>p[s][k].trim()).map(k=>({slot:s,value:p[s][k]})));
 export function cvProfileErrors(e){
  const p=e.cvProfile;if(!p)return [];
@@ -156,17 +159,18 @@ export function cvProfileErrors(e){
  for(const s of ['a','b']){
   const label=s.toUpperCase(),pass=e[s],q=p[s];
   if(!pass){errors.push('Falta el texto '+label);continue;}
-  if(!present(pass,q.analysis))errors.push('Análisis '+label+': forma literal del texto.');
+  if(!single(q.analysis)||!present(pass,q.analysis))errors.push('Análisis '+label+': forma literal del texto.');
   if(!present(pass,q.decline))errors.push('Declinación '+label+': forma literal del texto.');
-  if(!q.syntax1.trim()||!q.syntax2.trim())errors.push('Faltan dos preguntas de sintaxis en '+label+'.');
+  const anchors=[q.syntax1,q.syntax2].map(v=>Array.from(norm(v).matchAll(/[\p{Script=Greek}\p{M}’ʼ᾽']+(?: [\p{Script=Greek}\p{M}’ʼ᾽']+)*/gu),m=>m[0]).filter(v=>/\p{Script=Greek}/u.test(v)));
+  if([q.syntax1,q.syntax2].some(v=>greekKey(v)===greekKey(pass.text))||anchors.some(list=>!list.length||list.some(v=>!present(pass,v)||greekKey(v)===greekKey(pass.text)))||anchors[0].join('|')===anchors[1].join('|'))errors.push('Cita dos palabras o construcciones distintas y literales del texto '+label+'.');
   if(p.derivationFormat==='two-roots'){
-   if(['etym1','etym2'].some(k=>q[k].trim()&&!present(pass,q[k])))errors.push('Etimología '+label+': utiliza formas literales del pasaje.');
+   if(['etym1','etym2'].some(k=>q[k].trim()&&(!single(q[k])||!present(pass,q[k]))))errors.push('Etimología '+label+': utiliza formas literales del pasaje.');
   }else if(q.etym1.trim()||q.etym2.trim())if(!present(pass,q.etym1)||!present(pass,q.etym2)||norm(q.etym1)===norm(q.etym2))errors.push('Etimología '+label+': dos formas distintas y literales del pasaje.');
  }
  if(p.derivationFormat==='two-roots'){
   const forms=derivationForms(p);if(forms.length!==2||new Set(forms.map(x=>norm(x.value))).size!==2)errors.push('Derivación: selecciona exactamente dos formas distintas en total, de A, B o ambos.');
  }else if(!['a','b'].some(s=>p[s].etym1.trim()&&p[s].etym2.trim()))errors.push('Falta la opción de derivación (dos étimos de al menos un texto).');
- if(!p.common.reverse.trim())errors.push('Falta la pregunta de helenismos.');
+ if(new Set(Array.from(p.common.reverse.matchAll(markedWord),m=>m[1])).size<2||/[[\]]/.test(p.common.reverse.replace(markedWord,'')))errors.push('Marca al menos dos helenismos distintos con [[dobles corchetes]].');
  for(const k of ['topic','short1','short2'])if(!p.common[k].trim())errors.push('Falta pregunta de cultura: '+k+'.');
  if(p.mode==='cv-2027'&&(!p.common.commentary.trim()||!p.common.commentaryRef.trim()))errors.push('Falta el fragmento de comentario y su referencia docente.');
  return errors;
@@ -180,6 +184,8 @@ export function cvQuestions(e){
  const ms=p.mode==='cv-2027'?[{kind:'morphosyntax',prompt:t('Morfosintaxis','Morfosintaxis'),points:2,body:'A. '+t('Morfología','Morfologia')+' (1 p.). '+choice+'\n'+morph+'\nB. '+t('Sintaxis','Sintaxis')+' (1 p.). '+choice+'\n'+synt}]:[{kind:'morph',prompt:t('Morfología','Morfologia'),points:1,body:choice+'\n'+morph},{kind:'syntax',prompt:'Sintaxis',points:1,body:choice+'\n'+synt}];
  const deriv=p.derivationFormat==='two-roots'?derivationForms(p).map(x=>field(x.value)+' ('+x.slot.toUpperCase()+')').join(' · '):labels.filter(s=>p[s].etym1.trim()||p[s].etym2.trim()).map(s=>field(p[s].etym1)+' / '+field(p[s].etym2)+' ('+s.toUpperCase()+')').join(' · ');
  const etym={kind:'lex',prompt:t('Etimología','Etimologia'),points:1,body:t('Elige una de las dos preguntas.','Tria una de les dos preguntes.')+'\na) '+(p.derivationFormat==='two-roots'?t('Indica dos derivados modernos de cada uno de los étimos siguientes: ','Indica dos derivats moderns de cada un dels ètims següents: '):t('Escribe dos derivados modernos de cada uno de los dos étimos de uno de los textos indicados: ','Escriu dos derivats moderns de cada un dels dos ètims d’un dels texts indicats: '))+(deriv||'________________')+'\nb) '+t('Identifica los étimos griegos de los helenismos indicados.','Identifica els ètims grecs dels helenismes indicats.')+'\n'+field(p.common.reverse)+(p.common.rootList.trim()?'\n'+t('Listado de étimos: ','Llistat d’ètims: ')+p.common.rootList:'')};
+ etym.parts=etym.body.split(markedWord).map((text,i)=>({text,underline:i%2===1}));
+ etym.body=etym.parts.map(x=>x.text).join('');
  const a=t('a) Tema obligatorio (1,5 p.): ','a) Tema obligatori (1,5 p.): ')+field(p.common.topic)+'\n'+t('b) Elige una cuestión breve (0,5 p.):','b) Tria una qüestió breu (0,5 p.):')+'\nb.1. '+field(p.common.short1)+'\nb.2. '+field(p.common.short2);
  const b=t('Identifica el autor y la obra, sitúa el fragmento en su contexto y coméntalo: identificación, autor, argumento de la obra, contextualización, resumen o explicación y análisis literario y cultural.','Identifica l’autor i l’obra, situa el fragment en el seu context i comenta’l: identificació, autor, argument de l’obra, contextualisació, resum o explicació i anàlisi literària i cultural.')+'\n'+field(p.common.commentary);
  const culture={kind:'culture',prompt:'Cultura',points:2,body:p.mode==='cv-2027'?t('Elige la opción A o B.','Tria l’opció A o B.')+'\n'+t('OPCIÓN A','OPCIÓ A')+'\n'+a+'\n'+t('OPCIÓN B','OPCIÓ B')+'\n'+b:a};
@@ -191,3 +197,61 @@ export function cvReadingScope(urn,ref){
  if(urn==='urn:cts:greekLit:tlg0540.tlg001.perseus-grc2')return /^(?:[6-9]|1\d|2[0-6])$/.test(ref)?'lysias-extracts-pending':null;
  return null;
 }
+
+// Verbo, sustantivo, dos construcciones y dos formas para derivación.
+const targets=new Map([
+ ['Pseudo-Apolodoro 7.3','πέμπει|χώραν|εἰς τὴν Λωτοφάγων χώραν|τοὺς κατοικοῦντας|γῇ|καρπὸς'],
+ ['Pseudo-Apolodoro 7.4','καταλιπὼν|νήσῳ|μετὰ δώδεκα ἑταίρων|ἀνὴρ ὑπερμεγέθης|ὀφθαλμὸν|γῇ'],
+ ['Pseudo-Apolodoro 7.5','θύσαντες|πέτρον|πέτρον ὑπερμεγέθη|τῇ μὲν θύρᾳ|πῦρ|πέτρον'],
+ ['Pseudo-Apolodoro 7.6','δίδωσιν|ὄνομα|ἐκ τοῦ Μάρωνος οἴνου|πιεῖν|οἴνου|ὄνομα'],
+ ['Pseudo-Apolodoro 7.7','εὑρὼν|ἑταίροις|σὺν τέσσαρσιν ἑταίροις|τίς αὐτὸν ἀδικεῖ|πυρώσας|τέσσαρσιν'],
+ ['Pseudo-Apolodoro 7.8','ἀνοίξας|χεῖρας|ἐπὶ τοῦ προθύρου|τὴν συνήθη νομήν|χεῖρας|προθύρου'],
+ ['Pseudo-Apolodoro 7.9','τυφλωθῆναι|πέτρας|ὑπὸ μάντεως|εἰς τὴν θάλασσαν|ὄνομα|θάλασσαν'],
+ ['Pseudo-Apolodoro 7.10','ἀναχθεὶς|βασιλεὺς|εἰς Αἰολίαν νῆσον|συμπάσαις ναυσὶ|ἀνέμων|ναυσὶ'],
+ ['Pseudo-Apolodoro 7.11','νομίζοντες|ἀσκῷ|ὑπὸ τῶν πνευμάτων|ἐν τῷ ἀσκῷ|αὐτόν|χρυσὸν'],
+ ['Pseudo-Apolodoro 7.12','ἐβασίλευεν|πατέρα|μαθεῖν οὖν Ὀδυσσεὺς βουλόμενος τοὺς κατοικοῦντας|πρὸς τὸν πατέρα|ναῦν|ἀνδροφάγοι'],
+ ['Pseudo-Apolodoro 7.13','ἀπώλοντο|σκάφη|ἐπὶ τὴν θάλασσαν|σὺν τοῖς πλέουσιν|πέτροις|θάλασσαν'],
+ ['Pseudo-Apolodoro 7.14','κατῴκει|θυγάτηρ|Αἰαίῃ νήσῳ|ἔχων|Ἡλίου|ναῦν'],
+ ['Pseudo-Apolodoro 7.15','εἰσίασιν|λύκους|καλούσης δὲ αὐτῆς|χωρὶς Εὐρυλόχου|μορφὰς|φαρμάκῳ'],
+ ['Pseudo-Apolodoro 7.16','ἀπαγγέλλει|φάρμακα|παρὰ Ἑρμοῦ|εἰς τὰ φάρμακα|φάρμακα|μόνος'],
+ ['Pseudo-Apolodoro 7.17','μείνας|ψυχαῖς|Κίρκης ὑποθεμένης|παρὰ Τειρεσίου|ψυχαῖς|Ὠκεανόν'],
+ ['Lisias 6','ἠγαγόμην|γυναῖκα|εἰς τὴν οἰκίαν|ὦ Ἀθηναῖοι|οἰκίαν|χρόνον'],
+ ['Lisias 6–7','διοικοῦσα|μήτηρ|τῷ πρώτῳ χρόνῳ|ὦ Ἀθηναῖοι|οἰκονόμος|χρόνῳ'],
+ ['Lisias 8','ὀφθεῖσα|γυνὴ|ὑπὸ τούτου τοῦ ἀνθρώπου|ἡ ἐμὴ γυνὴ|ἀνθρώπου|χρόνῳ'],
+ ['Lisias 9','ἐγένετο|ἄνδρες|κατὰ τῆς κλίμακος|ὦ ἄνδρες|παιδίον|γυναῖκες'],
+ ['Lisias 10','διδῷ|παιδίον|ὡς τὸ παιδίον|καθευδήσουσα|γυνὴ|παιδίον'],
+ ['Lisias 11–12','ἧκον|χρόνου|ἵνα ταῦτα ποιῇ|προϊόντος δὲ τοῦ χρόνου|ἄνθρωπος|ἀγροῦ'],
+ ['Lisias 12','ἑωρακυῖα|παιδίσκην|διὰ χρόνου|αὐτὴν ἀπιέναι|χρόνου|παιδίσκην'],
+ ['Lisias 12–14','ἐκάθευδον|ἀγροῦ|προσποιουμένη παίζειν|ἄσμενος|ἀγροῦ|ἡμέραν'],
+ ['Lisias 16','λάβῃς|ἀνὴρ|εἰς ἀγορὰν|ὁ ὑβρίζων|γυναῖκα|τέχνην'],
+ ['Lisias 17','εἰποῦσα|γνώμην|εἰς τὴν γνώμην|μεστὸς ἦ ὑποψίας|ἄνδρες|γνώμην'],
+ ['Lisias 17–18','ἐκέλευον|ἀγοράν|εἰς τὴν ἀγοράν|ἀκολουθεῖν μοι|ἀγοράν|θεράπαιναν'],
+ ['Lisias 18–20','ἐξεπλάγη|γυναῖκα|πρὸς τὴν γυναῖκα|με πάντα ἀκριβῶς ἐγνωκέναι|πίστιν|γυναῖκα'],
+ ['Lisias 20','πεισθείη|μητρὸς|ἐμοῦ ἐν ἀγρῷ ὄντος|εἰς τὸ ἱερὸν|ἱερὸν|χρόνῳ'],
+ ['Lisias 23','εἰσέρχεται|ἄνδρες|ὅτι ἔνδον ἐστί|ἐπιμελεῖσθαι τῆς θύρας|θύρας|ἄνδρες'],
+ ['Lisias 24','εἴδομεν|δωματίου|ἀνεῳγμένης τῆς θύρας|παρὰ τῇ γυναικί|γυμνὸν|κλίνῃ'],
+ ['Lisias 25','ἠρώτων|οἰκίαν|εἰς τοὔπισθεν|ὦ ἄνδρες|χεῖρε|οἰκίαν'],
+ ['Lisias 25–26','ἀποκτενῶ|νόμος|ὁ τῆς πόλεως νόμος|τῶν ἡδονῶν|πόλεως|νόμος'],
+ ['Platón 320c–320d','ἦλθεν|γένη|θνητὰ δὲ γένη|γενέσεως|θεοὶ|γένη'],
+ ['Platón 320e–321a','ἐκόσμει|δύναμιν|εἰς σωτηρίαν|τάχει|φύσιν|τάχει'],
+ ['Platón 321a–321b','ἔνεμεν|γένος|μή τι γένος ἀϊστωθείη|στερεοῖς δέρμασιν|δέρμασιν|γένος'],
+ ['Platón 321b','ἐξεπόριζεν|τροφὴν|ὑπὸ τούτων|δένδρων καρπούς|δένδρων|τροφὰς'],
+ ['Platón 321b–321c','ἔχοντα|νομήν|τὴν νομήν|τὸν δὲ ἄνθρωπον|ζῷα|γυμνόν'],
+ ['Platón 321d','κλέπτει|σοφίαν|σὺν πυρί|περὶ τὸν βίον|βίον|σοφίαν'],
+ ['Platón 321d–322a','ἐφιλοτεχνείτην|τέχνην|ἐν ᾧ ἐφιλοτεχνείτην|λαθὼν εἰσέρχεται|τέχνην|βίου'],
+ ['Platón 322a–322b','μετέσχε|ἄνθρωπος|θείας μετέσχε μοίρας|ᾗπερ λέγεται|ἄνθρωπος|θείας'],
+ ['Platón 322b','ἀπώλλυντο|θηρίων|ὑπὸ τῶν θηρίων|διὰ τὸ πανταχῇ αὐτῶν ἀσθενέστεροι εἶναι|τέχνη|θηρίων'],
+ ['Platón 322c–322d','δείσας|γένει|εἰς ἀνθρώπους|μὴ ἀπόλοιτο πᾶν|πόλεων|κόσμοι'],
+ ['Platón 322d','μετεχόντων|πόλεις|ἐπὶ πάντας|εἰ ὀλίγοι αὐτῶν μετέχοιεν|πόλεις|τεχνῶν'],
+]);
+export function targetsFor(pass,lang){
+ if(!pass)return null;
+ const row=targets.get(pass.source.author+' '+pass.source.reference);
+ if(!row)return null;
+ const forms=row.split('|');
+ if(!forms.every(v=>present(pass,v)))return null;
+ const [analysis,decline,a,b,etym1,etym2]=forms;
+ const ask=v=>(lang==='va'?'Analisa sintàcticament «':'Analiza sintácticamente «')+v+'».';
+ return {analysis,decline,syntax1:ask(a),syntax2:ask(b),fragment:a,etym1,etym2};
+}
+export const reverseExample=lang=>lang==='va'?'La [[fotografia]] il·lustra un manual de [[biologia]].':'La [[fotografía]] ilustra un manual de [[biología]].';
