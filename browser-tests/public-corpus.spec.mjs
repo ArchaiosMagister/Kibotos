@@ -9,6 +9,7 @@ test('public corpus offline, no glossary, navigation, personal copies',async({pa
  await page.getByLabel('Buscar en el corpus').fill('Lisias');
  await expect(page.locator('[data-reading]:visible')).toHaveCount(17);
  await page.locator('[data-reading]:visible').first().click();
+ await expect(page.locator('[data-author=Lisias]')).toHaveAttribute('aria-pressed','true');
  await expect(page.locator('.corpus-line')).toContainText('Ἀθηναῖοι');
  await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
  await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
@@ -18,12 +19,29 @@ test('public corpus offline, no glossary, navigation, personal copies',async({pa
   await page.reload();await expect(page.locator('.corpus-line')).toContainText('καταντᾷ');
  }finally{await request.post(control,{data:'online'});}
  const d=page.locator('section.corpus-view');
- await expect(d.locator('option')).toHaveCount(43);
+ await expect(d.locator('option')).toHaveCount(15);
  await expect(d.locator('.word').first()).toHaveText('καὶ');
  await d.locator('.word').nth(1).click();
  await expect(d.getByText('καταντάω',{exact:true}).first()).toBeVisible();
  await expect(d.getByText('Núcleo de la oración',{exact:false}).first()).toBeVisible();
- await d.getByLabel('Pasaje',{exact:true}).selectOption('42');
+ const author=name=>d.getByRole('button',{name,exact:true});
+ const menu=d.getByLabel('Pasaje',{exact:true});
+ await expect(author('Pseudo-Apolodoro')).toHaveAttribute('aria-pressed','true');
+ await menu.selectOption('14');
+ await expect(author('Pasaje siguiente')).toBeDisabled();
+ await author('Lisias').click();
+ await expect(d.locator('option')).toHaveCount(17);
+ await expect(author('Pasaje anterior')).toBeDisabled();
+ await author('Pasaje siguiente').click();
+ await expect(menu).toHaveValue('16');
+ await author('Pseudo-Apolodoro').click();
+ await expect(menu).toHaveValue('14');
+ await author('Lisias').click();
+ await expect(menu).toHaveValue('16');
+ await author('Platón').click();
+ await expect(d.locator('option')).toHaveCount(11);
+ await menu.selectOption('42');
+ await expect(author('Pasaje siguiente')).toBeDisabled();
  await expect(d.locator('.corpus-line')).toContainText('πόλεως');
  await d.getByText('Usar como A',{exact:true}).click();
  await expect.poll(async()=> (await readSaved(page)).exam.a?.text).toContain('πόλεως');
@@ -33,7 +51,7 @@ test('public corpus offline, no glossary, navigation, personal copies',async({pa
  await expect.poll(async()=> (await readSaved(page)).texts.length).toBe(43);
  await open();await d.getByText('Corpus y fuentes').click();await d.getByText('Añadir los 43 a mi banco').click();
  await expect(d).toHaveCount(0);expect((await readSaved(page)).texts.length).toBe(43);
- await page.reload();await expect(d.locator('option')).toHaveCount(43);expect((await readSaved(page)).texts.length).toBe(43);
+ await page.reload();await expect(d.locator('option')).toHaveCount(15);expect((await readSaved(page)).texts.length).toBe(43);
  await page.locator('.bank-layout .list .item button').first().click();await expect(d).toHaveCount(0);
  await open();page.once('dialog',x=>x.accept('Lecturas'));
  await d.getByText('Añadir a cuaderno').click();

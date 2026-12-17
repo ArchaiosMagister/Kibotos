@@ -381,3 +381,7 @@ dialog.corpus-view{width:min(52rem,95vw);max-height:90dvh;overflow:auto;overscro
  .bank-layout:has(.public-reader){display:flex;flex-direction:column}
  .bank-layout>.stack:has(.public-reader){order:-1}
 }
+.corpus-authors{display:grid;grid-template-columns:1.75fr 1fr 1fr;gap:.35rem;margin:.5rem 0}
+.corpus-authors button{min-width:0;min-height:44px;padding:.4rem .2rem;line-height:1.18;white-space:normal;overflow-wrap:anywhere}
+.corpus-authors button[aria-pressed=true]{background:#194f91;color:white;border-color:#194f91;font-weight:650}
+.corpus-view .muted+.field{margin-top:.35rem}
