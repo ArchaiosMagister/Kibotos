@@ -48,8 +48,9 @@ export function planPassageBankUpdate(old,t){
   next.marks.sort((a,b)=>a-b);
   if(old.syntax&&uniqueLiteral(old.text,next.text,old.syntax))next.syntax=old.syntax;
  }
+ for(const key of ['etym','decline','secondRoot'])if(old[key]&&words(next.text).some(w=>w.word===old[key]))next[key]=old[key];
+ if(old.syntaxAlt&&next.text.includes(old.syntaxAlt))next.syntaxAlt=old.syntaxAlt;
  validatePassage(next);
- if(old.etym&&words(next.text).some(w=>w.word===old.etym))next.etym=old.etym;
  return {passage:next,changedText,changedSource:!same(old.source,t),retained,removed,removedSyntax:old.syntax&&!next.syntax?old.syntax:'',glossaryCount:old.glossary.length};
 }
 export function approvePassageBankUpdate(old,t,{confirmed=false,discardUnresolved=false}={}){

@@ -117,13 +117,14 @@ export function validateCvProfile(p){
  if(!p||!['teacher-gr2','cv-2027'].includes(p.mode))throw Error('Perfil inválido.');
  if(p.derivationFormat!==undefined&&p.derivationFormat!=='two-roots')throw Error('Formato de derivación inválido.');
  for(const s of ['a','b'])if(!p[s]||!Object.keys(slot()).every(k=>text(p[s][k])))throw Error('Preguntas vinculadas inválidas.');
+ if(p.autoRoot!==undefined&&!text(p.autoRoot))throw Error('Étimo automático inválido.');
  if(!p.common||!Object.keys(common()).every(k=>text(p.common[k])))throw Error('Preguntas comunes inválidas.');
  if(p.locks!==undefined&&(!p.locks||typeof p.locks!=='object'||Array.isArray(p.locks)||Object.entries(p.locks).some(([s,locks])=>!['a','b'].includes(s)||!locks||typeof locks!=='object'||Array.isArray(locks)||Object.entries(locks).some(([k,v])=>!SELECTABLE_CV_FIELDS.includes(k)||v!==true))))throw Error('Bloqueos de preguntas inválidos.');
  return p;
 }
 export function clearCvSlot(e,s){
  if(!['a','b'].includes(s))throw Error('Opción inválida.');
- if(e.cvProfile){e.cvProfile[s]=slot();if(e.cvProfile.locks)delete e.cvProfile.locks[s];}
+ if(e.cvProfile){if(s==='a')delete e.cvProfile.autoRoot;e.cvProfile[s]=slot();if(e.cvProfile.locks)delete e.cvProfile.locks[s];}
 }
 export function cvQuestionLocked(e,s,key){return e.cvProfile?.locks?.[s]?.[key]===true;}
 export function setCvQuestionLock(e,s,key,locked){
@@ -152,11 +153,12 @@ const present=(pass,v)=>{
 const greekKey=v=>norm(v).match(/[\p{Script=Greek}\p{M}]+/gu)?.join(' ');
 const single=v=>/^[\p{Script=Greek}\p{M}]+[’ʼ᾽']?$/u.test(norm(v));
 const markedWord=/\[\[([\p{L}\p{M}·-]+)\]\]/gu;
-const derivationForms=p=>['a','b'].flatMap(s=>['etym1','etym2'].filter(k=>p[s][k].trim()).map(k=>({slot:s,value:p[s][k]})));
+const slots=e=>e.b?['a','b']:['a'];
+const derivationForms=(p,e)=>slots(e).flatMap(s=>['etym1','etym2'].filter(k=>p[s][k].trim()).map(k=>({slot:s,value:p[s][k]})));
 export function cvProfileErrors(e){
  const p=e.cvProfile;if(!p)return [];
  validateCvProfile(p);const errors=[];
- for(const s of ['a','b']){
+ for(const s of slots(e)){
   const label=s.toUpperCase(),pass=e[s],q=p[s];
   if(!pass){errors.push('Falta el texto '+label);continue;}
   if(!single(q.analysis)||!present(pass,q.analysis))errors.push('Análisis '+label+': forma literal del texto.');
@@ -168,7 +170,7 @@ export function cvProfileErrors(e){
   }else if(q.etym1.trim()||q.etym2.trim())if(!present(pass,q.etym1)||!present(pass,q.etym2)||norm(q.etym1)===norm(q.etym2))errors.push('Etimología '+label+': dos formas distintas y literales del pasaje.');
  }
  if(p.derivationFormat==='two-roots'){
-  const forms=derivationForms(p);if(forms.length!==2||new Set(forms.map(x=>norm(x.value))).size!==2)errors.push('Derivación: selecciona exactamente dos formas distintas en total, de A, B o ambos.');
+  const forms=derivationForms(p,e);if(forms.length!==2||new Set(forms.map(x=>norm(x.value))).size!==2)errors.push('Derivación: selecciona exactamente dos formas distintas en total, de A, B o ambos.');
  }else if(!['a','b'].some(s=>p[s].etym1.trim()&&p[s].etym2.trim()))errors.push('Falta la opción de derivación (dos étimos de al menos un texto).');
  if(new Set(Array.from(p.common.reverse.matchAll(markedWord),m=>m[1])).size<2||/[[\]]/.test(p.common.reverse.replace(markedWord,'')))errors.push('Marca al menos dos helenismos distintos con [[dobles corchetes]].');
  for(const k of ['topic','short1','short2'])if(!p.common[k].trim())errors.push('Falta pregunta de cultura: '+k+'.');
@@ -176,19 +178,23 @@ export function cvProfileErrors(e){
  return errors;
 }
 export function cvQuestions(e){
- const p=validateCvProfile(e.cvProfile),va=e.lang==='va',t=(es,val)=>va?val:es,field=v=>v.trim()||'________________',labels=['a','b'];
- const trans={kind:'translation',prompt:t('Traducción','Traducció'),points:5,body:t('Elige y traduce uno de los dos textos.','Tria i traduïx un dels dos texts.')};
- const morph=labels.flatMap((s,i)=>[(i*2+1)+'. '+t('Analiza morfológicamente ','Analisa morfològicament ')+field(p[s].analysis)+' ('+s.toUpperCase()+').',(i*2+2)+'. '+t('Declina en singular y plural ','Declina en singular i plural ')+field(p[s].decline)+' ('+s.toUpperCase()+').']).join('\n');
- const synt=labels.flatMap((s,i)=>[(i*2+1)+'. '+field(p[s].syntax1)+' ('+s.toUpperCase()+').',(i*2+2)+'. '+field(p[s].syntax2)+' ('+s.toUpperCase()+').']).join('\n');
- const choice=t('Elige una pregunta correspondiente al texto traducido.','Tria una pregunta corresponent al text traduït.');
+ const p=validateCvProfile(e.cvProfile),va=e.lang==='va',t=(es,val)=>va?val:es,field=v=>v.trim()||'________________',labels=slots(e),suffix=s=>e.b?' ('+s.toUpperCase()+')':'';
+ const trans={kind:'translation',prompt:t('Traducción','Traducció'),points:5,body:!e.b?t('Traduce el texto.','Traduïx el text.'):t('Elige y traduce uno de los dos textos.','Tria i traduïx un dels dos texts.')};
+ const morph=labels.flatMap((s,i)=>[(i*2+1)+'. '+t('Analiza morfológicamente ','Analisa morfològicament ')+field(p[s].analysis)+suffix(s)+'.',(i*2+2)+'. '+t('Declina en singular y plural ','Declina en singular i plural ')+field(p[s].decline)+suffix(s)+'.']).join('\n');
+ const synt=labels.flatMap((s,i)=>['syntax1','syntax2'].map((k,j)=>{
+  const question=field(p[s][k]).trim();
+  return (2*i+j+1)+'. '+question+(/[.?!]$/u.test(question)?'':'.')+suffix(s);
+ })).join('\n');
+ const choice=!e.b?t('Elige una de las dos preguntas.','Tria una de les dos preguntes.'):t('Elige una pregunta correspondiente al texto traducido.','Tria una pregunta corresponent al text traduït.');
  const ms=p.mode==='cv-2027'?[{kind:'morphosyntax',prompt:t('Morfosintaxis','Morfosintaxis'),points:2,body:'A. '+t('Morfología','Morfologia')+' (1 p.). '+choice+'\n'+morph+'\nB. '+t('Sintaxis','Sintaxis')+' (1 p.). '+choice+'\n'+synt}]:[{kind:'morph',prompt:t('Morfología','Morfologia'),points:1,body:choice+'\n'+morph},{kind:'syntax',prompt:'Sintaxis',points:1,body:choice+'\n'+synt}];
- const deriv=p.derivationFormat==='two-roots'?derivationForms(p).map(x=>field(x.value)+' ('+x.slot.toUpperCase()+')').join(' · '):labels.filter(s=>p[s].etym1.trim()||p[s].etym2.trim()).map(s=>field(p[s].etym1)+' / '+field(p[s].etym2)+' ('+s.toUpperCase()+')').join(' · ');
+ const deriv=p.derivationFormat==='two-roots'?derivationForms(p,e).map(x=>field(x.value)+suffix(x.slot)).join(' · '):labels.filter(s=>p[s].etym1.trim()||p[s].etym2.trim()).map(s=>field(p[s].etym1)+' / '+field(p[s].etym2)+suffix(s)).join(' · ');
  const etym={kind:'lex',prompt:t('Etimología','Etimologia'),points:1,body:t('Elige una de las dos preguntas.','Tria una de les dos preguntes.')+'\na) '+(p.derivationFormat==='two-roots'?t('Indica dos derivados modernos de cada uno de los étimos siguientes: ','Indica dos derivats moderns de cada un dels ètims següents: '):t('Escribe dos derivados modernos de cada uno de los dos étimos de uno de los textos indicados: ','Escriu dos derivats moderns de cada un dels dos ètims d’un dels texts indicats: '))+(deriv||'________________')+'\nb) '+t('Identifica los étimos griegos de los helenismos indicados.','Identifica els ètims grecs dels helenismes indicats.')+'\n'+field(p.common.reverse)+(p.common.rootList.trim()?'\n'+t('Listado de étimos: ','Llistat d’ètims: ')+p.common.rootList:'')};
  etym.parts=etym.body.split(markedWord).map((text,i)=>({text,underline:i%2===1}));
  etym.body=etym.parts.map(x=>x.text).join('');
- const a=t('a) Tema obligatorio (1,5 p.): ','a) Tema obligatori (1,5 p.): ')+field(p.common.topic)+'\n'+t('b) Elige una cuestión breve (0,5 p.):','b) Tria una qüestió breu (0,5 p.):')+'\nb.1. '+field(p.common.short1)+'\nb.2. '+field(p.common.short2);
+ const brief=v=>cultureChoices(e.lang,'short1').some(x=>x.value===v)?t('Explica brevemente: ','Explica breument: ')+v:field(v);
+ const a=t('a) Tema obligatorio (1,5 p.): ','a) Tema obligatori (1,5 p.): ')+field(p.common.topic)+'\n'+t('b) Elige una cuestión breve (0,5 p.):','b) Tria una qüestió breu (0,5 p.):')+'\nb.1. '+brief(p.common.short1)+'\nb.2. '+brief(p.common.short2);
  const b=t('Identifica el autor y la obra, sitúa el fragmento en su contexto y coméntalo: identificación, autor, argumento de la obra, contextualización, resumen o explicación y análisis literario y cultural.','Identifica l’autor i l’obra, situa el fragment en el seu context i comenta’l: identificació, autor, argument de l’obra, contextualisació, resum o explicació i anàlisi literària i cultural.')+'\n'+field(p.common.commentary);
- const culture={kind:'culture',prompt:'Cultura',points:2,body:p.mode==='cv-2027'?t('Elige la opción A o B.','Tria l’opció A o B.')+'\n'+t('OPCIÓN A','OPCIÓ A')+'\n'+a+'\n'+t('OPCIÓN B','OPCIÓ B')+'\n'+b:a};
+ const culture={kind:'culture',prompt:'Cultura',points:2,body:p.mode==='cv-2027'||p.common.commentary.trim()?t('Elige la opción A o B.','Tria l’opció A o B.')+'\n'+t('OPCIÓN A','OPCIÓ A')+'\n'+a+'\n'+t('OPCIÓN B','OPCIÓ B')+'\n'+b:a};
  return [trans,...ms,etym,culture];
 }
 export function cvReadingScope(urn,ref){
@@ -252,6 +258,28 @@ export function targetsFor(pass,lang){
  if(!forms.every(v=>present(pass,v)))return null;
  const [analysis,decline,a,b,etym1,etym2]=forms;
  const ask=v=>(lang==='va'?'Analisa sintàcticament «':'Analiza sintácticamente «')+v+'».';
- return {analysis,decline,syntax1:ask(a),syntax2:ask(b),fragment:a,etym1,etym2};
+ return {analysis,decline,syntax1:ask(a),syntax2:ask(b),fragment:a,fragmentAlt:b,etym1,etym2};
 }
 export const reverseExample=lang=>lang==='va'?'La [[fotografia]] il·lustra un manual de [[biologia]].':'La [[fotografía]] ilustra un manual de [[biología]].';
+
+// Apartados II y III, modelo 2026. Solo enunciados y fragmento griego.
+export function cultureDefaults(lang){
+ const topics=cultureChoices(lang,'topic'),short=cultureChoices(lang,'short1');
+ return {...common(),topic:topics[3].value,short1:short[7].value,short2:short[14].value,reverse:reverseExample(lang)};
+}
+export const commentarySample={
+ commentaryRef:'Aristófanes · Lisístrata · modelo PAU 2026',
+ commentary:`ΛΑΜ.: τίς δ’ αὖ συναλίαξε τόνδε τὸν στόλον
+τὸν τᾶν γυναικῶν;
+ΛΥ.: ἥδ’ ἐγώ.
+ΛΑΜ.: μύσιδδέ τοι
+ὅ τι λῇς ποθ’ ἁμέ.
+ΚΛΕ.: νὴ Δί’, ὦ φίλη γύναι,
+λέγε δῆτα τὸ σπουδαῖον ὅ τι τοῦτ’ ἐστί σοι.
+ΛΥ.: λέγοιμ’ ἂν ἤδη. πρὶν λέγειν <δ’>, ὑμᾶς τοδὶ
+ἐπερήσομαι τὸ μικρόν.
+ΚΛΕ.: ὅ τι βούλει γε σύ.
+ΛΥ.: τοὺς πατέρας οὐ ποθεῖτε τοὺς τῶν παιδίων
+ἐπὶ στρατιᾶς ἀπόντας; εὖ γὰρ οἶδ’ ὅτι
+πάσαισιν ὑμῖν ἐστιν ἀποδημῶν ἀνήρ.`
+};

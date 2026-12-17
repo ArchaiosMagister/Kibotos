@@ -87,9 +87,14 @@ test('Corpus → libre → PAU 2026 conserva el pasaje y subraya las alternativa
  await page.goto('/');
  await page.getByRole('button',{name:'Usar como A',exact:true}).click();
  const preview=page.locator('main .preview');
- await expect(preview.locator('u')).toHaveText(['πέμπει']);
+ await expect(preview.locator('u')).toHaveText(['χώραν','πέμπει','fotografía','biología']);
  await expect(preview).toContainText('Analiza sintácticamente «εἰς τὴν Λωτοφάγων χώραν»');
- await expect(preview).toContainText('dos derivados modernos de γῇ');
+ await expect(preview).toContainText('γῇ · καρπὸς');
+ await expect(preview).not.toContainText('(A)');
+ await expect(preview).not.toContainText('Fuentes');
+ await expect(preview).toContainText('b.2.');
+ await page.getByLabel('Temario general',{exact:true}).selectOption('La oratoria ática');
+ await expect(preview).toContainText('La oratoria ática');
  page.once('dialog',d=>d.accept());
  await page.getByLabel('Modelo de examen').selectOption('cv-2027');
  await expect(preview.locator('u')).toHaveText(['χώραν','πέμπει','fotografía','biología']);
