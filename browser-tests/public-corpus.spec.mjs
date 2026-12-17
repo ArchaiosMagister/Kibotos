@@ -3,15 +3,21 @@ import {readSaved} from './workspace-fixtures.mjs';
 test('public corpus offline, no glossary, navigation, personal copies',async({page,request})=>{
  await page.goto('/');
  const open=()=>page.getByRole('button',{name:'Corpus griego · 43'}).click();
- await expect(page.getByText('Tu banco está vacío')).toBeVisible();
+ await expect(page.getByText('Corpus griego · 43 pasajes')).toBeVisible();
+ await expect(page.getByText('Cargar lecturas CV 2027')).toHaveCount(0);
+ await expect(page.locator('[data-reading]')).toHaveCount(43);
+ await page.getByLabel('Buscar en el corpus').fill('Lisias');
+ await expect(page.locator('[data-reading]:visible')).toHaveCount(17);
+ await page.locator('[data-reading]:visible').first().click();
+ await expect(page.locator('.corpus-line')).toContainText('Ἀθηναῖοι');
  await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
  await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
  const control='/__kibotos_test_network__';
  try{
   expect(await(await request.post(control,{data:'offline'})).text()).toBe('offline');
-  await page.reload();await open();await expect(page.locator('.corpus-line')).toContainText('καταντᾷ');
+  await page.reload();await expect(page.locator('.corpus-line')).toContainText('καταντᾷ');
  }finally{await request.post(control,{data:'online'});}
- const d=page.getByRole('dialog',{name:'Corpus griego'});
+ const d=page.locator('section.corpus-view');
  await expect(d.locator('option')).toHaveCount(43);
  await expect(d.locator('.word').first()).toHaveText('καὶ');
  await d.locator('.word').nth(1).click();
@@ -22,11 +28,13 @@ test('public corpus offline, no glossary, navigation, personal copies',async({pa
  await d.getByText('Usar como A',{exact:true}).click();
  await expect.poll(async()=> (await readSaved(page)).exam.a?.text).toContain('πόλεως');
  const s=await readSaved(page);expect(s.exam.a.glossary).toEqual([]);expect(s.texts).toEqual([]);
- await page.getByRole('button',{name:'Banco',exact:true}).click();await open();
+ await page.getByRole('button',{name:'Banco',exact:true}).click();
  await d.getByText('Corpus y fuentes').click();await d.getByText('Añadir los 43 a mi banco').click();
  await expect.poll(async()=> (await readSaved(page)).texts.length).toBe(43);
  await open();await d.getByText('Corpus y fuentes').click();await d.getByText('Añadir los 43 a mi banco').click();
  await expect(d).toHaveCount(0);expect((await readSaved(page)).texts.length).toBe(43);
+ await page.reload();await expect(d.locator('option')).toHaveCount(43);expect((await readSaved(page)).texts.length).toBe(43);
+ await page.locator('.bank-layout .list .item button').first().click();await expect(d).toHaveCount(0);
  await open();page.once('dialog',x=>x.accept('Lecturas'));
  await d.getByText('Añadir a cuaderno').click();
  await expect(page.getByRole('heading',{name:'Editar tarjeta'})).toBeVisible();

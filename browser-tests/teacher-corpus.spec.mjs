@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {readSaved} from './workspace-fixtures.mjs';
 test('K07 imports reviewed private corpus, filters scope, and resolves exact source parent',async({page})=>{
- await page.goto('/');await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
+ await page.goto('/');await expect(page.getByText('43 de 43 pasajes',{exact:true})).toBeVisible();
  const b=await page.evaluate(async()=>{
   const {sha256Text}=await import('/src/corpus-units.mjs'),sha='a'.repeat(64),urn='urn:cts:greekLit:tlg0540.tlg001.perseus-grc2';
   const base={author:'Lisias',work:'Discurso',genre:'prose',canonicalUrn:urn,group:'Docente',heading:'Pasaje',literalMarkers:true};
@@ -60,7 +60,7 @@ test('K07 imports reviewed private corpus, filters scope, and resolves exact sou
 
 test('collation uses the three verified local TEI editions without importing or modifying the academic bank',async({page})=>{
  test.setTimeout(90000);
- await page.goto('/');await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
+ await page.goto('/');await expect(page.getByText('43 de 43 pasajes',{exact:true})).toBeVisible();
  const fixture=await page.evaluate(async()=>{
   const M=await import('/src/model.mjs'),{loadWork}=await import('/src/library.mjs'),{sha256Text,corpusTokens}=await import('/src/corpus-units.mjs'),{readFixture,saveFixture}=await import('/browser-tests/workspace-fixtures.mjs');
   const catalog=await (await fetch('/data/catalog.json')).json(),works=Array.isArray(catalog)?catalog:catalog.works;

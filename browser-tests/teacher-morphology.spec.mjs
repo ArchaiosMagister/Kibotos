@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import {readSaved} from './workspace-fixtures.mjs';
 test('K08 imports byte-verified treebank proposals, keeps pending tokens and survives reimport without changing academic data',async({page})=>{
  test.setTimeout(90000);
- await page.goto('/');await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
+ await page.goto('/');await expect(page.getByText('43 de 43 pasajes',{exact:true})).toBeVisible();
  const fixture=await page.evaluate(async()=>{
   const M=await import('/src/model.mjs'),{loadWork}=await import('/src/library.mjs'),{sha256Text,corpusTokens}=await import('/src/corpus-units.mjs'),{readFixture,saveFixture}=await import('/browser-tests/workspace-fixtures.mjs');
   const urn='urn:cts:greekLit:tlg0540.tlg001.perseus-grc2',catalog=await (await fetch('/data/catalog.json')).json(),works=Array.isArray(catalog)?catalog:catalog.works;
@@ -168,7 +168,7 @@ test('K08 imports byte-verified treebank proposals, keeps pending tokens and sur
 });
 
 test('teacher-ratified grammar remains searchable with pending proposals disabled',async({page})=>{
- await page.goto('/');await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
+ await page.goto('/');await expect(page.getByText('43 de 43 pasajes',{exact:true})).toBeVisible();
  const fixture=await page.evaluate(async()=>{
   const M=await import('/src/model.mjs'),{sha256Text}=await import('/src/corpus-units.mjs'),{readFixture,saveFixture}=await import('/browser-tests/workspace-fixtures.mjs');
   const text='ὁ παῖς λέγει.',sha='a'.repeat(64),hash=await sha256Text(text),urn='urn:cts:greekLit:tlg0540.tlg001.perseus-grc2';
@@ -194,7 +194,7 @@ test('teacher-ratified grammar remains searchable with pending proposals disable
 
 
 test('K10d session-only private etymology remains usable without corpus, rejects broken replacement and clears on reload',async({page})=>{
- await page.goto('/');await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
+ await page.goto('/');await expect(page.getByText('43 de 43 pasajes',{exact:true})).toBeVisible();
  const baseline=await readSaved(page);
  await page.locator('nav').getByRole('button',{name:'Léxico',exact:true}).click();
  const open=()=>page.getByRole('button',{name:'Banco etimológico',exact:true}).click();

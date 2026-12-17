@@ -110,7 +110,7 @@ test('K06b bank renders a bounded page and reveals selected new records',async({
 });
 
 test('K06c default refuses to silently recreate a missing authoritative database',async({page})=>{
- await page.goto('/');await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();await idle(page);
+ await page.goto('/');await expect(page.getByText('43 de 43 pasajes',{exact:true})).toBeVisible();await idle(page);
  const marker=await page.evaluate(()=>localStorage.getItem('kibotos:v2:workspace-authority'));
  expect(marker).toBe('indexeddb:kibotos-workspace-v2:v1');
  // This deletes ONLY an empty isolated test database, after the editor closes.
@@ -120,6 +120,6 @@ test('K06c default refuses to silently recreate a missing authoritative database
  });});
  await page.goto('/');await expect(page.getByRole('heading',{name:'No se ha podido abrir Kibotos'})).toBeVisible();
  await expect(page.getByText(/Falta IndexedDB después del cambio de almacenamiento/)).toBeVisible();
- await expect(page.getByText('Tu banco está vacío',{exact:true})).toHaveCount(0);
+ await expect(page.getByText('Corpus griego · 43 pasajes',{exact:true})).toHaveCount(0);
  expect(await page.evaluate(()=>localStorage.getItem('kibotos:v2:workspace-authority'))).toBe(marker);
 });

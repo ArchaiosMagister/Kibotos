@@ -3,7 +3,7 @@ import {readFile} from 'node:fs/promises';
 import {readSaved} from './workspace-fixtures.mjs';
 test('Word import reads real OOXML styles and direct marks, stages separate Greek passages and preserves them in exams',async({page})=>{
  test.setTimeout(90000);
- await page.goto('/');await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
+ await page.goto('/');await expect(page.getByText('43 de 43 pasajes',{exact:true})).toBeVisible();
  const fixture=await page.evaluate(async()=>{
   const {getZip}=await import('/src/export-docx.mjs'),{readTeacherDocx}=await import('/src/teacher-docx.mjs');
   const W='http://schemas.openxmlformats.org/wordprocessingml/2006/main',C='http://schemas.openxmlformats.org/package/2006/content-types';

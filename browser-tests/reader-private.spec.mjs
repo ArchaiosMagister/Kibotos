@@ -11,7 +11,8 @@ test('private CV reader: contextual Eulexis, syntax navigation and real offline 
  await expect(page.getByText('Instalado ·')).toBeVisible();
  await page.goto('/Kibotos/#bank');
  const chooser=page.waitForEvent('filechooser');
- await page.getByText('Cargar lecturas CV 2027').click();
+ await page.getByText('Más opciones del banco').click();
+ await page.getByText('Importar lecturas docentes').click();
  await (await chooser).setFiles(CV_FILE);
  await page.getByText('Instalar corpus',{exact:true}).click();
  const reader=page.locator('.word-reader');

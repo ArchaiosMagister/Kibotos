@@ -9,7 +9,7 @@ async function openPartial(page){
 }
 test('partial bank exports all filtered rows across pages, imports only reviewed additions',async({page,browser})=>{
  test.setTimeout(90000);
- await page.goto('/');await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
+ await page.goto('/');await expect(page.getByText('43 de 43 pasajes',{exact:true})).toBeVisible();
  await page.evaluate(async()=>{
   const M=await import('/src/model.mjs'),{readFixture,saveFixture}=await import('/browser-tests/workspace-fixtures.mjs');
   const s=await readFixture();
@@ -30,7 +30,7 @@ test('partial bank exports all filtered rows across pages, imports only reviewed
  expect(bundle.scope).toBe('selected');expect(bundle.texts.map(t=>t.id)).toEqual(['f001','f002','f082']);
  const fresh=await browser.newContext({viewport:{width:834,height:1194}}),target=await fresh.newPage();
  try{
-  await target.goto(new URL('/',page.url()).href);await expect(target.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
+  await target.goto(new URL('/',page.url()).href);await expect(target.getByText('43 de 43 pasajes',{exact:true})).toBeVisible();
   const prior=await target.evaluate(async rows=>{
    const M=await import('/src/model.mjs'),{readFixture,saveFixture}=await import('/browser-tests/workspace-fixtures.mjs');
    const s=await readFixture();s.texts=[rows[0],{...rows[1],title:'Título local conservado'}];

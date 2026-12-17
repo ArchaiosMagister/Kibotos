@@ -1,8 +1,8 @@
 import {test,expect} from '@playwright/test';
 import {readSaved} from './workspace-fixtures.mjs';
 test('new installation has no seeded texts, no historical PAU entry points and actual installable icons',async({page})=>{
- await page.goto('/');await expect(page.getByText('Tu banco está vacío',{exact:true})).toBeVisible();
- await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
+ await page.goto('/');await expect(page.getByText('Corpus griego · 43 pasajes',{exact:true})).toBeVisible();
+ await expect(page.getByText('43 de 43 pasajes',{exact:true})).toBeVisible();
  await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
  const result=await page.evaluate(async()=>{
   const keys=await caches.keys(),shell=await caches.open(keys.find(k=>k.startsWith('kibotos-shell-')));
@@ -12,6 +12,7 @@ test('new installation has no seeded texts, no historical PAU entry points and a
  });
  expect(result).toEqual({legacy:null,authority:'indexeddb:kibotos-workspace-v2:v1',texts:0,library:0,precache:0,icons:[[180,180],[192,192],[512,512],[48,48]],apple:'icons/apple-touch-icon.png'});
  await expect(page.getByRole('button',{name:/PAU/})).toHaveCount(0);
+ await page.getByText('Más opciones del banco').click();
  await page.getByRole('button',{name:'Abrir Biblioteca',exact:true}).click();
  await expect(page.getByRole('button',{name:/PAU/})).toHaveCount(0);
  await page.locator('nav').getByRole('button',{name:'Δοκιμαστής',exact:true}).click();
@@ -20,7 +21,7 @@ test('new installation has no seeded texts, no historical PAU entry points and a
  await expect(page.getByRole('button',{name:/PAU/})).toHaveCount(0);
 });
 test('existing example removal is opt-in and protects actual teacher work',async({page})=>{
- await page.goto('/');await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
+ await page.goto('/');await expect(page.getByText('43 de 43 pasajes',{exact:true})).toBeVisible();
  const fixture=await page.evaluate(async()=>{
   const M=await import('/src/model.mjs'),{loadWork,libraryPassage}=await import('/src/library.mjs'),catalog=await(await fetch('/data/catalog.json')).json(),s=(await (await import('/browser-tests/workspace-fixtures.mjs')).readFixture());
   const w=catalog.find(w=>w.local&&w.seed!==false),data=await loadWork(w,{remember:false}),[a,b]=data.parts.slice(0,2).map(p=>libraryPassage(w,[p],data.license));
@@ -43,7 +44,7 @@ test('existing example removal is opt-in and protects actual teacher work',async
 });
 
 test('K05: sólo Griego II, sin listas heredadas; borrador histórico intacto',async({page})=>{
- await page.goto('/');await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
+ await page.goto('/');await expect(page.getByText('43 de 43 pasajes',{exact:true})).toBeVisible();
  await page.locator('nav').getByRole('button',{name:'Léxico',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Léxico de Griego II'})).toBeVisible();
  await expect(page.getByLabel('Repertorio',{exact:true})).toHaveCount(0);

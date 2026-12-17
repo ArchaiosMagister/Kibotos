@@ -3,7 +3,7 @@ import {readSaved} from './workspace-fixtures.mjs';
 test('project-path deployment opens library, saves exam and exports offline',async({page,request})=>{
  test.setTimeout(90000);const root='/Kibotos/',control='/__kibotos_test_network__';
  try{
-  await page.goto(root);await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
+  await page.goto(root);await expect(page.getByText('43 de 43 pasajes',{exact:true})).toBeVisible();
   await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
   await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
   const scope=await page.evaluate(async()=>new URL((await navigator.serviceWorker.getRegistration()).scope).pathname);expect(scope).toBe(root);
