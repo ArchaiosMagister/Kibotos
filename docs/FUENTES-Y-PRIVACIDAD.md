@@ -36,3 +36,7 @@ Morfología de Eulexis (véase lexicon-core/vendor/eulexis/PROVENANCE.md). Cuatr
 Estadísticas de [UD Ancient Greek Perseus](https://github.com/UniversalDependencies/UD_Ancient_Greek-Perseus/tree/b4bac91d2e3ab80cf7ba8c117d35c1656b345086), conversión del Ancient Greek and Latin Dependency Treebank 2.1, [CC BY-NC-SA 2.5](https://creativecommons.org/licenses/by-nc-sa/2.5/). La capa de predicciones derivada se ofrece bajo esas condiciones, separada del texto. No se distribuye el conjunto de entrenamiento. El cálculo se realiza antes del despliegue. El navegador consulta las propuestas por aparición sin conexión y no las incorpora al examen ni al cuaderno.
 
 Para reproducir el recurso se exporta el resultado de cvReferencePassages con data/catalog.json desde src/library.mjs como tei.json. Ejecutar node scripts/public-corpus.mjs tei.json eulexis-local.json words.json y python3 scripts/corpus-model.py words.json grc_perseus-ud-train.conllu con la revisión citada y scikit-learn 1.8.0.
+
+### Lecturas contextuales de la Epítome
+
+En 7.4 y 7.5 se aplican lecturas editoriales locales después de la inferencia. Se comprueban la referencia, la posición y la forma antes de aplicarlas. El lector identifica estas lecturas y omite el porcentaje estadístico. En particular, ὑπερμεγέθης modifica a ἀνὴρ y ὑπερμεγέθη modifica a πέτρον. La selección no modifica el léxico de Eulexis ni se traslada a otras apariciones.

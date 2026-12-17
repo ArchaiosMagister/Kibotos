@@ -179,4 +179,38 @@ for t in corpus:
         if i+1==len(tokens) or re.search('[.;··;]',t['text'][x['end']:tokens[i+1]['start']]):
             t['analysis']+=analyse(sentence,len(t['analysis']));sentence=[]
     assert len(tokens)==len(t['analysis'])
+# Explicit contextual readings are applied after inference, never by global lemma.
+# Fail closed on changes to the edition or token boundaries.
+def apply_cyclops_readings(corpus):
+    corrections={
+        '7.4':[
+            (42,'ἄντρον','ἄντρον','n-s---nn-',38,'nsubj'),
+            (44,'ἦν','εἰμί','v3siia---',40,'acl'),
+            (45,'Ποσειδῶνος','Ποσειδῶν','n-s---mg-',44,'nmod'),
+            (46,'καὶ','καί','c--------',47,'cc'),
+            (47,'Θοώσης','Θόωσα','n-s---fg-',45,'conj'),
+            (48,'νύμφης','νύμφη','n-s---fg-',47,'appos'),
+            (49,'ἀνὴρ','ἀνήρ','n-s---mn-',44,'attr'),
+            (50,'ὑπερμεγέθης','ὑπερμεγέθης','a-s---mn-',49,'amod'),
+            (51,'ἄγριος','ἄγριος','a-s---mn-',49,'amod'),
+            (52,'ἀνδροφάγος','ἀνδροφάγος','a-s---mn-',49,'amod')],
+        '7.5':[
+            (11,'Κύκλωψ','Κύκλωψ','n-s---mn-',19,'nsubj'),
+            (12,'καὶ','καί','c--------',13,'cc'),
+            (13,'εἰσελάσας','εἰσελαύνω','v-sapamn-',8,'conj'),
+            (16,'τῇ','ὁ','l-s---fd-',18,'det'),
+            (18,'θύρᾳ','θύρα','n-s---fd-',19,'obl'),
+            (20,'πέτρον','πέτρος','n-s---ma-',19,'obj'),
+            (21,'ὑπερμεγέθη','ὑπερμεγέθης','a-s---ma-',20,'amod'),
+            (22,'καὶ','καί','c--------',26,'cc'),
+            (23,'θεασάμενος','θεάομαι','v-sapmmn-',26,'advcl'),
+            (24,'αὐτοὺς','αὐτός','p-p---ma-',23,'obj'),
+            (26,'κατήσθιεν','κατεσθίω','v3siia---',19,'conj')]}
+    for ref,edits in corrections.items():
+        t,=[t for t in corpus if t['reference']==ref and t['work']=='Epítome']
+        words=re.findall(r'[\u0370-\u037d\u0386-\u03ff\u1f00-\u1fff\u0300-\u036f]+',t['text'])
+        for i,word,lemma,tag,h,r in edits:
+            if words[i]!=word:raise ValueError((ref,i,word,words[i]))
+            t['analysis'][i]=dict(m=[[lemma,tag,1]],h=h,r=r,p=1,other=[],editorial=True,contextual=True)
+apply_cyclops_readings(corpus)
 Path('data/greek-corpus.json').write_text(json.dumps(corpus,ensure_ascii=False,separators=(',',':'))+'\n')

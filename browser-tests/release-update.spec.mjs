@@ -41,3 +41,16 @@ test('bank draft survives navigation and PWA update requires clean sole client',
   const caches=await page.evaluate(()=>globalThis.caches.keys());expect(caches.filter(k=>k.startsWith('kibotos-shell-'))).toHaveLength(1);
  }finally{if(other)await other.close();await request.post(control,{data:'current'});}
 });
+test('one click waits for a new worker and reloads a clean client',async({page,request})=>{
+ test.setTimeout(90000);
+ const control='/__kibotos_test_release__';
+ await request.post(control,{data:'current'});
+ try{
+  await page.goto('/');
+  await expect.poll(()=>page.evaluate(()=>!!navigator.serviceWorker.controller)).toBe(true);
+  await request.post(control,{data:'next'});
+  await Promise.all([page.waitForEvent('framenavigated',{predicate:f=>f===page.mainFrame(),timeout:30000}),page.getByRole('button',{name:'Actualizar',exact:true}).click()]);
+  await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
+  expect(await page.evaluate(async()=> (await caches.keys()).some(k=>k.startsWith('kibotos-shell-ci-next-')))).toBe(true);
+ }finally{await request.post(control,{data:'current'});}
+});
