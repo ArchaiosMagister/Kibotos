@@ -128,6 +128,7 @@ function bankInput(value,fn,attrs={}){return input(value,fn,{...attrs,oninput:e=
 function bankArea(value,fn,attrs={}){return textarea(value,fn,{...attrs,oninput:e=>fn(e.target.value)});}
 const relations={attr:'Atributo',root:'Núcleo de la oración',det:'Determinante',nsubj:'Sujeto',obj:'Objeto directo',iobj:'Objeto indirecto',case:'Marca de caso',obl:'Complemento oblicuo',nmod:'Modificador nominal',advmod:'Modificador adverbial',advcl:'Subordinada adverbial',conj:'Miembro coordinado',cc:'Nexo coordinante',mark:'Nexo subordinante',xcomp:'Complemento predicativo o no personal',cop:'Cópula',nummod:'Modificador numeral',discourse:'Partícula discursiva',dep:'Dependencia sin clasificar',vocative:'Vocativo',acl:'Subordinada adjetiva',amod:'Adyacente adjetival',appos:'Aposición',ccomp:'Subordinada completiva',csubj:'Sujeto oracional',aux:'Auxiliar',parataxis:'Yuxtaposición'};
 let publicReadings,publicIndex=0;
+const lastReadingByAuthor=new Map();
 async function openGreekCorpus(source=null,position=0,host=null){
  if(!publicReadings){
   const res=await fetch('data/greek-corpus.json');
@@ -141,10 +142,31 @@ async function openGreekCorpus(source=null,position=0,host=null){
  if(source&&index<0)return openWordReader(source,corpusTokens(source.text),position);
  if(index<0)index=publicIndex;
  const dialog=el(host?'section':'dialog',{class:'panel corpus-view','aria-label':'Corpus griego'}),body=div('stack');
- const menu=select(all.map(({text:t},i)=>[String(i),(i+1)+' · '+t.title]),String(index),v=>draw(Number(v),0));
- dialog.append(row(h(2,'Corpus griego · 43 pasajes'),host?null:btn('Cerrar',()=>dialog.close())),field('Pasaje',menu),body);
+ const groups=new Map();
+ all.forEach(({text:t},i)=>{
+  if(!groups.has(t.author))groups.set(t.author,[]);
+  groups.get(t.author).push(i);
+ });
+ const last=host?lastReadingByAuthor:new Map(lastReadingByAuthor);
+ const authors=el('div',{class:'corpus-authors',role:'group','aria-label':'Autor del pasaje'});
+ for(const [name,ids] of groups){
+  authors.append(btn(name,()=>draw(last.get(name)??ids[0],0),'',{'data-author':name}));
+ }
+ const menu=select([],null,v=>draw(Number(v),0));
+ const work=el('span',{class:'muted'});
+ dialog.append(row(h(2,'Corpus griego · 43 pasajes'),host?null:btn('Cerrar',()=>dialog.close())),authors,work,field('Pasaje',menu),body);
  dialog.addEventListener('close',()=>dialog.remove(),{once:true});
  function draw(i,start){
+  const {author}=all[i].text,ids=groups.get(author),at=ids.indexOf(i);
+  if(!menu.options.length||author!==all[index].text.author){
+   for(const b of authors.children)b.setAttribute('aria-pressed',String(b.dataset.author===author));
+   menu.replaceChildren(...ids.map(id=>{
+    const {reference,text}=all[id].text;
+    return el('option',{value:String(id)},reference+' · '+text.split(/\s+/u).slice(0,5).join(' ')+'…');
+   }));
+  }
+  work.textContent=all[i].text.work+' · '+(at+1)+' de '+ids.length;
+  last.set(author,i);
   index=i;menu.value=String(i);
   if(host){
    publicIndex=i;
@@ -187,7 +209,7 @@ async function openGreekCorpus(source=null,position=0,host=null){
    for(const k of Object.keys(filters))filters[k]='';
    bankDraft=null;selected=id;bankReveal=true;render();
   });
-  body.replaceChildren(row(btn('Pasaje anterior',()=>draw(i-1,0),'',{disabled:i===0}),btn('Pasaje siguiente',()=>draw(i+1,0),'',{disabled:i===all.length-1})),
+  body.replaceChildren(row(btn('Pasaje anterior',()=>draw(ids[at-1],0),'',{disabled:at===0}),btn('Pasaje siguiente',()=>draw(ids[at+1],0),'',{disabled:at===ids.length-1})),
    line,detail,row(btn('Usar como A',action(()=>toExam(t,'a')),'primary'),btn('Usar como B',action(()=>toExam(t,'b'))),btn('Añadir a cuaderno',action(()=>addToNotebook(t))),btn('Abrir en mi banco',save([all[i]]))),
    disclosure('Corpus y fuentes',btn('Añadir los 43 a mi banco',save(all)),p(t.source.edition+' · '+t.source.attribution),row(el('a',{href:t.source.url,target:'_blank',rel:'noopener'},'Edición TEI'),el('a',{href:t.source.license,target:'_blank',rel:'noopener'},'CC BY-SA 4.0')),p('Análisis precalculado con Eulexis y estadísticas de UD Ancient Greek Perseus (CC BY-NC-SA 2.5).'),el('a',{href:'docs/FUENTES-Y-PRIVACIDAD.md',target:'_blank',rel:'noopener'},'Método y atribuciones')));
   focus(start);dialog.scrollTop=0;
@@ -2107,7 +2129,7 @@ updateButton.onclick=()=>safe(async()=>{
   const worker=reg.installing;
   if(worker){updateButton.textContent='Descargando…';await waitForInstall(worker);}
   const waiting=reg.waiting||(worker?.state==='installed'?worker:null);
-  if(!waiting){say('Versión instalada: 1.0.0-rc.6. Sin actualización pendiente.');return;}
+  if(!waiting){say('Versión instalada: 1.0.0-rc.7. Sin actualización pendiente.');return;}
   if(pendingReload())throw Error('Nueva versión descargada. Guarda los cambios y pulsa Actualizar.');
   const result=await requestWorkerActivation(waiting);
   if(!result?.ok)say(result?.reason||'La actualización permanece en espera.',true);
