@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 import {readFile} from 'node:fs/promises';
 import {readSaved} from './workspace-fixtures.mjs';
 test('teacher tag exchange preserves repeated occurrences, pending state and prior academic documents',async({page})=>{
- await page.goto('/');await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
+ await page.goto('/');await expect(page.getByText('43 de 43 pasajes',{exact:true})).toBeVisible();
  const original=await page.evaluate(async()=>{
   const M=await import('/src/model.mjs'),{readFixture,saveFixture}=await import('/browser-tests/workspace-fixtures.mjs');
   const s=await readFixture(),t=M.makeText({id:'repeated-article',title:'Ficha de revisión',text:'ὁ λόγος καὶ ὁ θεός.',tags:[{concept:'Artículo',evidence:'ὁ',start:0,end:1,reviewStatus:'teacher-ratified'}]});

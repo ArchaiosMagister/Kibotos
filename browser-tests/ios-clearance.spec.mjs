@@ -13,7 +13,7 @@ for(const c of cases)test('safe header and separated empty/new bank · '+c.name,
    Object.defineProperty(navigator,'platform',{configurable:true,get:()=>platform});
    Object.defineProperty(navigator,'maxTouchPoints',{configurable:true,get:()=>touch});
   },c);
-  await page.goto('/');await expect(page.getByText('Tu banco está vacío',{exact:true})).toBeVisible();
+  await page.goto('/');await expect(page.getByText('Corpus griego · 43 pasajes',{exact:true})).toBeVisible();
   const geometry=()=>page.evaluate(()=>{
    const root=document.documentElement,bar=document.querySelector('.topbar'),style=getComputedStyle(bar),guard=parseFloat(getComputedStyle(root).getPropertyValue('--ios-top-guard'));
    const measure=document.createElement('div');measure.style.cssText='position:absolute;visibility:hidden;padding-top:env(safe-area-inset-top,0px)';document.body.append(measure);const safe=parseFloat(getComputedStyle(measure).paddingTop);measure.remove();

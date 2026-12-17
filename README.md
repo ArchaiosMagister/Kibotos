@@ -1,6 +1,6 @@
 # Κιβωτός · Kibotos
 
-Banco de textos griegos y creador de exámenes **Δοκιμαστής (Dokimastes)**, aplicación hermana de Scrinium. La web pública está en fase de aceptación docente. RC3 prepara una identidad visual helénica sin cambios de funcionalidad, sobre la base de RC2 (banco vacío, descargas voluntarias y controles PAU retirados). No es una certificación física ni una autorización para usar datos reales sin copia previa.
+Banco de textos griegos y creador de exámenes **Δοκιμαστής (Dokimastes)**, aplicación hermana de Scrinium. La RC6 abre el primer pasaje del corpus griego y permite recorrer los 43 textos sin importaciones ni cambios en el banco personal.
 
 ## Ejecutar
 

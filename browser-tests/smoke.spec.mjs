@@ -3,7 +3,7 @@ import {readSaved} from './workspace-fixtures.mjs';
 test('bank, TEI, A/B, vocabulary, DOCX and history',async({page})=>{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
- await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
+ await expect(page.getByText('43 de 43 pasajes',{exact:true})).toBeVisible();
  await page.locator('nav').getByRole('button',{name:'Biblioteca',exact:true}).click();
  await page.getByLabel('Edición').selectOption({label:'Lisias · Sobre el asesinato de Eratóstenes'});
  await page.getByRole('button',{name:'Abrir / descargar obra',exact:true}).click();
@@ -74,7 +74,7 @@ test('private teacher reading import and selection scope',async({page})=>{
 });
 
 test('complete priority corpus, canonical references and offline editorial layer',async({page,request})=>{
- await page.goto('/');await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
+ await page.goto('/');await expect(page.getByText('43 de 43 pasajes',{exact:true})).toBeVisible();
  await page.evaluate(async()=>{await navigator.serviceWorker.ready;});
  await expect.poll(()=>page.evaluate(()=>Boolean(navigator.serviceWorker.controller))).toBe(true);
  // Download the priority editions explicitly while online; installation alone
@@ -91,7 +91,7 @@ test('complete priority corpus, canonical references and offline editorial layer
  try{
   expect(await (await request.post(control,{data:'offline'})).text()).toBe('offline');
   await expect.poll(()=>page.evaluate(async()=>{try{await fetch('uncached-network-probe?'+Date.now(),{cache:'no-store'});return false;}catch{return true;}})).toBe(true);
-  await page.reload();await expect(page.getByText('0 de 0 fichas',{exact:true})).toBeVisible();
+  await page.reload();await expect(page.getByText('43 de 43 pasajes',{exact:true})).toBeVisible();
   const actual=await page.evaluate(async()=>{
    const {loadWork,libraryPassage}=await import('/src/library.mjs');
    const catalog=await (await fetch('/data/catalog.json')).json();

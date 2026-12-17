@@ -372,3 +372,12 @@ dialog.corpus-view{width:min(52rem,95vw);max-height:90dvh;overflow:auto;overscro
 .corpus-view .word[aria-pressed=true]{background:#194f91;color:white;text-decoration:none}
 .corpus-view .word.governor{background:#ffdf91;color:#16263b}
 .corpus-view .item,.corpus-view .stack{min-width:0;overflow-wrap:anywhere}
+.public-reader,.bank-layout>.stack:has(.public-reader){min-width:0}
+.public-reader .corpus-view{scroll-margin-top:10rem}
+.bank-layout [data-reading]{display:block;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;margin-bottom:.3rem}
+.bank-layout [data-reading][hidden]{display:none}
+.bank-layout [data-reading][aria-current=true]{background:#194f91;color:white}
+@media(max-width:850px){
+ .bank-layout:has(.public-reader){display:flex;flex-direction:column}
+ .bank-layout>.stack:has(.public-reader){order:-1}
+}
