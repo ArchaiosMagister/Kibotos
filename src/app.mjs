@@ -126,7 +126,7 @@ function selectBank(id){
 }
 function bankInput(value,fn,attrs={}){return input(value,fn,{...attrs,oninput:e=>fn(e.target.value)});}
 function bankArea(value,fn,attrs={}){return textarea(value,fn,{...attrs,oninput:e=>fn(e.target.value)});}
-const relations={root:'Núcleo de la oración',det:'Determinante',nsubj:'Sujeto',obj:'Objeto directo',iobj:'Objeto indirecto',case:'Marca de caso',obl:'Complemento oblicuo',nmod:'Modificador nominal',advmod:'Modificador adverbial',advcl:'Subordinada adverbial',conj:'Miembro coordinado',cc:'Nexo coordinante',mark:'Nexo subordinante',xcomp:'Complemento predicativo o no personal',cop:'Cópula',nummod:'Modificador numeral',discourse:'Partícula discursiva',dep:'Dependencia sin clasificar',vocative:'Vocativo',acl:'Subordinada adjetiva',amod:'Adjetivo',appos:'Aposición',ccomp:'Subordinada completiva',csubj:'Sujeto oracional',aux:'Auxiliar',parataxis:'Yuxtaposición'};
+const relations={attr:'Atributo',root:'Núcleo de la oración',det:'Determinante',nsubj:'Sujeto',obj:'Objeto directo',iobj:'Objeto indirecto',case:'Marca de caso',obl:'Complemento oblicuo',nmod:'Modificador nominal',advmod:'Modificador adverbial',advcl:'Subordinada adverbial',conj:'Miembro coordinado',cc:'Nexo coordinante',mark:'Nexo subordinante',xcomp:'Complemento predicativo o no personal',cop:'Cópula',nummod:'Modificador numeral',discourse:'Partícula discursiva',dep:'Dependencia sin clasificar',vocative:'Vocativo',acl:'Subordinada adjetiva',amod:'Adyacente adjetival',appos:'Aposición',ccomp:'Subordinada completiva',csubj:'Sujeto oracional',aux:'Auxiliar',parataxis:'Yuxtaposición'};
 let publicReadings;
 async function openGreekCorpus(source=null,position=0){
  if(!publicReadings){
@@ -162,12 +162,12 @@ async function openGreekCorpus(source=null,position=0){
    });
    const reading=([lemma,tag,weight])=>div('item',row(el('strong',{lang:'grc',class:'greek'},lemma),r.m.length>1?chip(renderWeight(weight)):null),p(describeExternalPostag(tag).join(' · ')));
    detail.replaceChildren(row(btn('Anterior',()=>focus(j-1),'',{disabled:!j}),el('strong',{class:'greek',lang:'grc'},tokens[j].word),chip((j+1)+' / '+a.length),btn('Siguiente',()=>focus(j+1),'',{disabled:j===a.length-1})),
-    h(3,r.editorial?'Morfología · propuesta editorial':'Morfología · Eulexis'),reading(r.m[0]),
+    h(3,r.contextual?'Morfología · lectura contextual':r.editorial?'Morfología · propuesta editorial':'Morfología · Eulexis'),reading(r.m[0]),
     ...(r.m.length>1?[disclosure('Otras lecturas ('+(r.m.length-1)+')',...r.m.slice(1).map(reading))]:[]),
-    h(3,'Sintaxis probable'),row(relations[r.r]||r.r,chip(renderWeight(r.p)),r.h>=0?['Depende de',jump(r.h)]:null),
+    h(3,r.contextual?'Sintaxis · lectura contextual':'Sintaxis probable'),row(relations[r.r]||r.r,r.contextual?null:chip(renderWeight(r.p)),r.h>=0?['Depende de',jump(r.h)]:null),
     ...(r.other?.length?[disclosure('Otras hipótesis sintácticas',...r.other.map(([head,rel,weight])=>row(relations[rel]||rel,chip(renderWeight(weight)),head>=0?jump(head):null)))]:[]),
     ...(children.length?[disclosure('Dependientes ('+children.length+')',...children)]:[]),
-    p('Pesos relativos del modelo, sin calibrar. Las propuestas requieren revisión.','muted'));
+    r.contextual?p(r.r==='amod'?'Concuerda en género, número y caso con '+tokens[r.h].word+'.':'Lectura editorial de este pasaje.','muted'):p('Pesos relativos del modelo, sin calibrar. Las propuestas requieren revisión.','muted'));
    const node=buttons[j];
    if(node.offsetTop<line.scrollTop||node.offsetTop+node.offsetHeight>line.scrollTop+line.clientHeight)line.scrollTop=node.offsetTop-line.clientHeight/3;
   }
@@ -1770,7 +1770,7 @@ function notebookUsesPanel(){
  safe(async()=>{const uses=await withNotebooks(s=>s.uses());list.replaceChildren(...(uses.length?uses.map(u=>div('item',row(el('strong',{},u.content.title),chip(u.createdAt.slice(0,10))),p(u.content.entries.length+' tarjetas','muted'),btn('Ver cuaderno exacto',()=>{const d=el('dialog',{class:'panel',style:'width:min(800px,95vw);max-height:90vh;overflow:auto'},btn('Cerrar',()=>d.close()),notebookSheet(u.content));d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);d.showModal();}))):[p('No hay usos de cuadernos registrados.','muted')]));});
  return panel(h(2,'Usos de cuadernos'),list);
 }
-window.addEventListener('beforeunload',e=>{if(bankDraftDirty()||notebookDirty||notebookSaving||workspace.status().pending||workspace.status().hasRejected||academicOperation){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(bankDraftDirty()||notebookDirty||notebookSaving||workspace.status().pending||workspace.status().failed||workspace.status().hasRejected||academicOperation){e.preventDefault();e.returnValue='';}});
 
 let academicOperation=false;
 const dropboxAuth=createDropboxAuth();
@@ -2024,7 +2024,7 @@ $('zoom').onclick=()=>{const a=['1','1.1','1.2','0.9'];const next=a[(a.indexOf(p
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('install').hidden=false;});
 $('install').onclick=()=>safe(async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;}else say('En iPad o iPhone: menú Compartir → Añadir a pantalla de inicio.');});
 function pendingReload(){
- return bankDraftDirty()||notebookDirty||notebookSaving||workspace.status().pending||workspace.status().hasRejected||academicOperation||!!document.querySelector('dialog[open]')||!!document.activeElement?.matches('input:not([type=button]),textarea,select');
+ return bankDraftDirty()||notebookDirty||notebookSaving||workspace.status().pending||workspace.status().failed||workspace.status().hasRejected||academicOperation||!!document.querySelector('dialog[open]')||!!document.activeElement?.matches('input:not([type=button]),textarea,select');
 }
 async function requestWorkerActivation(worker){
  const channel=new MessageChannel();
@@ -2034,22 +2034,67 @@ async function requestWorkerActivation(worker){
   worker.postMessage({type:'ACTIVATE_IF_SOLE_CLIENT'},[channel.port2]);
  });}finally{channel.port1.close();}
 }
-$('update').onclick=()=>safe(async()=>{
+const updateButton=$('update');updateButton.setAttribute('aria-label','Actualizar');
+let updating=false,needsReload=false;
+function waitForInstall(worker){
+ return new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>finish('La descarga sigue en curso. Comprueba la conexión y vuelve a pulsar Actualizar.'),90000);
+  function finish(message){
+   clearTimeout(timer);worker.removeEventListener('statechange',check);
+   if(message)reject(Error(message));else resolve();
+  }
+  function check(){
+   if(worker.state==='redundant')finish('No se pudo completar la descarga. Se conserva la versión anterior.');
+   else if(['installed','activating','activated'].includes(worker.state))finish();
+  }
+  worker.addEventListener('statechange',check);check();
+ });
+}
+function registerKibotos(){
+ return navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
+}
+function watchUpdates(reg){
+ const announce=()=>{
+  if(reg.waiting&&navigator.serviceWorker.controller&&!updating){
+   updateButton.textContent='Actualizar ↓';
+   say('Nueva versión disponible. Pulsa Actualizar.');
+  }
+ };
+ const track=()=>{const worker=reg.installing;if(worker)worker.addEventListener('statechange',announce);};
+ reg.addEventListener('updatefound',track);track();announce();
+ document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible'&&!updating){
+   if(reg.waiting)announce();
+   else if(!reg.installing&&navigator.onLine)reg.update().catch(()=>{});
+  }
+ });
+}
+updateButton.onclick=()=>safe(async()=>{
+ if(updating)return;
  if(pendingReload())throw Error('Guarda la ficha y el cuaderno, resuelve los intentos pendientes y termina las copias antes de actualizar.');
- const registration=await navigator.serviceWorker?.getRegistration();
- if(!registration){say('No hay una instalación PWA disponible.');return;}
- await registration.update();
- if(registration.waiting){
-  const result=await requestWorkerActivation(registration.waiting);
+ if(needsReload){location.reload();return;}
+ if(!navigator.serviceWorker)throw Error('Este navegador no admite la actualización de la PWA.');
+ updating=true;updateButton.disabled=true;
+ try{
+  updateButton.textContent='Buscando…';
+  const reg=await navigator.serviceWorker.getRegistration('./')||await registerKibotos();
+  if(!reg.waiting&&!reg.installing)await reg.update();
+  const worker=reg.installing;
+  if(worker){updateButton.textContent='Descargando…';await waitForInstall(worker);}
+  const waiting=reg.waiting||(worker?.state==='installed'?worker:null);
+  if(!waiting){say('Versión instalada: 1.0.0-rc.5. Sin actualización pendiente.');return;}
+  if(pendingReload())throw Error('Nueva versión descargada. Guarda los cambios y pulsa Actualizar.');
+  const result=await requestWorkerActivation(waiting);
   if(!result?.ok)say(result?.reason||'La actualización permanece en espera.',true);
-  else say('Actualización verificada; recargando…');
- }else if(registration.installing)say('La actualización se está preparando. Pulsa Actualizar cuando esté instalada.');
- else say('No hay una actualización en espera.');
+  else say('Actualización verificada. Recargando…');
+ }finally{
+  updating=false;updateButton.disabled=false;updateButton.textContent='Actualizar';
+ }
 });
 let hasController=Boolean(navigator.serviceWorker?.controller);
 navigator.serviceWorker?.addEventListener('controllerchange',()=>{
  if(hasController){
-  if(pendingReload()){say('Actualización instalada. Guarda los cambios pendientes antes de recargar.',true);return;}
+  if(pendingReload()){needsReload=true;say('Actualización instalada. Guarda los cambios pendientes antes de recargar.',true);return;}
   location.reload();
  }else hasController=true;
 });
@@ -2057,7 +2102,7 @@ async function start(){
  try{const b=await fetch('data/catalog.json');if(!b.ok)throw Error('No se pudo cargar el catálogo de fábrica.');catalog=await b.json();await workspace.acquire();state=await workspace.read();
  try{await refreshNotebookUsed();}catch(e){console.warn('Historial de cuadernos no disponible',e);}
  page=['bank','library','exam','notebooks','lexicon','history'].includes(location.hash.slice(1))?location.hash.slice(1):'bank';render();renderWorkspaceStatus();
- if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(e=>say('PWA: '+e.message,true));
+ if('serviceWorker' in navigator)registerKibotos().then(watchUpdates).catch(e=>say('PWA: '+e.message,true));
  try{if(await dropboxAuth.callback()){nav('history');say('Dropbox vinculado. Revisa y confirma la primera sincronización.');}}catch(e){say(e.message||String(e),true);}
  }catch(e){await workspace.close();app.replaceChildren(panel(h(1,'No se ha podido abrir Kibotos'),p(String(e.message||e)),p('Los datos locales no se han sobrescrito.'),btn('Descargar datos locales originales',()=>download('Kibotos-recuperacion.json',localStorage.getItem(M.KEY)||'')),btn('Descargar datos guardados en IndexedDB',downloadDurableRecovery)));app.setAttribute('aria-busy','false');say('Error de inicio',true);}
 }

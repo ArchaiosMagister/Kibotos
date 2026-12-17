@@ -20,3 +20,16 @@ test('43 public passages, Greek only, aligned weighted readings and acyclic synt
   });
  }
 });
+test('Epítome 7.4–5: adjective agreement and the Cyclops clause survive regeneration',()=>{
+ const rows=JSON.parse(readFileSync('data/greek-corpus.json'));
+ for(const [ref,form,head,tag] of [['7.4','ὑπερμεγέθης','ἀνὴρ','a-s---mn-'],['7.5','ὑπερμεγέθη','πέτρον','a-s---ma-']]){
+  const t=rows.find(x=>x.reference===ref),tokens=words(t.text).map(x=>x.word);
+  const a=t.analysis[tokens.indexOf(form)];
+  assert.deepEqual(a.m,[['ὑπερμεγέθης',tag,1]]);
+  assert.equal(a.contextual,true);assert.equal(a.r,'amod');assert.equal(tokens[a.h],head);
+  if(ref==='7.5'){
+   const stone=t.analysis[a.h];assert.equal(stone.r,'obj');assert.equal(tokens[stone.h],'προσέθηκε');
+   assert.equal(t.analysis[tokens.indexOf('θύρᾳ')].m[0][1],'n-s---fd-');
+  }
+ }
+});
