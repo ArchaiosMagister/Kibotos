@@ -189,7 +189,7 @@ async function openGreekCorpus(source=null,position=0,host=null){
    });
    const reading=([lemma,tag,weight])=>div('item',row(el('strong',{lang:'grc',class:'greek'},lemma),r.m.length>1?chip(renderWeight(weight)):null),p(describeExternalPostag(tag).join(' · ')));
    detail.replaceChildren(row(btn('Anterior',()=>focus(j-1),'',{disabled:!j}),el('strong',{class:'greek',lang:'grc'},tokens[j].word),chip((j+1)+' / '+a.length),btn('Siguiente',()=>focus(j+1),'',{disabled:j===a.length-1})),
-    h(3,r.contextual?'Morfología · lectura contextual':r.editorial?'Morfología · propuesta editorial':'Morfología · Eulexis'),reading(r.m[0]),
+    h(3,r.contextual?'Morfología · lectura contextual':r.editorial?'Morfología · propuesta editorial':'Morfología · Eulexis'),reading(r.m[0]),lexiconPanel(tokens[j].word),
     ...(r.m.length>1?[disclosure('Otras lecturas ('+(r.m.length-1)+')',...r.m.slice(1).map(reading))]:[]),
     h(3,r.contextual?'Sintaxis · lectura contextual':'Sintaxis probable'),row(relations[r.r]||r.r,r.contextual?null:chip(renderWeight(r.p)),r.h>=0?['Depende de',jump(r.h)]:null),
     ...(r.other?.length?[disclosure('Otras hipótesis sintácticas',...r.other.map(([head,rel,weight])=>row(relations[rel]||rel,chip(renderWeight(weight)),head>=0?jump(head):null)))]:[]),
@@ -650,6 +650,7 @@ function eulexisReadings(word,readings,privateReading,lemmaOnly=false){
      ...(c.homograph?[chip('Homónimo '+c.homograph)]:[]),...(c.shared?[chip('Mismo lema')]:[])),
      ...c.readings.map(r=>p([!r.exact?'Variante':'',verdict[r.match],r.forme,r.morpho||r.tag,r.dial].filter(Boolean).join(' · '))))));
   }catch(e){out.replaceChildren(p(e.message+' Consulta Léxico → Eulexis.','notice'));}
+  await showLexiconSchool(word,out);
  };
  return box;
 }
@@ -2220,3 +2221,57 @@ async function start(){
 }
 start();
 
+
+// Adaptador de Lexicon Classicum. Solo admite el motor del mismo origen.
+// Una revisión por sesión, incluso si se publica otra con un examen abierto.
+let lexiconSession;
+async function lexiconSchool(){
+  if(!globalThis.location||!/^https?:$/u.test(location.protocol)||navigator.onLine===false)return null;
+  if(!lexiconSession){
+    lexiconSession=(async()=>{
+      const base=new URL('/LexiconClassicum/',location.origin);
+      const response=await fetch(new URL('engine-v1.json',base),{
+        cache:'no-store',redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(2500)
+      });
+      if(!response.ok)throw Error('Lexicon no disponible');
+      const {schema,revision}=await response.json();
+      if(schema!=='lexicon-school/1'||!/^[a-f0-9]{64}$/u.test(revision))throw Error('Revisión de Lexicon incompatible');
+      const api=await import(new URL('engine-v1/'+revision+'/school-engine.mjs',base).href);
+      if(api.schema!==schema)throw Error('Contrato de Lexicon incompatible');
+      return api;
+    })().catch(()=>null);
+  }
+  return lexiconSession;
+}
+async function withLexiconSchool(fallback,operation){
+  let timer;
+  try{
+    return await Promise.race([
+      lexiconSchool().then(api=>api?operation(api):fallback),
+      new Promise(resolve=>{timer=setTimeout(()=>resolve(fallback),8000);})
+    ]);
+  }catch{return fallback;}
+  finally{clearTimeout(timer);}
+}
+
+function lexiconPanel(word){
+  const out=div('stack'),box=disclosure('Lexicon Classicum · Significado y análisis',out);
+  box.ontoggle=async()=>{
+    if(!box.open||out.childElementCount)return;
+    const wait=p('Consultando…','muted');
+    out.append(wait);
+    await showLexiconSchool(word,out);
+    wait.remove();
+    if(!out.childElementCount)out.append(p('Sin información adicional. Se conserva el análisis del corpus.','muted'));
+  };
+  return box;
+}
+async function showLexiconSchool(word,out){
+  const [study]=await withLexiconSchool([],api=>api.analyzeWords([word],{language:'grc'}));
+  if(study?.input!==word||!study.entries.length)return;
+  for(const entry of study.entries){
+    out.append(div('item',el('strong',{lang:'grc'},entry.lemma),
+      p([entry.meaningLanguage==='en'?'Inglés':'',entry.meaning,entry.credit||entry.source].filter(Boolean).join(' · ')),
+      ...entry.lines.map(line=>p(line.text))));
+  }
+}
