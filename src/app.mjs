@@ -8,7 +8,7 @@ import {buildTeacherInventory,searchTeacherForms,teacherConcordance} from './tea
 import {collateTeacherInventory} from './teacher-collation.mjs';
 import {teacherBoundaryCandidates} from './teacher-boundary-collation.mjs';
 import {prepareTeacherMorphology,morphologyCoverage,morphologyStatus,filterMorphologyRows,morphologyReviewByAuthor,readTeacherLemmaIndex,searchTeacherLemmas,teacherLemmaConcordance,teacherLemmaFeatureGroups,teacherLemmaFrequencies,parseTeacherEtymology,searchTeacherEtymology} from './teacher-morphology.mjs';
-import {describeExternalPostag} from './teacher-morphology-record.mjs';
+import {describeExternalPostag,connectSchoolRules} from './teacher-morphology-record.mjs';
 import {unitVersionKey} from './analysis-records.mjs';
 import {sha256Text} from './corpus-units.mjs';
 import {lookupGlosses,addGlossaryRows,schoolEntry,inspectCVPackage,verifyCVPackage,historicalVocabulary,privateReaderStore,readBankWords,validateTaxonomy,filterConcepts,stateLabel,searchBankGrammar,searchExternalGrammar,searchTeacherGrammar,readTeacherGrammarAudit,ratifiedTag} from './grammar-search.mjs';
@@ -2225,6 +2225,7 @@ start();
 // Adaptador de Lexicon Classicum. Solo admite el motor del mismo origen.
 // Una revisión por sesión, incluso si se publica otra con un examen abierto.
 let lexiconSession;
+void lexiconSchool().then(api=>connectSchoolRules(api?.contextRules));
 async function lexiconSchool(){
   if(!globalThis.location||!/^https?:$/u.test(location.protocol)||navigator.onLine===false)return null;
   if(!lexiconSession){
@@ -2267,13 +2268,28 @@ function lexiconPanel(word,text,start){
   return box;
 }
 async function showLexiconSchool(word,out,text,start){
-  const [study,person]=await withLexiconSchool([],async api=>{
-    const [row]=await api.analyzeWords([word],{language:'grc'});
+  const [study,person,editorial,proposal]=await withLexiconSchool([],async api=>{
+    const words=M.words(text||'');
+    const i=words.findIndex(t=>t.start===start&&t.word===word);
+    const pair=i>0?words.slice(i-1,i+1):[];
+    const rows=await api.analyzeWords(pair.length?pair.map(t=>t.word):[word],{language:'grc'});
+    const row=rows.at(-1),rules=api.contextRules;
+    const editorial=i>=0?rules?.editorialGreek?.(text).find(h=>h.start===start&&h.word===word):null;
+    let proposal;
+    if(pair.length&&!editorial&&rules?.contextualReadings){
+      const tokens=pair.map((t,j)=>{
+        const cands=rows[j].entries.map((e,lid)=>({lid,lemma:e.lemma,morphos:e.morphos??[]}));
+        return {s:t.start,e:t.end,w:t.word,cands,sel:j===0&&cands.length===1?{lid:0}:null};
+      });
+      proposal=rules.contextualReadings(tokens,text).find(h=>h.start===start);
+    }
     const match=text?.slice(start,start+word.length)===word
       ?api.identifyPeople?.(text).find(x=>x.start===start&&x.end===start+word.length):null;
-    return [row,match];
+    return [row,match,editorial,proposal];
   });
   if(person)out.append(div('item',el('strong',{lang:'grc'},person.head),p(person.meaning)));
+  if(editorial)out.append(div('item',el('strong',{},'Lectura editorial · '+(editorial.head||editorial.lemma)),p(editorial.features.join(' · '))));
+  else if(proposal)out.append(div('item',el('strong',{},'Propuesta contextual · '+proposal.lemma),p(proposal.morpho)));
   if(study?.input!==word||!study.entries.length)return;
   for(const entry of study.entries){
     out.append(div('item',el('strong',{lang:'grc'},entry.lemma),
