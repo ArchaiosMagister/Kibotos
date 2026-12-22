@@ -189,7 +189,7 @@ async function openGreekCorpus(source=null,position=0,host=null){
    });
    const reading=([lemma,tag,weight])=>div('item',row(el('strong',{lang:'grc',class:'greek'},lemma),r.m.length>1?chip(renderWeight(weight)):null),p(describeExternalPostag(tag).join(' · ')));
    detail.replaceChildren(row(btn('Anterior',()=>focus(j-1),'',{disabled:!j}),el('strong',{class:'greek',lang:'grc'},tokens[j].word),chip((j+1)+' / '+a.length),btn('Siguiente',()=>focus(j+1),'',{disabled:j===a.length-1})),
-    h(3,r.contextual?'Morfología · lectura contextual':r.editorial?'Morfología · propuesta editorial':'Morfología · Eulexis'),reading(r.m[0]),lexiconPanel(tokens[j].word),
+    h(3,r.contextual?'Morfología · lectura contextual':r.editorial?'Morfología · propuesta editorial':'Morfología · Eulexis'),reading(r.m[0]),lexiconPanel(tokens[j].word,t.text,tokens[j].start),
     ...(r.m.length>1?[disclosure('Otras lecturas ('+(r.m.length-1)+')',...r.m.slice(1).map(reading))]:[]),
     h(3,r.contextual?'Sintaxis · lectura contextual':'Sintaxis probable'),row(relations[r.r]||r.r,r.contextual?null:chip(renderWeight(r.p)),r.h>=0?['Depende de',jump(r.h)]:null),
     ...(r.other?.length?[disclosure('Otras hipótesis sintácticas',...r.other.map(([head,rel,weight])=>row(relations[rel]||rel,chip(renderWeight(weight)),head>=0?jump(head):null)))]:[]),
@@ -628,7 +628,7 @@ function relationLabel(code){
  const base=code.replace(/_CO$/u,'');
  return (Object.hasOwn(labels,base)?labels[base]:base)+(base===code?'':' · coordinación');
 }
-function eulexisReadings(word,readings,privateReading,lemmaOnly=false){
+function eulexisReadings(word,readings,privateReading,lemmaOnly=false,text='',start=-1){
  const verdict={compatible:'Rasgos compatibles',partial:'Comparación parcial',different:'Otros rasgos',other:''};
  const out=div('stack');
  const box=disclosure(lemmaOnly?'Consultar el lema · '+word:'Eulexis · Análisis posibles',out);
@@ -650,7 +650,7 @@ function eulexisReadings(word,readings,privateReading,lemmaOnly=false){
      ...(c.homograph?[chip('Homónimo '+c.homograph)]:[]),...(c.shared?[chip('Mismo lema')]:[])),
      ...c.readings.map(r=>p([!r.exact?'Variante':'',verdict[r.match],r.forme,r.morpho||r.tag,r.dial].filter(Boolean).join(' · '))))));
   }catch(e){out.replaceChildren(p(e.message+' Consulta Léxico → Eulexis.','notice'));}
-  await showLexiconSchool(word,out);
+  await showLexiconSchool(word,out,text,start);
  };
  return box;
 }
@@ -723,7 +723,7 @@ async function openWordReader(t,tokens,index){
    ...(result.chain.length>1?[disclosure('Cadena de dependencias · '+result.chain.length,...result.chain.map(link=>navigate(link,true)))]:[]),
    ...result.dependents.length?[disclosure('Palabras dependientes · '+result.dependents.length,...result.dependents.map(link=>navigate(link,false)))]:[],
    ...result.evidence.length?[h(3,'Morfosintaxis'),...result.evidence.map(e=>div('item',row(el('strong',{},e.concept),chip(label[e.status]||e.status)),el('span',{lang:'grc'},e.ranges.map(r=>r.text).join(' … '))))]:[],
-   eulexisReadings(token.word,result.supplement?[result.supplement]:result.readings,!!result.supplement),
+   eulexisReadings(token.word,result.supplement?[result.supplement]:result.readings,!!result.supplement,false,t.text,token.start),
    ...result.alternatives.length?[h(3,'Otras lecturas de la misma forma'),p('Atestiguadas en otros contextos. La frecuencia no mide la probabilidad aquí.','muted'),...result.alternatives.map(x=>div('item',row(el('strong',{lang:'grc'},x.lemma),chip(x.count+(x.count===1?' aparición':' apariciones'))),p(traits(x)),p(x.example.author+' · '+x.example.reference,'muted')))]:[]);
   body.scrollTop=0;
  }
@@ -2254,20 +2254,26 @@ async function withLexiconSchool(fallback,operation){
   finally{clearTimeout(timer);}
 }
 
-function lexiconPanel(word){
+function lexiconPanel(word,text,start){
   const out=div('stack'),box=disclosure('Lexicon Classicum · Significado y análisis',out);
   box.ontoggle=async()=>{
     if(!box.open||out.childElementCount)return;
     const wait=p('Consultando…','muted');
     out.append(wait);
-    await showLexiconSchool(word,out);
+    await showLexiconSchool(word,out,text,start);
     wait.remove();
     if(!out.childElementCount)out.append(p('Sin información adicional. Se conserva el análisis del corpus.','muted'));
   };
   return box;
 }
-async function showLexiconSchool(word,out){
-  const [study]=await withLexiconSchool([],api=>api.analyzeWords([word],{language:'grc'}));
+async function showLexiconSchool(word,out,text,start){
+  const [study,person]=await withLexiconSchool([],async api=>{
+    const [row]=await api.analyzeWords([word],{language:'grc'});
+    const match=text?.slice(start,start+word.length)===word
+      ?api.identifyPeople?.(text).find(x=>x.start===start&&x.end===start+word.length):null;
+    return [row,match];
+  });
+  if(person)out.append(div('item',el('strong',{lang:'grc'},person.head),p(person.meaning)));
   if(study?.input!==word||!study.entries.length)return;
   for(const entry of study.entries){
     out.append(div('item',el('strong',{lang:'grc'},entry.lemma),
