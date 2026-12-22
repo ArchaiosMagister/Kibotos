@@ -57,7 +57,8 @@ export async function verifyTeacherMorphologyHashes(payload){
 
 // Render only documented fields of the published nine-character tag.
 // Unknown codes remain visible in the raw tag, never become a guessed trait.
-export function describeExternalPostag(tag){
+export function describeExternalPostag(...args){return schoolRule('describeExternalPostag',local_describeExternalPostag,args)}
+function local_describeExternalPostag(tag){
  if(typeof tag!=='string'||!/^[a-z0-9-]{9}$/u.test(tag))return [];
  const maps=[
   {n:'Sustantivo',a:'Adjetivo',p:'Pronombre',l:'Artículo',m:'Numeral',v:'Verbo',d:'Adverbio',r:'Preposición',c:'Conjunción',g:'Partícula',i:'Interjección'},
@@ -76,10 +77,12 @@ export function describeExternalPostag(tag){
 // The source fields are retained even when a head cannot be resolved locally.
 // A closed sentence requires one root, a connected acyclic lexical tree and
 // contiguous teacher tokens in the original order; partial edges stay distinct.
-export function validDependencyFields(n){
+export function validDependencyFields(...args){return schoolRule('validDependencyFields',local_validDependencyFields,args)}
+function local_validDependencyFields(n){
  return !!n&&typeof n.head==='string'&&n.head.length<=200&&typeof n.relation==='string'&&n.relation.length<=100&&n.headId===(n.head&&n.head!=='0'?n.head:null);
 }
-export function closedTeacherSentence(nodes,unit){
+export function closedTeacherSentence(...args){return schoolRule('closedTeacherSentence',local_closedTeacherSentence,args)}
+function local_closedTeacherSentence(nodes,unit){
  if(!nodes.length)return false;
  const sentence=nodes[0].node.sentence,ids=new Map(nodes.map(o=>[o.node.id,o.node]));
  if(ids.size!==nodes.length||nodes.some(o=>o.node.sentence!==sentence||!validDependencyFields(o.node)||!o.node.relation||o.node.artificial||!o.node.lexical))return false;
@@ -94,4 +97,13 @@ export function closedTeacherSentence(nodes,unit){
  const first=nodes[0].anchor.start,last=nodes.at(-1).anchor.end;
  const local=unit.tokens.filter(t=>t.start>=first&&t.end<=last);
  return local.length===nodes.length&&local.every((t,i)=>t.start===nodes[i].anchor.start&&t.end===nodes[i].anchor.end&&t.word===nodes[i].anchor.word);
+}
+
+let shared;
+export function connectSchoolRules(rules){shared=rules}
+export function schoolRule(name,fallback,args){
+ try{
+  if(typeof shared?.[name]==='function')return shared[name](...args);
+ }catch{/* La edición sin conexión conserva sus validadores. */}
+ return fallback(...args);
 }

@@ -1,3 +1,4 @@
+import {schoolRule} from './teacher-morphology-record.mjs';
 import {validateAnalysisBackup} from './analysis-backup.mjs';
 // Grammar search is an evidence projection, not a morphology engine.
 import {sha256Text,corpusTokens} from './corpus-units.mjs';
@@ -700,7 +701,8 @@ const ELISION_FORMS=[
 ];
 const orthKey=s=>normForm(lemmaKey(s));
 const orthMatch=(rows,node,word)=>rows.some(([lemma,poses,forms])=>orthKey(node.lemma)===orthKey(lemma)&&poses.includes(node.postag[0])&&forms.split(' ').some(f=>orthKey(f)===orthKey(word)));
-export function explicitOrthographicProposals(node,word,nextWord='',separator=''){
+export function explicitOrthographicProposals(...args){return schoolRule('explicitOrthographicProposals',local_explicitOrthographicProposals,args)}
+function local_explicitOrthographicProposals(node,word,nextWord='',separator=''){
  if(!node||!validTag(node.postag)||typeof node.lemma!=='string'||typeof node.form!=='string'||typeof word!=='string'||literalComparisonKey(node.form)!==literalComparisonKey(word))return [];
  const out=[];
  if(orthMatch(CRASIS_FORMS,node,word))out.push({concept:'Crasis',rule:'literal-crasis+source-lemma',ruleRevision:TEACHER_ORTHOGRAPHIC_REVISION,next:false});
@@ -1278,7 +1280,8 @@ const schoolForms=new Map([
   'λείπω λείψω ἔλιπον λέλοιπα|'+
   'πείθω πείσω ἔπεισα πέπεικα').split('|').map(s=>['v'+s.split(' ')[0],s.split(' ').join(', ')])
 ]);
-export function schoolCitation(lemma,tag){
+export function schoolCitation(...args){return schoolRule('schoolCitation',local_schoolCitation,args)}
+function local_schoolCitation(lemma,tag){
  return schoolForms.get(tag[0]+(tag[0]==='n'?tag[6]:'')+lemma.normalize('NFC'))||null;
 }
 export function makeWordReader(texts,t,inventory,runs,overlay=new Map()){
