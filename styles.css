@@ -406,3 +406,28 @@ dialog.corpus-view{width:min(52rem,95vw);max-height:90dvh;overflow:auto;overscro
  .bank-layout:has(.saved-readings .selected){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,4fr)}
  .bank-layout:has(.saved-readings .selected)>:first-child{min-width:0;overflow-wrap:anywhere}
 }
+
+/* Examen de Griego II. El cuaderno conserva su propia composición. */
+.preview.exam-sheet{
+ font:10.5pt/1.22 "Palatino Linotype",Palatino,"Book Antiqua",Gentium,serif;
+ color:black;background:white;text-align:justify;letter-spacing:normal;
+}
+.exam-sheet :is(h2,h3,p,.greek,.reference,.gloss,.question,strong){
+ font:inherit;color:inherit;letter-spacing:normal;white-space:pre-wrap;
+ margin:2pt 0 6pt;padding:0;
+}
+.exam-sheet .exam-header{outline:.5pt solid;margin:2pt 0 6pt;padding:1pt 4pt;font-weight:bold}
+.exam-sheet .exam-header :is(h2,p){display:flex;justify-content:space-between;gap:6pt;flex-wrap:wrap;text-align:left;margin:0}
+.exam-sheet .exam-header p{margin-top:6pt;line-height:1.4}
+.exam-sheet .exam-header p span:last-child{min-width:31mm}
+.preview.exam-sheet h3{text-align:center;font-weight:bold;break-after:avoid}
+.exam-sheet .reference{text-align:right;margin-bottom:18pt;break-before:avoid}
+.exam-sheet .question{padding-left:12.7mm;break-inside:avoid}
+.exam-sheet .question>strong{display:block;text-indent:-6.35mm;font-weight:400}
+.exam-sheet.pdf-copy{width:150mm;max-width:none;padding:1pt 0;border:none;border-radius:0;box-shadow:none;margin:0;zoom:1}
+.exam-sheet.pdf-copy .exam-header{outline:none;border:.5pt solid}
+@page exam{size:A4;margin:25mm 30mm}
+@media print{
+ #print:has(.exam-sheet),.exam-sheet{page:exam}
+ body:has(#print .exam-sheet){page:exam}
+}
