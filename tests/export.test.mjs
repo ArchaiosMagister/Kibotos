@@ -40,6 +40,6 @@ test('Exam follows the A4 Greek II template and retains a custom heading',()=>{
  assert.match(xml,/w:top="1417" w:right="1701" w:bottom="1417" w:left="1701"/);
  assert.equal(xml.match(/<w:pBdr>/g).length,2);
  assert.match(xml,/w:ascii="Palatino Linotype"/);
- assert.doesNotMatch(xml,/<w:sz w:val="(?!22")/);
- assert.match(xml,/<w:i\/>[^<]*<w:sz w:val="22"\/><\/w:rPr><w:t xml:space="preserve">Discurso/);
+ assert.doesNotMatch(xml,/<w:sz w:val="(?!21")/);
+ assert.match(xml,/<w:i\/>[^<]*<w:sz w:val="21"\/><\/w:rPr><w:t xml:space="preserve">Discurso/);
 });

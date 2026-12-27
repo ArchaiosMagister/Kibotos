@@ -409,7 +409,7 @@ dialog.corpus-view{width:min(52rem,95vw);max-height:90dvh;overflow:auto;overscro
 
 /* Examen de Griego II. El cuaderno conserva su propia composición. */
 .preview.exam-sheet{
- font:11pt/1.22 "Palatino Linotype",Palatino,"Book Antiqua",Gentium,serif;
+ font:10.5pt/1.22 "Palatino Linotype",Palatino,"Book Antiqua",Gentium,serif;
  color:black;background:white;text-align:justify;letter-spacing:normal;
 }
 .exam-sheet :is(h2,h3,p,.greek,.reference,.gloss,.question,strong){

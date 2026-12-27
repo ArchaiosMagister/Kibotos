@@ -39,7 +39,7 @@ export function referenceParts(pass){
  const start=author?author.length+2:0;
  return work?[full.slice(0,start),work,full.slice(start+work.length)]:[full,'',''];
 }
-const examFont={size:22,font:'Palatino Linotype'};
+const examFont={size:21,font:'Palatino Linotype'};
 const spacing={before:40,line:240,justify:true};
 const indent='<w:ind w:left="720" w:hanging="360"/>';
 function headerXML(e){
