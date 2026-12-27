@@ -44,6 +44,11 @@ test('Word and print use identical visible content and preserve Greek marks; lon
   });
   await page.getByRole('button',{name:'Imprimir / PDF',exact:true}).click();
   if(name==='exam'){
+   for(const tag of ['strong','p']){
+    const positions=await page.locator(selector+' .question>'+tag+'.numbered>span:last-child').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().left));
+    expect(positions.length).toBeGreaterThan(1);
+    expect(Math.max(...positions)-Math.min(...positions)).toBeLessThan(1);
+   }
    const starts=await page.locator(selector+' .exam-header span:last-child').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().left));
    expect(starts).toHaveLength(2);expect(starts[0]).toBe(starts[1]);
   }

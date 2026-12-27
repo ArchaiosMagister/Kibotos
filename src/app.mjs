@@ -1321,7 +1321,10 @@ function sheet(e){
    const content=x.underline?el('u',{},x.text):x.text;
    return x.italic?el('i',{},content):content;
   });
-  n.append(div('question',el('strong',{},...render(heading)),...answers.map(parts=>el('p',{},...render(parts)))));
+  const line=(tag,parts)=>parts[0]?.marker
+   ?el(tag,{class:'numbered'},el('span',{},parts[0].text),el('span',{},...render(parts.slice(1))))
+   :el(tag,{},...render(parts));
+  n.append(div('question',line('strong',heading),...answers.map(parts=>line('p',parts))));
  }
  return n;
 }

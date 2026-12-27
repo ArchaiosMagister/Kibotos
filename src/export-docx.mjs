@@ -53,9 +53,9 @@ export function printQuestions(e){
  const parts=text=>[{text}];
  const groups=[];
  function add(title,answers=[]){
-  const heading=parts((groups.length+1)+'. ');
+  const heading=[{marker:true,text:(groups.length+1)+'. '}];
   heading.push(...(typeof title==='string'?parts(title):title));
-  groups.push({heading,answers:answers.map((a,i)=>[{text:String.fromCharCode(97+i)+'. '},...(typeof a==='string'?parts(a):a)])});
+  groups.push({heading,answers:answers.map((a,i)=>[{marker:true,text:String.fromCharCode(97+i)+'. '},...(typeof a==='string'?parts(a):a)])});
  }
  for(const [i,q] of questions.entries()){
   const original=e.questions[i];
