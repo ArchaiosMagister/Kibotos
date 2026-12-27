@@ -27,7 +27,7 @@ test('exam refresh previews exact copy, cancels cleanly and saves former version
  const after=await read();expect(after.exam.a.text).toBe('νῦν ὁ λόγος ἐστὶ μέγας.');expect(after.exam.a.marks).toEqual([2]);expect(after.exam.a.glossary).toEqual(original.a.glossary);expect(after.exam.b).toEqual(original.b);
  expect(after.exam.cvProfile.a.analysis).toBe('λόγος');expect(after.exam.cvProfile.a.decline).toBe('');expect(after.exam.cvProfile.locks.a.analysis).toBe(true);expect(after.exam.cvProfile.locks.a.decline).toBeUndefined();
  expect(after.exam.cvProfile.common).toEqual(original.cvProfile.common);expect(after.versions.some(x=>JSON.stringify(x.exam)===JSON.stringify(original))).toBe(true);
- await expect(page.locator('.preview').getByRole('heading',{name:'Texto A · Título docente A',exact:true})).toBeVisible();
+ await expect(page.locator('.preview').getByRole('heading',{name:'TEXTO A: Título docente A',exact:true})).toBeVisible();
 });
 test('notebook refresh preserves teacher content and previous saved revision',async({page})=>{
  await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();

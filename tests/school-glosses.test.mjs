@@ -40,7 +40,7 @@ test('only chosen glosses enter independent exam and notebook exports',()=>{
  const selected=lookupGlosses(book,'ciudad','va');
  for(const p of [e.a,x.passage])addGlossaryRows(p,[...selected,...selected]);
  assert.equal(e.a.glossary.length,1);assert.equal(e.b.glossary.length,0);
- const xml=documentXML(e);assert.match(xml,/Repàs Grec II/);assert.match(xml,/Text A · Ficha/);
+ const xml=documentXML(e);assert.match(xml,/Repàs.*Grec II/);assert.match(xml,/TEXT A: Ficha/);
  for(const doc of [xml,notebookDocumentXML(n)]){
   assert.match(doc,/πόλις, πόλεως \(ἡ\): ciutat/);assert.doesNotMatch(doc,/ciudad|el, la|Suplemento/);
  }

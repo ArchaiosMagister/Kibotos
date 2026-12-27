@@ -1,7 +1,7 @@
 import {validateTeacherReading,validateTeacherBundle,teacherMetadata} from './teacher-readings.mjs';
 import {sourceProvider} from './library-source.mjs';
 import {validateArchiveDocument,validateArchiveBundle} from './pau-archive.mjs';
-import {commentarySample,cultureDefaults,targetsFor,reverseExample,cultureChoices,localizeCulture,validateCvProfile,cvQuestions,cvProfileErrors,makeCvProfile} from './pau-cv.mjs';
+import {cultureDefaults,targetsFor,reverseExample,cultureChoices,localizeCulture,validateCvProfile,cvQuestions,cvProfileErrors,makeCvProfile} from './pau-cv.mjs';
 // Kibotos K01: domain model; no DOM and no dependency on the Latin bank.
 export const SCHEMA='kibotos/v1';
 export const KEY='kibotos:v1:workspace';
@@ -88,11 +88,15 @@ export function assertActiveGreek2(document){
  ensure(document?.course==='greek2','Documento histórico de Griego I: sólo consulta y exportación.');
  return document;
 }
-export function blankExam(course='greek2',lang='es'){
- assertActiveGreek2({course});
+export function defaultQuestions(lang){
  const questions=[['translation','Traducción del texto',5],['morph','Análisis morfológico de las palabras subrayadas',1],['syntax','Análisis sintáctico',1],['lex','Etimología',1],['literature','Cultura',2]];
  const va={translation:'Traducció del text',morph:'Anàlisi morfològica de les paraules subratllades',lex:'Etimologia',syntax:'Anàlisi sintàctica',literature:'Cultura'};
  if(lang==='va')for(const q of questions)q[1]=va[q[0]];
+ return questions;
+}
+export function blankExam(course='greek2',lang='es'){
+ assertActiveGreek2({course});
+ const questions=defaultQuestions(lang);
  return {id:id(),course,title:lang==='va'?'Examen de Grec II':'Examen de Griego II',lang,type:'partial',date:'',unit:'',a:null,b:null,questions:questions.map(([kind,prompt,points])=>({kind,prompt,points,body:''})),common:'',createdAt:new Date().toISOString()};
 }
 // Model selection starts a new independent document, never rewrites another.
@@ -142,8 +146,6 @@ export function suggestQuestions(e,slot){
  if(!p)e.freeCommon??=cultureDefaults(e.lang);
  if(!t)return;
  const other=slot==='a'?'b':'a';
- const c=p?p.common:e.freeCommon;
- if(!c.commentary&&!c.commentaryRef&&!e[other])Object.assign(c,commentarySample);
  if(!p){
   pass.decline||=t.decline;
   pass.syntaxAlt||=t.fragmentAlt;
@@ -170,7 +172,7 @@ export function examPass(e,slot){
 export function syntaxInQuestion(e){
  return !e.cvProfile&&[e.a,e.b].some(p=>p?.etym!==undefined)&&e.questions.some(q=>q.kind==='syntax'&&!q.body);
 }
-function freeAlternatives(e,options){
+export function freeProfile(e,options){
  const profile=makeCvProfile('teacher-gr2');
  profile.common=e.freeCommon;
  for(const slot of options){
@@ -182,12 +184,12 @@ function freeAlternatives(e,options){
   q.etym1=p.etym||'';
   if(options.length===1)q.etym2=p.secondRoot||'';
  }
- return cvQuestions({...e,cvProfile:profile});
+ return profile;
 }
 export function examQuestions(e){
  if(e.cvProfile)return cvQuestions(e);
  const va=e.lang==='va',options=['a','b'].filter(s=>e[s]);
- const choices=e.freeCommon?freeAlternatives(e,options):[];
+ const choices=e.freeCommon?cvQuestions({...e,cvProfile:freeProfile(e,options)}):[];
  return e.questions.map(q=>{
   if(q.body||!options.length)return q;
   const alt=choices.find(x=>x.kind===(q.kind==='literature'?'culture':q.kind));

@@ -41,11 +41,31 @@ for(const mode of ['','teacher-gr2','cv-2027'])test('Optatividad con un texto y 
   M.setLanguage(e,lang);
   const xml=documentXML(e);
   assert.doesNotMatch(xml,/\([AB]\)|>Fuentes<|>Fonts<|urn:cts:|https:|_{8,}<\/w:t>.*_{8,}<\/w:t>/);
-  for(const v of ['νομίζοντες','ἀσκῷ','ὑπὸ τῶν πνευμάτων','ἐν τῷ ἀσκῷ','αὐτόν · χρυσὸν','b.1.','b.2.','ΛΑΜ.'])assert.ok(xml.includes(v),v);
-  assert.doesNotMatch(xml,/Aristófanes · Lisístrata/);
+  for(const v of ['νομίζοντες','ἀσκῷ','ὑπὸ τῶν πνευμάτων','ἐν τῷ ἀσκῷ','αὐτόν','χρυσὸν','a. ','b. '])assert.ok(xml.includes(v),v);
+  assert.doesNotMatch(xml,/ΛΑΜ.|Lisístrata|OPCIÓN B/);
  }
  e.b=M.passage(texts[20]);M.suggestQuestions(e,'b');
- assert.match(documentXML(e),/αὐτόν \(A\) · ἄνθρωπος \(B\)/);
+ assert.match(documentXML(e),/αὐτόν y otros dos de ἄνθρωπος|αὐτόν i dos més de ἄνθρωπος/);
  e.b=null;clearCvSlot(e,'b');M.balanceRoots(e);
- assert.match(documentXML(e),/αὐτόν · χρυσὸν/);
+ assert.match(documentXML(e),/αὐτόν i dos més de χρυσὸν/);
+});
+test('Modelo final de Griego II con referencias en línea y cinco bloques sin comentario',()=>{
+ const e=sample(8,20,'cv-2027');
+ e.type='final';e.unit='3ª evaluación';
+ e.cvProfile.common.commentary='Fragmento antiguo';
+ const xml=documentXML(e);
+ const rows=xml.match(/<w:p>.*?<\/w:p>/gs).map(p=>p.replace(/<[^>]+>/g,''));
+ assert.equal(rows.length,23);
+ assert.equal(xml.match(/<w:tab w:val="left" w:pos="6720"\/>/g).length,2);
+ assert.equal(rows[0],'Examen final 3ª evaluaciónGriego II');
+ assert.match(rows[2],/^TEXTO A: /);
+ assert.match(rows[3],/ \(Pseudo-Apolodoro, Epítome 7.11, Perseus\)$/);
+ assert.match(rows[4],/^TEXTO B: /);
+ assert.match(rows[6],/^1\. Traducción de uno de los dos textos/);
+ assert.match(rows[8],/^a\. Analiza morfológicamente νομίζοντες \(A\)\./);
+ assert.match(rows[12],/^3\. Contesta .*sintaxis/);
+ assert.match(rows[17],/^4\. Etimología/);
+ assert.match(rows[20],/^5\. Redacta el tema de cultura/);
+ assert.equal(xml.match(/w:line="480"/g).length,2);
+ assert.doesNotMatch(xml,/Fragmento antiguo|OPCIÓN B|Gentium/);
 });

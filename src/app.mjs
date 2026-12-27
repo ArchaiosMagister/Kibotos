@@ -29,7 +29,7 @@ import {createDropboxSync} from './dropbox-sync.mjs';
 import {createAcademicSyncAdapter} from './dropbox-local.mjs';
 import * as M from './model.mjs';
 import {isIOS,generatePdf,deliverPdf} from './exam-pdf.mjs';
-import {examHeader,referenceParts,documentCourse,documentTitle,makeDocx,makeNotebookDocx} from './export-docx.mjs';
+import {examHeader,printQuestions,referenceParts,documentCourse,documentTitle,makeDocx,makeNotebookDocx} from './export-docx.mjs';
 import * as N from './notebooks-model.mjs';
 import {openNotebooks} from './notebooks-store.mjs';
 import {loadWork,libraryPassage} from './library.mjs';
@@ -878,28 +878,13 @@ async function showExternalComparison(work,part,target){
   }
  }finally{s.close();}
 }
-function showCultureReview(literature=false){
+function showCultureReview(){
  const snapshot=M.clone(state.exam),d=el('dialog',{class:'panel culture-review'}),body=div('stack');
  const yearOf=u=>M.cultureYear(M.useMetadata(u).date);
  let year=M.cultureYear(snapshot.date)||M.cultureYear(new Date().toLocaleDateString('sv-SE'));
  const years=unique([year,...state.uses.map(yearOf).filter(Boolean)]).sort().reverse();
- let query='';
  function draw(){
   const stats=M.cultureCoverage(state.uses,year);
-  if(literature){
-   const rows=M.queryTexts(state.texts.filter(M.isLiterary),{query});
-   body.replaceChildren(...rows.map(t=>disclosure([t.author,t.work,t.reference,t.title].filter(Boolean).join(' · '),
-    el('p',{lang:'grc',class:'greek literal'},t.text),row(chip((stats.comments.get(M.exactKey(t.text))||0)+' usos en el curso'),
-    btn('Usar para el comentario',()=>{
-     const current=state.texts.find(x=>x.id===t.id);
-     if(JSON.stringify(snapshot)!==JSON.stringify(state.exam)||JSON.stringify(current)!==JSON.stringify(t))throw Error('El borrador o la ficha ha cambiado.');
-     const c=snapshot.cvProfile?.common||snapshot.freeCommon;
-     if((c.commentary||c.commentaryRef)&&!confirm('¿Sustituir el fragmento y su referencia docente?'))return;
-     changeExam(e=>M.setLiteraryPassage(e,current),true);d.close();
-    })))));
-   if(!rows.length)body.append(p('No hay coincidencias. Puedes añadir una ficha de poesía en Banco o escribir el fragmento en el examen.','muted'));
-   return;
-  }
   const topics=cultureChoices(snapshot.lang,'topic'),parts=cultureChoices(snapshot.lang,'short1');
   const used=items=>items.filter(x=>stats.counts.has(x.code)).length;
   body.replaceChildren(row(chip(stats.total+' usos registrados'),chip(used(topics)+'/7 temas'),chip(used(parts)+'/21 subapartados'),chip(stats.comments.size+' fragmentos distintos')),
@@ -908,8 +893,7 @@ function showCultureReview(literature=false){
     ...parts.filter(x=>x.code.startsWith(t.code+'.')).map(x=>p(x.code+' · '+x.value.slice(t.value.length+3)+' · '+(stats.counts.get(x.code)||0)+' usos')))));
   if(stats.custom)body.append(p(stats.custom+' enunciados personalizados o antiguos sin asignar.','muted'));
  }
- d.append(row(h(2,literature?'Fragmentos del banco':'Cobertura de cultura'),btn('Cerrar',()=>d.close())),field('Curso académico',select(years.map(y=>[y,y]),year,v=>{year=v;draw();})));
- if(literature)d.append(field('Buscar fragmento',el('input',{type:'search',oninput:e=>{query=e.target.value;draw();}})));
+ d.append(row(h(2,'Cobertura de cultura'),btn('Cerrar',()=>d.close())),field('Curso académico',select(years.map(y=>[y,y]),year,v=>{year=v;draw();})));
  d.append(body);d.addEventListener('close',()=>d.remove(),{once:true});document.body.append(d);draw();d.showModal();
 }
 
@@ -1215,7 +1199,7 @@ function commonEditor(e){
   changeExam(x=>get(x)[key]=v);
   for(const [k,refresh] of menus)refresh(get(state.exam));
  };
- const free=(label,key)=>field(label,textarea(c[key],v=>common(key,v),{rows:key==='commentary'?5:2,class:'auto-prompt'}));
+ const free=(label,key)=>field(label,textarea(c[key],v=>common(key,v),{rows:2,class:'auto-prompt'}));
  const choose=(label,key)=>{
   const choices=cultureChoices(e.lang,key);
   const sibling=key==='short1'?'short2':key==='short2'?'short1':null;
@@ -1233,7 +1217,7 @@ function commonEditor(e){
   menus.set(key,sync);sync(c);
   return field(label,control,'wide-select');
  };
- return div('stack',p('Subraya cada helenismo con dobles corchetes, por ejemplo [[teatro]].','muted'),free('Helenismos: enunciado y oraciones','reverse'),free('Lista de étimos (si procede)','rootList'),row(h(3,'Cultura · 2 p.'),btn('Cobertura por curso',()=>showCultureReview())),choose('Temario general','topic'),free('Tema de desarrollo (1,5 p.)','topic'),choose('Subtema 1','short1'),free('Cuestión breve 1','short1'),choose('Subtema 2','short2'),free('Cuestión breve 2','short2'),div('stack',h(3,'Alternativa de comentario (2 p.)'),btn('Elegir fragmento griego',()=>showCultureReview(true)),free('Fragmento literario','commentary'),free('Referencia docente (no se exporta)','commentaryRef')));
+ return div('stack',p('Subraya cada helenismo con dobles corchetes, por ejemplo [[teatro]].','muted'),free('Helenismos: enunciado y oraciones','reverse'),free('Lista de étimos (si procede)','rootList'),row(h(3,'Cultura · 2 p.'),btn('Cobertura por curso',()=>showCultureReview())),choose('Temario general','topic'),free('Tema de desarrollo (1,5 p.)','topic'),choose('Subtema 1','short1'),free('Cuestión breve 1','short1'),choose('Subtema 2','short2'),free('Cuestión breve 2','short2'));
 }
 function cvEditor(e){
  const p0=e.cvProfile,c=p0.common,slot=activePass,q=p0[slot];
@@ -1323,7 +1307,24 @@ function renderMarked(pass){const node=el('p',{class:'greek',lang:'grc'});let en
 function sheet(e){
  const header=examHeader(e).map(([left,right],i)=>el(i?'p':'h2',i?{}:{'aria-label':left},el('span',{},left),right?el('span',{},right):null));
  const n=div('preview exam-sheet',div('exam-header',...header));
- if(e.common)n.append(p(e.common));if(e.cvProfile){const q=M.examQuestions(e)[0];n.append(div('question',el('strong',{},'1. '+q.prompt+' ('+q.points+' p.)'),p(q.body)));}for(const [slot,pass] of [['A',e.a],['B',e.b]]){if(!pass)continue;n.append(h(3,documentTitle(e,pass,slot)),renderMarked(M.examPass(e,slot.toLowerCase())),el('p',{class:'reference'},...referenceParts(pass).map((part,i)=>i===1?el('i',{},part):part)));if(pass.syntax&&!M.syntaxInQuestion(e))n.append(p((e.lang==='va'?'Fragment per a l’anàlisi sintàctica: ':'Fragmento para análisis sintáctico: ')+pass.syntax,'greek'));if(pass.glossary.length)n.append(p(pass.glossary.map(x=>x.entry+': '+x.meaning).join(' · '),'gloss'));}M.examQuestions(e).forEach((q,i)=>{if(e.cvProfile&&i===0)return;n.append(div('question',el('strong',{},(i+1)+'. '+q.prompt+' ('+q.points+' p.)'),q.parts?el('p',{},...q.parts.map(x=>x.underline?el('u',{},x.text):x.text)):q.body?p(q.body):null));});return n;}
+ if(e.common)n.append(p(e.common));
+ for(const [slot,pass] of [['A',e.a],['B',e.b]]){
+  if(!pass)continue;
+  const greek=renderMarked(M.examPass(e,slot.toLowerCase()));
+  greek.append(el('span',{lang:e.lang==='va'?'ca':e.lang},...referenceParts(pass).map((part,i)=>i===1?el('i',{},part):part)));
+  n.append(h(3,documentTitle(e,pass,slot)),greek);
+  if(pass.syntax&&!M.syntaxInQuestion(e))n.append(p((e.lang==='va'?'Fragment per a l’anàlisi sintàctica: ':'Fragmento para análisis sintáctico: ')+pass.syntax,'greek'));
+  if(pass.glossary.length)n.append(p(pass.glossary.map(x=>x.entry+': '+x.meaning).join(' · '),'gloss'));
+ }
+ for(const {heading,answers} of printQuestions(e)){
+  const render=parts=>parts.map(x=>{
+   const content=x.underline?el('u',{},x.text):x.text;
+   return x.italic?el('i',{},content):content;
+  });
+  n.append(div('question',el('strong',{},...render(heading)),...answers.map(parts=>el('p',{},...render(parts)))));
+ }
+ return n;
+}
 function refreshPreview(){if(!preview||page!=='exam')return;preview.replaceChildren(...sheet(state.exam).childNodes);examTotal.textContent=M.total(state.exam)+' / 10';examTotal.className='chip'+(M.total(state.exam)!==10?' status-error':'');const issues=$('profile-issues');if(issues){const errs=cvProfileErrors(state.exam);issues.textContent=errs.length?errs.join(' · '):'Modelo completo: 10 puntos.';}}
 let preparingPdf=false;
 async function printExam(){

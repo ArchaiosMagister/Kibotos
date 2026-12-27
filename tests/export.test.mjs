@@ -10,7 +10,7 @@ test('document headings remain with the following content without forcing entire
  const e=blankExam();e.a=passage(makeText({title:'Ficha A',text:'ὁ λόγος.'}));e.b=passage(makeText({title:'Ficha B',text:'ἡ γυνή.'}));e.questions[1].body='Pregunta de prueba.';
  const document=packageParts(e)['word/document.xml'];
  const paragraphs=[...document.matchAll(/<w:p>.*?<\/w:p>/gs)].map(x=>x[0]);
- for(const text of ['Examen parcial Griego II','Texto A · Ficha A','Texto B · Ficha B',e.questions[1].prompt]){
+ for(const text of ['Examen parcial','TEXTO A: Ficha A','TEXTO B: Ficha B',e.questions[1].prompt]){
   const p=paragraphs.find(x=>x.includes(text));assert(p,text);assert.match(p,/<w:keepNext\/>/);
  }
  assert(!paragraphs.find(x=>x.includes('λόγος')).includes('<w:keepNext/>'));

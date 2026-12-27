@@ -174,7 +174,6 @@ export function cvProfileErrors(e){
  }else if(!['a','b'].some(s=>p[s].etym1.trim()&&p[s].etym2.trim()))errors.push('Falta la opción de derivación (dos étimos de al menos un texto).');
  if(new Set(Array.from(p.common.reverse.matchAll(markedWord),m=>m[1])).size<2||/[[\]]/.test(p.common.reverse.replace(markedWord,'')))errors.push('Marca al menos dos helenismos distintos con [[dobles corchetes]].');
  for(const k of ['topic','short1','short2'])if(!p.common[k].trim())errors.push('Falta pregunta de cultura: '+k+'.');
- if(p.mode==='cv-2027'&&(!p.common.commentary.trim()||!p.common.commentaryRef.trim()))errors.push('Falta el fragmento de comentario y su referencia docente.');
  return errors;
 }
 export function cvQuestions(e){
@@ -193,8 +192,7 @@ export function cvQuestions(e){
  etym.body=etym.parts.map(x=>x.text).join('');
  const brief=v=>cultureChoices(e.lang,'short1').some(x=>x.value===v)?t('Explica brevemente: ','Explica breument: ')+v:field(v);
  const a=t('a) Tema obligatorio (1,5 p.): ','a) Tema obligatori (1,5 p.): ')+field(p.common.topic)+'\n'+t('b) Elige una cuestión breve (0,5 p.):','b) Tria una qüestió breu (0,5 p.):')+'\nb.1. '+brief(p.common.short1)+'\nb.2. '+brief(p.common.short2);
- const b=t('Identifica el autor y la obra, sitúa el fragmento en su contexto y coméntalo: identificación, autor, argumento de la obra, contextualización, resumen o explicación y análisis literario y cultural.','Identifica l’autor i l’obra, situa el fragment en el seu context i comenta’l: identificació, autor, argument de l’obra, contextualisació, resum o explicació i anàlisi literària i cultural.')+'\n'+field(p.common.commentary);
- const culture={kind:'culture',prompt:'Cultura',points:2,body:p.mode==='cv-2027'||p.common.commentary.trim()?t('Elige la opción A o B.','Tria l’opció A o B.')+'\n'+t('OPCIÓN A','OPCIÓ A')+'\n'+a+'\n'+t('OPCIÓN B','OPCIÓ B')+'\n'+b:a};
+ const culture={kind:'culture',prompt:'Cultura',points:2,body:a};
  return [trans,...ms,etym,culture];
 }
 export function cvReadingScope(urn,ref){
@@ -267,19 +265,3 @@ export function cultureDefaults(lang){
  const topics=cultureChoices(lang,'topic'),short=cultureChoices(lang,'short1');
  return {...common(),topic:topics[3].value,short1:short[7].value,short2:short[14].value,reverse:reverseExample(lang)};
 }
-export const commentarySample={
- commentaryRef:'Aristófanes · Lisístrata · modelo PAU 2026',
- commentary:`ΛΑΜ.: τίς δ’ αὖ συναλίαξε τόνδε τὸν στόλον
-τὸν τᾶν γυναικῶν;
-ΛΥ.: ἥδ’ ἐγώ.
-ΛΑΜ.: μύσιδδέ τοι
-ὅ τι λῇς ποθ’ ἁμέ.
-ΚΛΕ.: νὴ Δί’, ὦ φίλη γύναι,
-λέγε δῆτα τὸ σπουδαῖον ὅ τι τοῦτ’ ἐστί σοι.
-ΛΥ.: λέγοιμ’ ἂν ἤδη. πρὶν λέγειν <δ’>, ὑμᾶς τοδὶ
-ἐπερήσομαι τὸ μικρόν.
-ΚΛΕ.: ὅ τι βούλει γε σύ.
-ΛΥ.: τοὺς πατέρας οὐ ποθεῖτε τοὺς τῶν παιδίων
-ἐπὶ στρατιᾶς ἀπόντας; εὖ γὰρ οἶδ’ ὅτι
-πάσαισιν ὑμῖν ἐστιν ἀποδημῶν ἀνήρ.`
-};

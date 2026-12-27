@@ -65,7 +65,7 @@ test('K12 culture prompts follow document language, preserve custom edits and ex
  await expect(menu('Cuestión breve 2')).toHaveValue('Mi pregunta');
 });
 
-test('K12b stable lock layout, prompt height and private literary selection',async({page})=>{
+test('K12b stable lock layout, prompt height and absence of literary selection',async({page})=>{
  await page.goto('/');await expect(page.getByRole('heading',{name:'Banco de textos'})).toBeVisible();
  await page.evaluate(async()=>{
   const M=await import('/src/model.mjs'),F=await import('/browser-tests/workspace-fixtures.mjs'),s=await F.readFixture();
@@ -101,8 +101,8 @@ test('K12b stable lock layout, prompt height and private literary selection',asy
  }
  await page.getByRole('button',{name:'Cobertura por curso'}).click();
  const d=page.getByRole('dialog');await expect(d.getByText('0/7 temas',{exact:true})).toBeVisible();
- await d.getByRole('button',{name:'Cerrar'}).click();await page.getByRole('button',{name:'Elegir fragmento griego'}).click();
- await d.locator('summary').filter({hasText:'Canto IX'}).click();await d.getByRole('button',{name:'Usar para el comentario'}).click();
- await expect(page.getByLabel('Fragmento literario',{exact:true})).toHaveValue('ἄνδρα μοι ἔννεπε.\nμοῦσα.');
+ await d.getByRole('button',{name:'Cerrar'}).click();
+ await expect(page.getByText('Elegir fragmento griego')).toHaveCount(0);
+ await expect(page.getByLabel('Fragmento literario')).toHaveCount(0);
  await expect(page.locator('main .preview').first()).not.toContainText('Autor privado');
 });

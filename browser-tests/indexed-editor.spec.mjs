@@ -32,7 +32,7 @@ test('K06b UI migrates exact documents, edits, registers, backs up and restores 
  await page.getByRole('button',{name:'Guardar ficha',exact:true}).click();
  await expect(page.getByText('2 de 2 fichas',{exact:true})).toBeVisible();await idle(page);
  await page.getByRole('button',{name:'Usar como B',exact:true}).click();await idle(page);
- await expect(page.locator('.preview').getByRole('heading',{name:'Texto B · Ficha nueva',exact:true})).toBeVisible();
+ await expect(page.locator('.preview').getByRole('heading',{name:'TEXTO B: Ficha nueva',exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Guardar versión',exact:true}).click();await idle(page);
  page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'Registrar uso',exact:true}).click();await idle(page);
  const dl=page.waitForEvent('download');await page.getByRole('button',{name:'Word',exact:true}).click();expect((await dl).suggestedFilename()).toMatch(/\.docx$/);

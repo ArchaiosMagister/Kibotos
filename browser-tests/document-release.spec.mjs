@@ -43,11 +43,15 @@ test('Word and print use identical visible content and preserve Greek marks; lon
    Object.defineProperty(navigator,'share',{value:async({files})=>{window.sharedType=files[0].type;}});
   });
   await page.getByRole('button',{name:'Imprimir / PDF',exact:true}).click();
+  if(name==='exam'){
+   const starts=await page.locator(selector+' .exam-header span:last-child').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().left));
+   expect(starts).toHaveLength(2);expect(starts[0]).toBe(starts[1]);
+  }
   const visible=await page.locator(selector).evaluate(node=>({paragraphs:[...node.querySelectorAll('h2,h3,p,.question>strong')].map(n=>n.textContent),marks:[...node.querySelectorAll('u')].map(n=>n.textContent)}));
   const printed=await page.locator('#print .preview').evaluate(node=>({paragraphs:[...node.querySelectorAll('h2,h3,p,.question>strong')].map(n=>n.textContent),marks:[...node.querySelectorAll('u')].map(n=>n.textContent)}));
   expect(visible.paragraphs).toEqual(printed.paragraphs);expect(visible.marks).toEqual(printed.marks);
   expect(word.paragraphs.flatMap(normalize)).toEqual(printed.paragraphs.flatMap(normalize));expect(word.marks).toEqual(printed.marks);if(name==='exam')expect(word.marks).toEqual(expect.arrayContaining(['fotografia','biologia','λόγος']));
-  expect(word.margins).toEqual(['1701',name==='exam'?'1701':'1417','1417','1417']);expect(word.raw).not.toContain('NOTA_DOCENT_PRIVADA_');expect(word.raw).not.toContain('REFERENCIA_PRIVADA_COMENTARIO');
+  expect(word.margins).toEqual(['1701',name==='exam'?'1701':'1417','1417','1417']);expect(word.raw).not.toContain('NOTA_DOCENT_PRIVADA_');expect(word.raw).not.toContain('REFERENCIA_PRIVADA_COMENTARIO');expect(word.raw).not.toContain('Fragment de prova.');
   if(name==='exam'&&await page.evaluate(async()=> (await import('/src/exam-pdf.mjs')).isIOS())){
    expect(await page.evaluate(()=>window.__testPrintCalls)).toBe(0);
    const link=page.getByRole('link',{name:'Descargar PDF'});

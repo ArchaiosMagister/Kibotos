@@ -416,14 +416,16 @@ dialog.corpus-view{width:min(52rem,95vw);max-height:90dvh;overflow:auto;overscro
  font:inherit;color:inherit;letter-spacing:normal;white-space:pre-wrap;
  margin:2pt 0 6pt;padding:0;
 }
-.exam-sheet .exam-header{outline:.5pt solid;margin:2pt 0 6pt;padding:1pt 4pt;font-weight:bold}
-.exam-sheet .exam-header :is(h2,p){display:flex;justify-content:space-between;gap:6pt;flex-wrap:wrap;text-align:left;margin:0}
-.exam-sheet .exam-header p{margin-top:6pt;line-height:1.4}
-.exam-sheet .exam-header p span:last-child{min-width:31mm}
-.preview.exam-sheet h3{text-align:center;font-weight:bold;break-after:avoid}
-.exam-sheet .reference{text-align:right;margin-bottom:18pt;break-before:avoid}
-.exam-sheet .question{padding-left:12.7mm;break-inside:avoid}
-.exam-sheet .question>strong{display:block;text-indent:-6.35mm;font-weight:400}
+.exam-sheet .exam-header{border:.5pt solid;margin:2pt 0 5pt;padding:1pt;font-weight:bold}
+.exam-sheet .exam-header :is(h2,p){display:grid;grid-template-columns:minmax(0,1fr) min(31mm,40%);gap:6pt;overflow-wrap:anywhere;text-align:left;margin:0}
+.exam-sheet .exam-header p{margin-top:5pt;line-height:1.34}
+.preview.exam-sheet h3{text-align:center;font-weight:bold;break-after:avoid;margin-bottom:1pt}
+.preview.exam-sheet h3+.greek{margin:10pt 0 8pt;line-height:2.44}
+.exam-sheet .question{margin:2pt 0 5pt;padding-left:34.35pt;break-inside:avoid}
+.exam-sheet .question>strong{display:block;text-indent:-16.35pt;font-weight:bold;margin:0 0 5pt}
+.exam-sheet .question>p{margin:2pt 0 2pt 18.85pt;text-indent:-17.2pt}
+.exam-sheet .question:nth-last-child(-n+2)>strong{margin-bottom:2pt}
+.exam-sheet :not(.question)+.question{margin-top:10pt}
 .exam-sheet.pdf-copy{width:150mm;max-width:none;padding:1pt 0;border:none;border-radius:0;box-shadow:none;margin:0;zoom:1}
 .exam-sheet.pdf-copy .exam-header{outline:none;border:.5pt solid}
 @page exam{size:A4;margin:25mm 30mm}
