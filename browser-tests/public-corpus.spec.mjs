@@ -89,10 +89,10 @@ test('Corpus → libre → PAU 2026 conserva el pasaje y subraya las alternativa
  const preview=page.locator('main .preview');
  await expect(preview.locator('u')).toHaveText(['χώραν','πέμπει','fotografía','biología']);
  await expect(preview).toContainText('Analiza sintácticamente «εἰς τὴν Λωτοφάγων χώραν»');
- await expect(preview).toContainText('γῇ · καρπὸς');
+ await expect(preview).toContainText('γῇ y otros dos de καρπὸς');
  await expect(preview).not.toContainText('(A)');
  await expect(preview).not.toContainText('Fuentes');
- await expect(preview).toContainText('b.2.');
+ await expect(preview.locator('.question').last().locator('p')).toHaveText([/^a\. .+/,/^b\. .+/]);
  await page.getByLabel('Temario general',{exact:true}).selectOption('La oratoria ática');
  await expect(preview).toContainText('La oratoria ática');
  page.once('dialog',d=>d.accept());

@@ -59,7 +59,7 @@ test('Word import reads real OOXML styles and direct marks, stages separate Gree
  const roundtrip=await page.evaluate(async bytes=>{
   const {readTeacherDocx}=await import('/src/teacher-docx.mjs');
   const p=await readTeacherDocx(new File([new Uint8Array(bytes)],'exportado.docx'));
-  return p.paragraphs.find(x=>x.text==='ὁ λόγος καὶ ὁ θεός.');
+  return p.paragraphs.find(x=>x.text==='ὁ λόγος καὶ ὁ θεός. (Lisias, 6)');
  },Array.from(exported));
  expect(roundtrip.underlines.map(r=>r.text)).toEqual(['λόγος','ὁ']);
  await page.reload();await expect(page.locator('.preview u')).toHaveText(['λόγος','ὁ']);expect((await readSaved(page)).texts).toEqual(saved.texts);
