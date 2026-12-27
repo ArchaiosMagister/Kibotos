@@ -1,3 +1,4 @@
+import {compact,compactRaw} from './reading-groups.mjs';
 import {consult,contrast} from './eulexis.mjs';
 import {openAnalysisStore} from './analysis-store.mjs';
 import {BACKUP_LIMIT} from './analysis-backup.mjs';
@@ -649,7 +650,7 @@ function eulexisReadings(word,readings,privateReading,lemmaOnly=false,text='',st
     ...fallback.map(lemma=>eulexisReadings(lemma,[],false,true)),
     ...candidates.map(c=>div('item',row(el('strong',{lang:'grc'},c.lemma),
      ...(c.homograph?[chip('Homónimo '+c.homograph)]:[]),...(c.shared?[chip('Mismo lema')]:[])),
-     ...c.readings.map(r=>p([!r.exact?'Variante':'',verdict[r.match],r.forme,r.morpho||r.tag,r.dial].filter(Boolean).join(' · '))))));
+     ...compactRaw(c.readings.map(r=>[!r.exact?'Variante':'',verdict[r.match],r.forme,r.morpho||r.tag,r.dial].filter(Boolean).join(' · '))).map(text=>p(text)))));
   }catch(e){out.replaceChildren(p(e.message+' Consulta Léxico → Eulexis.','notice'));}
   await showLexiconSchool(word,out,text,start);
  };
@@ -2320,6 +2321,6 @@ async function showLexiconSchool(word,out,text,start){
   for(const entry of study.entries){
     out.append(div('item',el('strong',{lang:'grc'},entry.lemma),
       p([entry.meaningLanguage==='en'?'Inglés':'',entry.meaning,entry.credit||entry.source].filter(Boolean).join(' · ')),
-      ...entry.lines.map(line=>p(line.text))));
+      ...(entry.groupedLines ?? compact(entry.lines)).map(text=>p(text))));
   }
 }

@@ -66,6 +66,7 @@
     "src/notebooks-store.mjs",
     "src/pau-archive.mjs",
     "src/pau-cv.mjs",
+    "src/reading-groups.mjs",
     "src/tag-exchange.mjs",
     "src/teacher-boundary-collation.mjs",
     "src/teacher-collation.mjs",
