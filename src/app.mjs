@@ -28,7 +28,8 @@ import {openDropboxJournal,syncScope} from './dropbox-journal.mjs';
 import {createDropboxSync} from './dropbox-sync.mjs';
 import {createAcademicSyncAdapter} from './dropbox-local.mjs';
 import * as M from './model.mjs';
-import {examReference,documentCourse,documentType,documentTitle,makeDocx,makeNotebookDocx} from './export-docx.mjs';
+import {isIOS,generatePdf,deliverPdf} from './exam-pdf.mjs';
+import {examHeader,referenceParts,documentCourse,documentTitle,makeDocx,makeNotebookDocx} from './export-docx.mjs';
 import * as N from './notebooks-model.mjs';
 import {openNotebooks} from './notebooks-store.mjs';
 import {loadWork,libraryPassage} from './library.mjs';
@@ -1171,7 +1172,7 @@ function renderExam(){
   app.append(h(1,'Δοκιμαστής · Creador de exámenes'),panel(h(2,'Borrador histórico de Griego I'),p('Se conserva intacto. Kibotos sólo permite preparar nuevos documentos de Griego II.','notice'),row(btn('Archivar y crear examen de Griego II',()=>{if(confirm('¿Conservar el borrador histórico y empezar otro de Griego II?'))mutate(s=>M.archiveLegacyDraft(s));},'primary'),btn('Descargar .examen',()=>download('Kibotos-'+e.id+'.examen',JSON.stringify({schema:'kibotos-exam/v1',exam:e},null,2)))),sheet(e)));
   return;
  }
- const e=state.exam,pass=e[activePass];preview=div('preview');examTotal=el('span',{class:'chip'});const buttons=row(btn('Nuevo',()=>{if(confirm('¿Crear un examen nuevo? Se conserva una versión del actual.')){activePass='a';mutate(s=>{M.saveVersion(s);s.exam=M.createExamForModel(e.cvProfile?.mode||'',e.lang);});}}),btn('Guardar versión',()=>{let existing=false;mutate(s=>{const count=s.versions.length;M.saveVersion(s);existing=s.versions.length===count;});say(existing?'Ya existe esta versión exacta.':'Versión guardada.');}),disclosure('Archivos de examen',row(btn('Abrir examen',()=>pickFile(raw=>{const candidate=raw.exam||raw;M.validateExam(candidate);if(candidate.course==='greek1'){if(confirm('¿Incorporar el examen histórico al archivo de sólo consulta sin cambiar el borrador activo?'))mutate(s=>M.archiveExam(s,candidate));return;}if(confirm('¿Abrir como borrador independiente?'))mutate(s=>{M.saveVersion(s);s.exam={...M.clone(candidate),id:M.id()};});})),btn('Descargar .examen',async()=>{const snapshot=M.clone(state.exam);if(workspace.status().pending||workspace.status().failed)await workspace.flush();download('Kibotos-'+snapshot.id+'.examen',JSON.stringify({schema:'kibotos-exam/v1',exam:snapshot},null,2));}))),btn('Word',()=>downloadExamWord(M.clone(state.exam)),'primary'),btn('Imprimir / PDF',printExam),btn('Registrar uso',()=>{if(confirm('¿Registrar este examen o repaso como utilizado, con todas sus opciones presentes?')){let existing=false;mutate(s=>{const count=s.uses.length;M.markUsed(s);existing=s.uses.length===count;});say(existing?'Esta versión ya está registrada para esa fecha y tipo.':'Uso académico registrado.');}}));
+ const e=state.exam,pass=e[activePass];preview=div('preview exam-sheet');examTotal=el('span',{class:'chip'});const buttons=row(btn('Nuevo',()=>{if(confirm('¿Crear un examen nuevo? Se conserva una versión del actual.')){activePass='a';mutate(s=>{M.saveVersion(s);s.exam=M.createExamForModel(e.cvProfile?.mode||'',e.lang);});}}),btn('Guardar versión',()=>{let existing=false;mutate(s=>{const count=s.versions.length;M.saveVersion(s);existing=s.versions.length===count;});say(existing?'Ya existe esta versión exacta.':'Versión guardada.');}),disclosure('Archivos de examen',row(btn('Abrir examen',()=>pickFile(raw=>{const candidate=raw.exam||raw;M.validateExam(candidate);if(candidate.course==='greek1'){if(confirm('¿Incorporar el examen histórico al archivo de sólo consulta sin cambiar el borrador activo?'))mutate(s=>M.archiveExam(s,candidate));return;}if(confirm('¿Abrir como borrador independiente?'))mutate(s=>{M.saveVersion(s);s.exam={...M.clone(candidate),id:M.id()};});})),btn('Descargar .examen',async()=>{const snapshot=M.clone(state.exam);if(workspace.status().pending||workspace.status().failed)await workspace.flush();download('Kibotos-'+snapshot.id+'.examen',JSON.stringify({schema:'kibotos-exam/v1',exam:snapshot},null,2));}))),btn('Word',()=>downloadExamWord(M.clone(state.exam)),'primary'),btn('Imprimir / PDF',printExam),btn('Registrar uso',()=>{if(confirm('¿Registrar este examen o repaso como utilizado, con todas sus opciones presentes?')){let existing=false;mutate(s=>{const count=s.uses.length;M.markUsed(s);existing=s.uses.length===count;});say(existing?'Esta versión ya está registrada para esa fecha y tipo.':'Uso académico registrado.');}}));
  const meta=panel(row(field('Tipo',select(Object.entries(typeLabel),e.type,v=>changeExam(x=>x.type=v))),field('Fecha',input(e.date,v=>changeExam(x=>x.date=v),{type:'date'}))),row(field('Título',input(e.title,v=>changeExam(x=>x.title=v))),field('Unidad / evaluación',input(e.unit,v=>changeExam(x=>x.unit=v))),field('Lengua del documento',select([['es','Castellano'],['va','Valenciano (enunciados editables)']],e.lang,v=>changeExam(x=>M.setLanguage(x,v),true)))),field('Modelo de examen',select(PROFILES,e.cvProfile?.mode||'',v=>{
   if(v===(e.cvProfile?.mode||''))return;
   if(!confirm('¿Crear un nuevo borrador con este modelo? El documento actual se conservará íntegro como versión independiente.')){render();return;}
@@ -1319,9 +1320,30 @@ function glossEditor(pass){let entry='',meaning='';const list=div('stack',pass.g
  return div('stack',list,btn('Elegir glosas',()=>vocabularyPicker(state.exam.lang,state.exam[activePass],rows=>changePass(x=>addGlossaryRows(x,rows),true))),row(field('Enunciado',en),field('Glosa',me),btn('Añadir manual',()=>add(entry,meaning))));
 }
 function renderMarked(pass){const node=el('p',{class:'greek',lang:'grc'});let end=0;M.words(pass.text).forEach((w,i)=>{node.append(pass.text.slice(end,w.start),pass.marks.includes(i)?el('u',{},w.word):w.word);end=w.end;});node.append(pass.text.slice(end));return node;}
-function sheet(e){const n=div('preview',el('h2',{},e.title),p([documentCourse(e),documentType(e),e.unit,e.date].filter(Boolean).join(' · ')),p(e.lang==='va'?'Nom i cognoms: __________________________________':'Nombre y apellidos: __________________________________'));if(e.common)n.append(p(e.common));if(e.cvProfile){const q=M.examQuestions(e)[0];n.append(div('question',el('strong',{},'1. '+q.prompt+' ('+q.points+' p.)'),p(q.body)));}for(const [slot,pass] of [['A',e.a],['B',e.b]]){if(!pass)continue;n.append(h(3,documentTitle(e,pass,slot)),renderMarked(M.examPass(e,slot.toLowerCase())),p(examReference(pass),'reference'));if(pass.syntax&&!M.syntaxInQuestion(e))n.append(p((e.lang==='va'?'Fragment per a l’anàlisi sintàctica: ':'Fragmento para análisis sintáctico: ')+pass.syntax,'greek'));if(pass.glossary.length)n.append(p(pass.glossary.map(x=>x.entry+': '+x.meaning).join(' · '),'gloss'));}M.examQuestions(e).forEach((q,i)=>{if(e.cvProfile&&i===0)return;n.append(div('question',el('strong',{},(i+1)+'. '+q.prompt+' ('+q.points+' p.)'),q.parts?el('p',{},...q.parts.map(x=>x.underline?el('u',{},x.text):x.text)):q.body?p(q.body):null));});return n;}
+function sheet(e){
+ const header=examHeader(e).map(([left,right],i)=>el(i?'p':'h2',{},el('span',{},left),right?el('span',{},right):null));
+ const n=div('preview exam-sheet',div('exam-header',...header));
+ if(e.common)n.append(p(e.common));if(e.cvProfile){const q=M.examQuestions(e)[0];n.append(div('question',el('strong',{},'1. '+q.prompt+' ('+q.points+' p.)'),p(q.body)));}for(const [slot,pass] of [['A',e.a],['B',e.b]]){if(!pass)continue;n.append(h(3,documentTitle(e,pass,slot)),renderMarked(M.examPass(e,slot.toLowerCase())),el('p',{class:'reference'},...referenceParts(pass).map((part,i)=>i===1?el('i',{},part):part)));if(pass.syntax&&!M.syntaxInQuestion(e))n.append(p((e.lang==='va'?'Fragment per a l’anàlisi sintàctica: ':'Fragmento para análisis sintáctico: ')+pass.syntax,'greek'));if(pass.glossary.length)n.append(p(pass.glossary.map(x=>x.entry+': '+x.meaning).join(' · '),'gloss'));}M.examQuestions(e).forEach((q,i)=>{if(e.cvProfile&&i===0)return;n.append(div('question',el('strong',{},(i+1)+'. '+q.prompt+' ('+q.points+' p.)'),q.parts?el('p',{},...q.parts.map(x=>x.underline?el('u',{},x.text):x.text)):q.body?p(q.body):null));});return n;}
 function refreshPreview(){if(!preview||page!=='exam')return;preview.replaceChildren(...sheet(state.exam).childNodes);examTotal.textContent=M.total(state.exam)+' / 10';examTotal.className='chip'+(M.total(state.exam)!==10?' status-error':'');const issues=$('profile-issues');if(issues){const errs=cvProfileErrors(state.exam);issues.textContent=errs.length?errs.join(' · '):'Modelo completo: 10 puntos.';}}
-async function printExam(){const snapshot=M.clone(state.exam);if(workspace.status().pending||workspace.status().failed)await workspace.flush();M.assertExportReady(snapshot);$('print').replaceChildren(sheet(snapshot));window.print();}
+let preparingPdf=false;
+async function printExam(){
+ if(preparingPdf)return;
+ const snapshot=M.clone(state.exam);
+ if(workspace.status().pending||workspace.status().failed)await workspace.flush();
+ M.assertExportReady(snapshot);
+ const copy=sheet(snapshot);
+ $('print').replaceChildren(copy);
+ if(!isIOS()){
+  window.print();
+  return;
+ }
+ preparingPdf=true;
+ try{
+  say('Preparando PDF…');
+  deliverPdf(await generatePdf(copy.cloneNode(true)),snapshot.title);
+  say('PDF preparado.');
+ }finally{preparingPdf=false;}
+}
 const vocabularyKey='kibotos:vocabulary:2020-21:'+new URL('.',location.href).pathname;
 function savedVocabulary(){
  const raw=localStorage.getItem(vocabularyKey);

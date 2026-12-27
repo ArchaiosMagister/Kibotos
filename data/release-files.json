@@ -54,6 +54,7 @@
     "src/dropbox-transport.mjs",
     "src/editorial-update.mjs",
     "src/eulexis.mjs",
+    "src/exam-pdf.mjs",
     "src/exam-selection.mjs",
     "src/export-docx.mjs",
     "src/external-annotations.mjs",
@@ -81,6 +82,8 @@
     "styles.css",
     "sw.js",
     "vendor/THIRD-PARTY-NOTICES.txt",
+    "vendor/html2pdf.bundle.min.js",
+    "vendor/html2pdf.bundle.min.js.LICENSE.txt",
     "vendor/jszip.min.js"
   ]
 }

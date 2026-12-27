@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {readFile,mkdir} from 'node:fs/promises';
+import {readFile,mkdir,writeFile} from 'node:fs/promises';
 const normalize=s=>s.split('\n').map(x=>x.replace(/\s+/gu,' ').trim()).filter(Boolean);
 test('Word and print use identical visible content and preserve Greek marks; long notebook produces PDF pages in Chromium',async({page,browserName},info)=>{
  test.setTimeout(90000);
@@ -24,7 +24,7 @@ test('Word and print use identical visible content and preserve Greek marks; lon
   const db=await openNotebooks();try{await db.save(n);return {id:n.id};}finally{db.close();}
  });
  await page.reload();await page.getByRole('button',{name:'Δοκιμαστής',exact:true}).click();
- await page.evaluate(()=>{window.print=()=>{window.__testPrintCalls=(window.__testPrintCalls||0)+1;};});
+ await page.evaluate(()=>{window.__testPrintCalls=0;window.print=()=>{window.__testPrintCalls=(window.__testPrintCalls||0)+1;};});
  const dir=info.outputPath('document-audit');await mkdir(dir,{recursive:true});
  async function compare(name,selector){
   const download=page.waitForEvent('download');await page.getByRole('button',{name:'Word',exact:true}).click();
@@ -38,13 +38,27 @@ test('Word and print use identical visible content and preserve Greek marks; lon
    const margins=doc.getElementsByTagNameNS(ns,'pgMar')[0];
    return {paragraphs,marks,margins:['left','right','top','bottom'].map(x=>margins.getAttributeNS(ns,x)),raw};
   },Array.from(bytes));
+  if(name==='exam')await page.evaluate(()=>{
+   Object.defineProperty(navigator,'canShare',{value:()=>true});
+   Object.defineProperty(navigator,'share',{value:async({files})=>{window.sharedType=files[0].type;}});
+  });
   await page.getByRole('button',{name:'Imprimir / PDF',exact:true}).click();
   const visible=await page.locator(selector).evaluate(node=>({paragraphs:[...node.querySelectorAll('h2,h3,p,.question>strong')].map(n=>n.textContent),marks:[...node.querySelectorAll('u')].map(n=>n.textContent)}));
   const printed=await page.locator('#print .preview').evaluate(node=>({paragraphs:[...node.querySelectorAll('h2,h3,p,.question>strong')].map(n=>n.textContent),marks:[...node.querySelectorAll('u')].map(n=>n.textContent)}));
   expect(visible.paragraphs).toEqual(printed.paragraphs);expect(visible.marks).toEqual(printed.marks);
   expect(word.paragraphs.flatMap(normalize)).toEqual(printed.paragraphs.flatMap(normalize));expect(word.marks).toEqual(printed.marks);if(name==='exam')expect(word.marks).toEqual(expect.arrayContaining(['fotografia','biologia','λόγος']));
-  expect(word.margins).toEqual(['1701','1417','1417','1417']);expect(word.raw).not.toContain('NOTA_DOCENT_PRIVADA_');expect(word.raw).not.toContain('REFERENCIA_PRIVADA_COMENTARIO');
-  expect(await page.evaluate(()=>window.__testPrintCalls)).toBeGreaterThan(0);
+  expect(word.margins).toEqual(['1701',name==='exam'?'1701':'1417','1417','1417']);expect(word.raw).not.toContain('NOTA_DOCENT_PRIVADA_');expect(word.raw).not.toContain('REFERENCIA_PRIVADA_COMENTARIO');
+  if(name==='exam'&&await page.evaluate(async()=> (await import('/src/exam-pdf.mjs')).isIOS())){
+   expect(await page.evaluate(()=>window.__testPrintCalls)).toBe(0);
+   const link=page.getByRole('link',{name:'Descargar PDF'});
+   await expect(link).toBeVisible({timeout:30000});
+   const bytes=await link.evaluate(async a=>Array.from(new Uint8Array(await (await fetch(a.href)).arrayBuffer())));
+   await writeFile(dir+'/ipad.pdf',Buffer.from(bytes));
+   await page.getByRole('button',{name:'Compartir PDF'}).click();
+   expect(await page.evaluate(()=>window.sharedType)).toBe('application/pdf');
+   expect(Buffer.from(bytes.slice(0,5)).toString()).toBe('%PDF-');
+   await page.getByRole('dialog').getByRole('button',{name:'Cerrar'}).click();
+  }else expect(await page.evaluate(()=>window.__testPrintCalls)).toBeGreaterThan(0);
   if(browserName==='chromium'){
    const pdf=await page.pdf({path:dir+'/'+name+'.pdf',preferCSSPageSize:true,printBackground:false});
    expect(pdf.subarray(0,5).toString()).toBe('%PDF-');expect(pdf.length).toBeGreaterThan(1000);
